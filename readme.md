@@ -2,7 +2,7 @@
 A secure, multi-user financial tracking application built with a focus on clean architecture and high testability.
 This project demonstrates a Hexagonal (Ports and Adapters) structure in Go, coupled with a SvelteKit frontend.
 ## Project Overview
-The Expense Tracker allows users to manage transactions, track budgets, keep an eye on wallets and on depots (including stocks).
+The Expense Tracker allows users to manage transactions, stocks, track budgets, keep an eye on wallets and on depots (including stocks).
 It is designed to be lightweight enough for personal use but architecturally robust enough to scale or switch infrastructure (like databases) with minimal effort.
 ### Core Design Goals
  + **Decoupling**: Business logic (Core) has zero dependencies on external frameworks or databases.
