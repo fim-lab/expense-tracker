@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
-	import TransactionSearchForm from '$lib/components/TransactionSearchForm.svelte';
+	import TransactionFilterBar from '$lib/components/TransactionFilterBar.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
@@ -62,25 +62,11 @@
 			alert('Failed to delete transaction');
 		}
 	}
-
-	let filtersOpen = $state(false);
 </script>
 
 <h2>Transactions</h2>
 
-<button
-	type="button"
-	class="mobile-toggle"
-	aria-expanded={filtersOpen}
-	onclick={() => (filtersOpen = !filtersOpen)}
->
-	<span class="caret">{filtersOpen ? '▾' : '▸'}</span> Filters
-</button>
-<div class="collapsible" class:collapsed={!filtersOpen}>
-	<article class="filters">
-		<TransactionSearchForm budgets={data.budgets} wallets={data.wallets} />
-	</article>
-</div>
+<TransactionFilterBar budgets={data.budgets} wallets={data.wallets} />
 
 <article>
 	<header class="toolbar">
@@ -341,10 +327,6 @@
 		white-space: nowrap;
 	}
 
-	.mobile-toggle {
-		display: none;
-	}
-
 	@media (max-width: 768px) {
 		.col-budget,
 		.col-account {
@@ -396,28 +378,6 @@
 
 		.date-short {
 			display: inline;
-		}
-
-		.mobile-toggle {
-			display: flex;
-			align-items: center;
-			gap: 0.25rem;
-			width: auto;
-			margin: 0 0 0.5rem;
-			padding: 0;
-			background: none;
-			border: none;
-			color: inherit;
-			font-weight: 600;
-			cursor: pointer;
-		}
-
-		.caret {
-			color: var(--pico-muted-color);
-		}
-
-		.collapsible.collapsed {
-			display: none;
 		}
 	}
 </style>
