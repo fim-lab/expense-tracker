@@ -3,6 +3,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
+	import BillDialog from '$lib/components/BillDialog.svelte';
 	import { formatCurrency } from '$lib/utils';
 	import type { Bill } from '$lib/types';
 
@@ -23,6 +24,22 @@
 	const busy = new SvelteSet<number>();
 	let message = $state('');
 	let errorMessage = $state('');
+
+	// One dialog for adding and editing: editedBill is null when adding.
+	let dialogOpen = $state(false);
+	let editedBill: Bill | null = $state(null);
+
+	function openDialog(bill: Bill | null) {
+		message = '';
+		errorMessage = '';
+		editedBill = bill;
+		dialogOpen = true;
+	}
+
+	async function handleSaved(saved: Bill, isNew: boolean) {
+		await invalidateAll();
+		message = `${isNew ? 'Added' : 'Saved'} "${saved.description}". Next due ${formatDate(dueDay(saved), 'numeric')}.`;
+	}
 
 	// Due dates are calendar dates (pinned to 12:00 UTC by the API): compare the
 	// date part only, against the local calendar day.
@@ -97,8 +114,7 @@
 			{bills.length === 1 ? 'bill' : 'bills'} · Monthly
 			<strong>{formatCurrency(totalInCents)}</strong>
 		</span>
-		<!-- The add dialog comes in a follow-up. -->
-		<button type="button" class="add-btn" disabled title="Coming soon">Add bill</button>
+		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add bill</button>
 	</header>
 
 	{#if message}
@@ -166,13 +182,13 @@
 									>
 										Pay
 									</button>
-									<!-- The edit dialog comes in a follow-up. -->
 									<button
 										type="button"
 										class="icon-btn"
-										disabled
+										disabled={busy.has(bill.id)}
 										aria-label={`Edit ${bill.description}`}
-										title="Edit (coming soon)"
+										title="Edit"
+										onclick={() => openDialog(bill)}
 									>
 										<EditIcon />
 									</button>
@@ -197,6 +213,14 @@
 		<p>No bills yet.</p>
 	{/if}
 </article>
+
+<BillDialog
+	bind:open={dialogOpen}
+	bill={editedBill}
+	budgets={data.budgets}
+	wallets={data.wallets}
+	onsaved={handleSaved}
+/>
 
 <style>
 	.toolbar {
