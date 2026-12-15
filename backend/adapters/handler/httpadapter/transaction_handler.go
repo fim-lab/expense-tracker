@@ -2,6 +2,7 @@ package httpadapter
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -10,6 +11,15 @@ import (
 	"github.com/fim-lab/expense-tracker/internal/core/ports"
 	"github.com/go-chi/chi/v5"
 )
+
+// isTransactionInputError reports whether err from creating or updating a
+// transaction is the client's fault: a wallet or budget that is missing or not
+// theirs, or an invalid amount.
+func isTransactionInputError(err error) bool {
+	return errors.Is(err, domain.ErrWalletNotFound) ||
+		errors.Is(err, domain.ErrBudgetNotFound) ||
+		errors.Is(err, domain.ErrInvalidAmount)
+}
 
 type TransactionHandler struct {
 	service       ports.TransactionService
@@ -152,6 +162,10 @@ func (h *TransactionHandler) CreateTransaction(w http.ResponseWriter, r *http.Re
 
 	_, err = h.service.CreateTransaction(userID, transaction)
 	if err != nil {
+		if isTransactionInputError(err) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		http.Error(w, "Error creating transaction", http.StatusInternalServerError)
 		return
 	}
@@ -225,6 +239,10 @@ func (h *TransactionHandler) UpdateTransaction(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		if err == domain.ErrUnauthorized {
 			http.Error(w, "Unauthorized", http.StatusForbidden)
+			return
+		}
+		if isTransactionInputError(err) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		http.Error(w, "Error updating transaction", http.StatusInternalServerError)
