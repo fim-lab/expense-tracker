@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import TransactionFilterBar from '$lib/components/TransactionFilterBar.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
+	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
@@ -49,8 +48,14 @@
 		});
 	}
 
-	// Brings the edit page back here, with the current filters, after saving.
-	const backParam = $derived(encodeURIComponent(`/transactions${page.url.search}`));
+	// One dialog for adding and editing: editedId is null when adding.
+	let dialogOpen = $state(false);
+	let editedId: number | null = $state(null);
+
+	function openDialog(id: number | null) {
+		editedId = id;
+		dialogOpen = true;
+	}
 
 	async function deleteTransaction(id: number) {
 		if (!confirm('Are you sure you want to delete this transaction?')) return;
@@ -75,17 +80,20 @@
 			{data.total === 1 ? 'transaction' : 'transactions'} · Sum
 			<strong>{formatCurrency(data.sumInCents)}</strong>
 		</span>
-		<label class="page-size">
-			Per page
-			<select
-				value={data.pageSize}
-				onchange={(e) => updateParams({ pageSize: Number(e.currentTarget.value) })}
-			>
-				{#each data.pageSizes as size (size)}
-					<option value={size}>{size}</option>
-				{/each}
-			</select>
-		</label>
+		<div class="toolbar-actions">
+			<label class="page-size">
+				Per page
+				<select
+					value={data.pageSize}
+					onchange={(e) => updateParams({ pageSize: Number(e.currentTarget.value) })}
+				>
+					{#each data.pageSizes as size (size)}
+						<option value={size}>{size}</option>
+					{/each}
+				</select>
+			</label>
+			<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add Tx</button>
+		</div>
 	</header>
 
 	{#if transactions.length > 0}
@@ -137,17 +145,15 @@
 								{tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(tx.amountInCents)}
 							</td>
 							<td class="col-action">
-								<!-- The path goes through resolve(); the rule rejects any appended query string. -->
-								<!-- eslint-disable svelte/no-navigation-without-resolve -->
-								<a
-									href={`${resolve('/transactions/update/[id]', { id: String(tx.id) })}?redirect=${backParam}`}
+								<button
+									type="button"
 									class="icon-btn"
 									aria-label={`Edit ${tx.description}`}
 									title="Edit"
+									onclick={() => openDialog(tx.id)}
 								>
 									<EditIcon />
-								</a>
-								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+								</button>
 							</td>
 							<td class="col-action">
 								<button
@@ -176,6 +182,14 @@
 	{/if}
 </article>
 
+<TransactionDialog
+	bind:open={dialogOpen}
+	transactionId={editedId}
+	budgets={data.budgets}
+	wallets={data.wallets}
+	onsaved={invalidateAll}
+/>
+
 <style>
 	.toolbar {
 		display: flex;
@@ -187,6 +201,18 @@
 
 	.summary {
 		color: var(--pico-muted-color);
+	}
+
+	.toolbar-actions {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	.add-btn {
+		width: auto;
+		margin: 0;
+		padding: 0.25rem 0.75rem;
 	}
 
 	.page-size {

@@ -6,6 +6,7 @@
 	import BudgetCard from '$lib/components/BudgetCard.svelte';
 	import BudgetGroupCard from '$lib/components/BudgetGroupCard.svelte';
 	import TransactionCard from '$lib/components/TransactionCard.svelte';
+	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
 	import WealthGroupCard from '$lib/components/WealthGroupCard.svelte';
 	import type { Budget, BudgetGroup, Depot, Wallet } from '$lib/types';
 
@@ -94,6 +95,14 @@
 	});
 
 	let widgetsOpen = $state(false);
+
+	let dialogOpen = $state(false);
+	let editedId: number | null = $state(null);
+
+	function editTransaction(id: number) {
+		editedId = id;
+		dialogOpen = true;
+	}
 </script>
 
 <div class="grid">
@@ -137,7 +146,7 @@
 		<div class="transaction-list">
 			{#if page.data.transactions?.length > 0}
 				{#each page.data.transactions as tx (tx.id)}
-					<TransactionCard transaction={tx} ondelete={deleteTransaction} />
+					<TransactionCard transaction={tx} onedit={editTransaction} ondelete={deleteTransaction} />
 				{/each}
 			{:else}
 				<p>No transactions yet.</p>
@@ -149,6 +158,14 @@
 		{/if}
 	</article>
 </div>
+
+<TransactionDialog
+	bind:open={dialogOpen}
+	transactionId={editedId}
+	budgets={page.data.budgets ?? []}
+	wallets={page.data.wallets ?? []}
+	onsaved={invalidateAll}
+/>
 
 <style>
 	.all-link {
