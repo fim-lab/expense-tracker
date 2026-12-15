@@ -2,6 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import AccountDialog from '$lib/components/AccountDialog.svelte';
+	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import { formatCurrency } from '$lib/utils';
 	import type { Account, Depot } from '$lib/types';
 
@@ -66,19 +67,24 @@
 				{@const balance =
 					account.type === 'WALLET' ? account.wallet.balanceCents : depotBalance(account.depot)}
 				<li class="tile" class:depot={account.type === 'DEPOT'}>
-					<button
-						type="button"
-						class="tile-main"
-						title="Edit"
-						aria-label={`Edit ${name}`}
-						onclick={() => openDialog(account)}
-					>
-						<span class="tile-name">{name}</span>
+					<div class="tile-main">
+						<div class="tile-head">
+							<span class="tile-name" title={name}>{name}</span>
+							<button
+								type="button"
+								class="icon-btn"
+								title="Edit"
+								aria-label={`Edit ${name}`}
+								onclick={() => openDialog(account)}
+							>
+								<EditIcon />
+							</button>
+						</div>
 						<span class="tile-type">{account.type === 'WALLET' ? 'Wallet' : 'Depot'}</span>
 						<span class="tile-balance" class:negative={balance < 0}>
 							{formatCurrency(balance)}
 						</span>
-					</button>
+					</div>
 					{#if account.type === 'WALLET'}
 						<!-- The path goes through resolve(); the rule rejects an appended query string. -->
 						{@const href = `${resolve('/transactions')}?wallet_id=${account.wallet.id}`}
@@ -138,8 +144,6 @@
 	}
 
 	.tile {
-		/* Pico redefines --pico-color inside buttons; keep the page's text colour. */
-		--tile-color: var(--pico-color);
 		list-style: none;
 		display: flex;
 		flex-direction: column;
@@ -158,32 +162,39 @@
 	.tile-main {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
 		gap: 0.125rem;
 		flex: 1;
-		width: 100%;
+		padding: 0.75rem 0.5rem 0.5rem 1rem;
+	}
+
+	.tile-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.25rem;
+	}
+
+	.icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 2rem;
+		height: 2rem;
 		margin: 0;
-		padding: 1rem 1rem 0.5rem;
+		padding: 0;
 		border: none;
-		border-radius: 0;
 		background: transparent;
-		color: var(--tile-color);
-		text-align: left;
+		color: var(--pico-muted-color);
 	}
 
-	.tile-main:hover,
-	.tile-main:focus-visible {
-		background: var(--pico-secondary-background);
-		color: var(--pico-secondary-inverse);
-	}
-
-	.tile-main:hover .tile-type,
-	.tile-main:focus-visible .tile-type {
-		color: inherit;
+	.icon-btn:hover,
+	.icon-btn:focus-visible {
+		color: var(--pico-primary);
 	}
 
 	.tile-name {
-		max-width: 100%;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
