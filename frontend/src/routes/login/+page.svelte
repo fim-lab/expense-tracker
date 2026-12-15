@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	let username = '';
 	let password = '';
@@ -23,11 +24,11 @@
 			});
 
 			if (response.ok) {
-				goto('/');
+				goto(resolve('/'));
 			} else {
 				error = 'Invalid credentials';
 			}
-		} catch (e) {
+		} catch {
 			error = 'Connection failed';
 		}
 	}

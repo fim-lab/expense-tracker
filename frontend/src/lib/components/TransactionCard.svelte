@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { formatCurrency } from '$lib/utils';
 
@@ -23,8 +24,10 @@
 	</div>
 
 	<div class="tx-actions">
+		<!-- The path goes through resolve(); the rule rejects an appended query string. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
-			href={`/transactions/update/${transaction.id}?redirect=${encodeURIComponent(page.url.search)}`}
+			href={`${resolve('/transactions/update/[id]', { id: String(transaction.id) })}?redirect=${encodeURIComponent(page.url.search)}`}
 			class="action-icon update-icon"
 			aria-label="Update"
 		>
@@ -43,6 +46,7 @@
 				<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
 			</svg>
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		<button
 			class="action-icon delete-icon"
 			onclick={() => ondelete(transaction.id)}

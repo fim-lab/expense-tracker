@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	let name = $state('');
 	let initialBalanceEuro = $state(0);
@@ -38,7 +39,7 @@
 		});
 
 		if (res.ok) {
-			goto('/settings/wallets');
+			goto(resolve('/settings/wallets'));
 		} else {
 			alert('Failed to save wallet');
 			isSubmitting = false;

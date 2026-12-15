@@ -97,6 +97,9 @@
 		return url.toString();
 	};
 
+	// A plain cache, deliberately not reactive: a SvelteSet would make the
+	// preload effect below re-run on its own writes.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const preloadedUrls = new Set<string>();
 
 	function preloadOnce(url: string) {
@@ -126,11 +129,14 @@
 		if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable)
 			return;
 
+		// pageUrl only changes the query of the current URL; resolve() takes route paths.
+		/* eslint-disable svelte/no-navigation-without-resolve */
 		if (e.key === 'ArrowLeft' && pageNr > 1) {
 			goto(pageUrl(pageNr - 1), { noScroll: true });
 		} else if (e.key === 'ArrowRight' && pageNr < totalPages) {
 			goto(pageUrl(pageNr + 1), { noScroll: true });
 		}
+		/* eslint-enable svelte/no-navigation-without-resolve */
 	}
 </script>
 

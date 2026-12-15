@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import DepotCard from '$lib/components/DepotCard.svelte';
 	import { formatCurrency } from '$lib/utils';
 	import type { Depot, Wallet, Budget } from '$lib/types';
@@ -29,7 +30,7 @@
 		{#each data.depots as depot (depot.id)}
 			<DepotCard
 				{depot}
-				href="/depots/{depot.id}"
+				href={resolve('/depots/[id]', { id: String(depot.id) })}
 				subtitle={`${walletName(depot.walletId)} · ${budgetName(depot.budgetId)}`}
 			/>
 		{/each}
@@ -39,7 +40,7 @@
 	{:else}
 		<p>No depots yet.</p>
 	{/if}
-	<a href="/depots/add" role="button">Add Depot</a>
+	<a href={resolve('/depots/add')} role="button">Add Depot</a>
 </article>
 
 <style>

@@ -60,7 +60,7 @@
 			<label>
 				Wallet
 				<select name="walletId" required>
-					{#each wallets as wallet}
+					{#each wallets as wallet (wallet.id)}
 						<option value={wallet.id} selected={wallet.id === transaction.walletId}>
 							{wallet.name}
 						</option>
@@ -73,7 +73,7 @@
 			<label>
 				Budget
 				<select name="budgetId" required>
-					{#each budgets as budget}
+					{#each budgets as budget (budget.id)}
 						<option value={budget.id} selected={budget.id === transaction.budgetId}>
 							{budget.name}
 						</option>

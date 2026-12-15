@@ -37,6 +37,8 @@
 	}
 </script>
 
+<!-- Page links only change the query of the current URL; resolve() takes route paths. -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <nav aria-label="Pagination">
 	<ul>
 		{#if pageNr > 1}
@@ -49,7 +51,7 @@
 			</li>
 		{/if}
 
-		{#each pages() as p}
+		{#each pages() as p, i (`${i}:${p}`)}
 			<li>
 				{#if p === '…'}
 					<span aria-hidden="true">…</span>
@@ -81,6 +83,8 @@
 		{/if}
 	</ul>
 </nav>
+
+<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 <style>
 	nav ul {

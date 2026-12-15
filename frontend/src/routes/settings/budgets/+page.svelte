@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatCurrency } from '$lib/utils';
+	import { resolve } from '$app/paths';
 	import type { Budget, BudgetGroup } from '$lib/types';
 	import EyeIcon from '$lib/components/icons/EyeIcon.svelte';
 	import EyeOffIcon from '$lib/components/icons/EyeOffIcon.svelte';
@@ -23,10 +23,6 @@
 	);
 
 	let newGroupName = $state('');
-
-	function groupName(groupId: number | null | undefined) {
-		return budgetGroups.find((g) => g.id === groupId)?.name || 'Ungrouped';
-	}
 
 	async function updateGroup(group: BudgetGroup) {
 		if (!group.newName) {
@@ -257,7 +253,7 @@
 	<p>No budgets found.</p>
 {/if}
 
-<a href="/budgets/add" role="button">Add new Budget</a>
+<a href={resolve('/budgets/add')} role="button">Add new Budget</a>
 
 <h2>Budget Groups</h2>
 

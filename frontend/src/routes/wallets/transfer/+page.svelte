@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import type { Budget, Wallet } from '$lib/types.js';
 
 	let { data } = $props();
@@ -71,7 +72,7 @@
 		});
 
 		if (res.ok) {
-			goto('/');
+			goto(resolve('/'));
 		} else {
 			const errorText = await res.text();
 			console.error('Backend Error:', errorText);
@@ -106,7 +107,7 @@
 		});
 
 		if (res.ok) {
-			goto('/');
+			goto(resolve('/'));
 		} else {
 			const errorText = await res.text();
 			console.error('Backend Error:', errorText);
@@ -126,7 +127,7 @@
 					From Wallet
 					<select bind:value={fromWalletId} required>
 						<option value={0} disabled>Select Wallet</option>
-						{#each wallets as wallet}
+						{#each wallets as wallet (wallet.id)}
 							<option value={wallet.id}>{wallet.name} ({wallet.balanceCents / 100}€)</option>
 						{/each}
 					</select>
@@ -135,7 +136,7 @@
 					To Wallet
 					<select bind:value={toWalletId} required>
 						<option value={0} disabled>Select Wallet</option>
-						{#each availableToWallets() as wallet}
+						{#each availableToWallets() as wallet (wallet.id)}
 							<option value={wallet.id}>{wallet.name} ({wallet.balanceCents / 100}€)</option>
 						{/each}
 					</select>
@@ -174,7 +175,7 @@
 					From Budget
 					<select bind:value={fromBudgetId} required>
 						<option value={0} disabled>Select Budget</option>
-						{#each budgets as budget}
+						{#each budgets as budget (budget.id)}
 							<option value={budget.id}>{budget.name} ({budget.balanceCents / 100}€)</option>
 						{/each}
 					</select>
@@ -183,7 +184,7 @@
 					To Budget
 					<select bind:value={toBudgetId} required>
 						<option value={0} disabled>Select Budget</option>
-						{#each availableToBudgets() as budget}
+						{#each availableToBudgets() as budget (budget.id)}
 							<option value={budget.id}>{budget.name} ({budget.balanceCents / 100}€)</option>
 						{/each}
 					</select>

@@ -19,6 +19,8 @@
 {/snippet}
 
 {#if href}
+	<!-- href is resolved by the caller. -->
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 	<a {href} class="card">
 		{@render content()}
 	</a>
