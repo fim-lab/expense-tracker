@@ -1,15 +1,10 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { formatCurrency } from '$lib/utils';
 
 	let { amountInCents } = $props();
 
-	const href = $derived.by(() => {
-		const params = new URLSearchParams(page.url.searchParams);
-		params.set('debt', 'true');
-		params.set('page', '1');
-		return `/?${params}`;
-	});
+	// Opens the Transactions page filtered to this debt.
+	const href = $derived(`/transactions?debt=${'true'}`);
 </script>
 
 <a {href} class="card">

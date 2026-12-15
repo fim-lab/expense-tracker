@@ -1,18 +1,13 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { formatCurrency } from '$lib/utils';
 
 	let { wallet } = $props();
 
-	const href = $derived.by(() => {
-		const params = new URLSearchParams(page.url.searchParams);
-		params.set('wallet_id', String(wallet.id));
-		params.set('page', '1');
-		return `/?${params}`;
-	});
+	// Opens the Transactions page filtered to this wallet.
+	const href = $derived(`/transactions?wallet_id=${String(wallet.id)}`);
 </script>
 
-<a {href} class="card" data-sveltekit-noscroll>
+<a {href} class="card">
 	<div class="card-info">
 		<p class="card-title">
 			{wallet.name}

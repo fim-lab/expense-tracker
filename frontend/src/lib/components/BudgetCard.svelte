@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { computeBudgetProgress } from '$lib/budgetProgress';
 	import { formatCurrency } from '$lib/utils';
 
@@ -7,15 +6,11 @@
 
 	const progress = $derived(computeBudgetProgress(budget.balanceCents, budget.limitCents));
 
-	const href = $derived.by(() => {
-		const params = new URLSearchParams(page.url.searchParams);
-		params.set('budget_id', String(budget.id));
-		params.set('page', '1');
-		return `/?${params}`;
-	});
+	// Opens the Transactions page filtered to this budget.
+	const href = $derived(`/transactions?budget_id=${String(budget.id)}`);
 </script>
 
-<a {href} class="card" data-sveltekit-noscroll>
+<a {href} class="card">
 	<div class="card-info">
 		<p class="card-title">
 			{budget.name}

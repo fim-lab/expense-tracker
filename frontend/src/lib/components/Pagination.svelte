@@ -2,7 +2,8 @@
 	import { page } from '$app/state';
 	let { ...props } = $props();
 
-	const pageNr = $derived(Number(page.url.searchParams.get("page")));
+	// No "page" param means the first page (Number(null) would be 0).
+	const pageNr = $derived(Number(page.url.searchParams.get("page")) || props.page || 1);
 
 	const delta = 1;
 

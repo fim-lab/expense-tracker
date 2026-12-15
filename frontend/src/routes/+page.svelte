@@ -5,7 +5,6 @@
 	import BudgetCard from '$lib/components/BudgetCard.svelte';
 	import BudgetGroupCard from '$lib/components/BudgetGroupCard.svelte';
 	import TransactionCard from '$lib/components/TransactionCard.svelte';
-	import TransactionSearchForm from '$lib/components/TransactionSearchForm.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import WealthGroupCard from '$lib/components/WealthGroupCard.svelte';
 	import { formatCurrency } from '$lib/utils';
@@ -120,7 +119,6 @@
 	});
 
 	let widgetsOpen = $state(false);
-	let filtersOpen = $state(false);
 
 	function handleKeydown(e: KeyboardEvent) {
 		const target = e.target as HTMLElement;
@@ -175,21 +173,6 @@
 		{/if}
 	</aside>
 
-	<aside>
-		<button
-			type="button"
-			class="mobile-toggle"
-			aria-expanded={filtersOpen}
-			onclick={() => (filtersOpen = !filtersOpen)}
-		>
-			<span class="caret">{filtersOpen ? '▾' : '▸'}</span> Filters
-		</button>
-		<div class="collapsible" class:collapsed={!filtersOpen}>
-			<article>
-				<TransactionSearchForm budgets={page.data.budgets} wallets={page.data.wallets} />
-			</article>
-		</div>
-	</aside>
 	<article>
 		{#if page.data.transactions?.length > 0}
 			<header>
