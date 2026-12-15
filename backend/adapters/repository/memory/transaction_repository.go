@@ -13,6 +13,24 @@ type TransactionRepository struct {
 func (r *TransactionRepository) SaveTransaction(t domain.Transaction) (int, error) {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
+	return r.saveLocked(t), nil
+}
+
+// SaveTransactions saves all transactions under one lock; nothing in it can
+// fail halfway, so it is all-or-nothing like the Postgres version.
+func (r *TransactionRepository) SaveTransactions(ts []domain.Transaction) ([]int, error) {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	ids := make([]int, 0, len(ts))
+	for _, t := range ts {
+		ids = append(ids, r.saveLocked(t))
+	}
+	return ids, nil
+}
+
+// saveLocked stores a transaction and adjusts the wallet and budget balances.
+// The caller holds the write lock.
+func (r *TransactionRepository) saveLocked(t domain.Transaction) int {
 	if t.ID == 0 {
 		t.ID = r.repo.nextID()
 	}
@@ -41,7 +59,7 @@ func (r *TransactionRepository) SaveTransaction(t domain.Transaction) (int, erro
 	}
 
 	r.repo.transactions[t.ID] = t
-	return t.ID, nil
+	return t.ID
 }
 
 func (r *TransactionRepository) GetTransactionByID(id int) (domain.Transaction, error) {

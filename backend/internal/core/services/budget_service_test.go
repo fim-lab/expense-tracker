@@ -11,7 +11,7 @@ import (
 
 func TestCreateBudget(t *testing.T) {
 	repos := memory.NewSeededRepositories()
-	svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+	svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 
 	t.Run("Valid budget creation", func(t *testing.T) {
 		budget := domain.Budget{
@@ -84,7 +84,7 @@ func TestGetBudgetCanDelete(t *testing.T) {
 
 	t.Run("CanDelete is false when BalanceCents is not zero", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Non-Zero Balance", LimitCents: 10000, BalanceCents: 500}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -101,7 +101,7 @@ func TestGetBudgetCanDelete(t *testing.T) {
 
 	t.Run("CanDelete is false when BalanceCents is zero but transactions exist", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Zero Balance, Has Transactions", LimitCents: 10000, BalanceCents: -100}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -126,7 +126,7 @@ func TestGetBudgetCanDelete(t *testing.T) {
 
 	t.Run("CanDelete is true when BalanceCents is zero and no transactions exist", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Zero Balance, No Transactions", LimitCents: 10000, BalanceCents: 0}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -145,7 +145,7 @@ func TestGetBudgetCanDelete(t *testing.T) {
 func TestGetBudgetsCanDelete(t *testing.T) {
 	userID := 1
 	repos := memory.NewCleanRepositories()
-	svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+	svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 
 	budget1 := domain.Budget{UserID: userID, Name: "Budget 1", LimitCents: 10000, BalanceCents: 500}
 	svc.CreateBudget(userID, budget1)
@@ -194,7 +194,7 @@ func TestCreateBudgetTransfer(t *testing.T) {
 
 	t.Run("Successful transfer moves balance between budgets", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		svc.CreateBudget(userID, domain.Budget{Name: "From", LimitCents: 10000, BalanceCents: 500})
 		svc.CreateBudget(userID, domain.Budget{Name: "To", LimitCents: 10000, BalanceCents: 100})
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -218,7 +218,7 @@ func TestCreateBudgetTransfer(t *testing.T) {
 
 	t.Run("Same budget transfer is rejected", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		svc.CreateBudget(userID, domain.Budget{Name: "Only", LimitCents: 10000, BalanceCents: 500})
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
 
@@ -230,7 +230,7 @@ func TestCreateBudgetTransfer(t *testing.T) {
 
 	t.Run("Non-positive amount is rejected", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		svc.CreateBudget(userID, domain.Budget{Name: "From", LimitCents: 10000, BalanceCents: 500})
 		svc.CreateBudget(userID, domain.Budget{Name: "To", LimitCents: 10000, BalanceCents: 100})
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -243,7 +243,7 @@ func TestCreateBudgetTransfer(t *testing.T) {
 
 	t.Run("Transfer involving another user's budget is unauthorized", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		svc.CreateBudget(userID, domain.Budget{Name: "Mine", LimitCents: 10000, BalanceCents: 500})
 		svc.CreateBudget(999, domain.Budget{Name: "Theirs", LimitCents: 10000, BalanceCents: 100})
 		mine, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -261,7 +261,7 @@ func TestDeleteBudget(t *testing.T) {
 
 	t.Run("Successfully delete empty budget", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Test Budget", LimitCents: 10000}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -280,7 +280,7 @@ func TestDeleteBudget(t *testing.T) {
 
 	t.Run("Fail to delete budget with transactions", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Test Budget", LimitCents: 10000}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -307,7 +307,7 @@ func TestDeleteBudget(t *testing.T) {
 
 	t.Run("Unauthorized deletion", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Test Budget", LimitCents: 10000}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -325,7 +325,7 @@ func TestSetBudgetVisibility(t *testing.T) {
 
 	t.Run("Owner can hide and show a budget", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Test Budget", LimitCents: 10000}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)
@@ -363,7 +363,7 @@ func TestSetBudgetVisibility(t *testing.T) {
 
 	t.Run("Non-owner cannot change visibility", func(t *testing.T) {
 		repos := memory.NewCleanRepositories()
-		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 		budget := domain.Budget{UserID: userID, Name: "Test Budget", LimitCents: 10000}
 		svc.CreateBudget(userID, budget)
 		budgets, _ := repos.BudgetRepository().FindBudgetsByUser(userID)

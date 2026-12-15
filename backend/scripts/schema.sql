@@ -98,6 +98,34 @@ CREATE TABLE IF NOT EXISTS bills (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- A recurring income, split across budgets by income_shares. Budgets and
+-- wallets in use by an income cannot be deleted (the service refuses first;
+-- RESTRICT is the safety net), because a lost share would leave money
+-- unassigned.
+CREATE TABLE IF NOT EXISTS incomes (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    amount_in_cents BIGINT NOT NULL CHECK (amount_in_cents > 0),
+    frequency TEXT NOT NULL DEFAULT 'MONTHLY',
+    due_day INT NOT NULL CHECK (due_day BETWEEN 1 AND 31),
+    -- 0 for monthly incomes; the month (cycle start 1-3 for quarterly) otherwise
+    due_month INT NOT NULL DEFAULT 0 CHECK (due_month BETWEEN 0 AND 12),
+    next_due_date DATE NOT NULL,
+    wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE RESTRICT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS income_shares (
+    income_id INT NOT NULL REFERENCES incomes(id) ON DELETE CASCADE,
+    -- order the shares were entered in
+    position INT NOT NULL,
+    budget_id INT NOT NULL REFERENCES budgets(id) ON DELETE RESTRICT,
+    amount_in_cents BIGINT NOT NULL CHECK (amount_in_cents > 0),
+    PRIMARY KEY (income_id, position),
+    UNIQUE (income_id, budget_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_wallet_id ON transactions(wallet_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_budget_id ON transactions(budget_id);
@@ -109,3 +137,5 @@ CREATE INDEX IF NOT EXISTS idx_depots_user_id ON depots(user_id);
 CREATE INDEX IF NOT EXISTS idx_trades_depot_id ON trades(depot_id);
 CREATE INDEX IF NOT EXISTS idx_trades_stock_id ON trades(stock_id);
 CREATE INDEX IF NOT EXISTS idx_bills_user_id ON bills(user_id);
+CREATE INDEX IF NOT EXISTS idx_incomes_user_id ON incomes(user_id);
+CREATE INDEX IF NOT EXISTS idx_income_shares_budget_id ON income_shares(budget_id);

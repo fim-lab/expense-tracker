@@ -140,7 +140,7 @@ func TestGetTransactions_PaginationAndMapping(t *testing.T) {
 
 func TestSaveTransaction_RevivesHiddenBudget(t *testing.T) {
 	repos := memory.NewCleanRepositories()
-	budgetSvc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository())
+	budgetSvc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 
 	userID := 1
 	budgetSvc.CreateBudget(userID, domain.Budget{Name: "Groceries", LimitCents: 10000})

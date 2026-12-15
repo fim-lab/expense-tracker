@@ -22,12 +22,49 @@ func (r *TransactionRepository) SaveTransaction(t domain.Transaction) (int, erro
 		return 0, fmt.Errorf("could not start transaction: %w", err)
 	}
 	defer tx.Rollback()
+
+	id, err := insertTransaction(tx, t)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	return id, nil
+}
+
+// SaveTransactions inserts all transactions and their balance changes in one
+// SQL transaction: either all of them are booked or none.
+func (r *TransactionRepository) SaveTransactions(ts []domain.Transaction) ([]int, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return nil, fmt.Errorf("could not start transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	ids := make([]int, 0, len(ts))
+	for _, t := range ts {
+		id, err := insertTransaction(tx, t)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	return ids, nil
+}
+
+// insertTransaction inserts one transaction and adjusts the wallet and budget
+// balances inside the caller's SQL transaction.
+func insertTransaction(tx *sql.Tx, t domain.Transaction) (int, error) {
 	tags, _ := json.Marshal(t.Tags)
 
 	query := `INSERT INTO transactions (user_id, date, budget_id, wallet_id, description, amount_in_cents, type, is_pending, is_debt, tags)
 	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`
 	var id int
-	err = tx.QueryRow(query, t.UserID, t.Date, t.BudgetID, t.WalletID, t.Description, t.AmountInCents, t.Type, t.IsPending, t.IsDebt, tags).Scan(&id)
+	err := tx.QueryRow(query, t.UserID, t.Date, t.BudgetID, t.WalletID, t.Description, t.AmountInCents, t.Type, t.IsPending, t.IsDebt, tags).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("failed to insert transaction: %w", err)
 	}
@@ -56,10 +93,6 @@ func (r *TransactionRepository) SaveTransaction(t domain.Transaction) (int, erro
 	_, err = tx.Exec(queryWallet, adjustment, t.WalletID, t.UserID)
 	if err != nil {
 		return 0, fmt.Errorf("failed to update wallet balance: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return id, nil

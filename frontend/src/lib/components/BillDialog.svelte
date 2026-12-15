@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Bill, BillFrequency, Budget, Wallet } from '$lib/types';
-	import { FREQUENCIES, QUARTERLY_CYCLES, YEARLY_MONTHS, normalizeDueMonth } from '$lib/bills';
+	import type { Bill, Budget, Frequency, Wallet } from '$lib/types';
+	import { FREQUENCIES, QUARTERLY_CYCLES, YEARLY_MONTHS, normalizeDueMonth } from '$lib/recurrence';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -20,7 +20,7 @@
 
 	let description = $state('');
 	let amount: number | null = $state(null);
-	let frequency = $state<BillFrequency>('MONTHLY');
+	let frequency = $state<Frequency>('MONTHLY');
 	let dueDay: number | null = $state(null);
 	let dueMonth = $state(0);
 	let budgetId = $state(0);

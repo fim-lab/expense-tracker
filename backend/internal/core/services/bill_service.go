@@ -36,7 +36,7 @@ func (s *billService) CreateBill(userID int, b domain.Bill) (domain.Bill, error)
 	b.ID = 0
 	b.UserID = userID
 	if b.Frequency == "" {
-		b.Frequency = domain.BillMonthly
+		b.Frequency = domain.FrequencyMonthly
 	}
 	b.Normalize()
 	if err := s.validate(userID, b); err != nil {
@@ -117,7 +117,7 @@ func (s *billService) PayBill(userID int, id int) (domain.Bill, error) {
 	isDebt := false
 	today := s.now()
 	transaction := domain.Transaction{
-		Date:          domain.BillDate(today.Year(), today.Month(), today.Day()),
+		Date:          domain.CalendarDate(today.Year(), today.Month(), today.Day()),
 		BudgetID:      &budgetID,
 		WalletID:      bill.WalletID,
 		Description:   bill.Description,

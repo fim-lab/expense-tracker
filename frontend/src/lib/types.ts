@@ -97,20 +97,38 @@ export interface Depot {
 	newBudgetId?: number;
 }
 
-export type BillFrequency = 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+export type Frequency = 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
 
-export interface Bill {
+/** What bills and incomes have in common: an amount due on a schedule. */
+export interface Recurring {
+	amountInCents: number;
+	frequency: Frequency;
+	dueDay: number;
+	/** 0 for monthly items; the month for yearly ones; the cycle start (1-3) for quarterly ones. */
+	dueMonth: number;
+	nextDueDate: string;
+}
+
+export interface Bill extends Recurring {
 	id: number;
 	userId: number;
 	description: string;
-	amountInCents: number;
-	frequency: BillFrequency;
-	dueDay: number;
-	/** 0 for monthly bills; the month for yearly ones; the cycle start (1-3) for quarterly ones. */
-	dueMonth: number;
-	nextDueDate: string;
 	budgetId: number;
 	walletId: number;
+}
+
+export interface IncomeShare {
+	budgetId: number;
+	amountInCents: number;
+}
+
+/** A recurring income, split across budgets; the shares add up to amountInCents. */
+export interface Income extends Recurring {
+	id: number;
+	userId: number;
+	description: string;
+	walletId: number;
+	shares: IncomeShare[];
 }
 
 export type TradeType = 'BUY' | 'SELL';

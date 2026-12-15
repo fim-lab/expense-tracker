@@ -7,6 +7,8 @@ import (
 // --- Driving Ports ---
 type TransactionService interface {
 	CreateTransaction(userID int, t domain.Transaction) (int, error)
+	// CreateTransactions saves all transactions or none of them.
+	CreateTransactions(userID int, ts []domain.Transaction) ([]int, error)
 	CreateTransfer(userID, fromWalletID, toWalletID, amount int) error
 	GetTransactions(userID int, limit int, offset int) ([]domain.TransactionDTO, error)
 	Search(userID int, criteria domain.TransactionSearchCriteria) (*domain.PaginatedTransactions, error)
@@ -91,6 +93,20 @@ type BillService interface {
 	SkipBill(userID int, id int) (domain.Bill, error)
 }
 
+type IncomeService interface {
+	CreateIncome(userID int, i domain.RecurringIncome) (domain.RecurringIncome, error)
+	GetIncome(userID int, id int) (domain.RecurringIncome, error)
+	// GetIncomes returns the user's incomes ordered by next due date.
+	GetIncomes(userID int) ([]domain.RecurringIncome, error)
+	UpdateIncome(userID int, i domain.RecurringIncome) (domain.RecurringIncome, error)
+	DeleteIncome(userID int, id int) error
+	// EarnIncome books one income transaction per budget share and moves the
+	// income to its next due date.
+	EarnIncome(userID int, id int) (domain.RecurringIncome, error)
+	// SkipIncome moves the income to its next due date without booking anything.
+	SkipIncome(userID int, id int) (domain.RecurringIncome, error)
+}
+
 type ImportService interface {
 	ImportData(userID int, data domain.FullImportData) error
 	ImportTestData(userID int) error
@@ -161,6 +177,9 @@ type DepotRepository interface {
 
 type TransactionRepository interface {
 	SaveTransaction(t domain.Transaction) (int, error)
+	// SaveTransactions saves all transactions, with their balance changes, or
+	// none of them.
+	SaveTransactions(ts []domain.Transaction) ([]int, error)
 	GetTransactionByID(id int) (domain.Transaction, error)
 	GetTransactionCount(userId int) (int, error)
 	FindTransactionsByUser(userID int, limit int, offset int) ([]domain.TransactionDTO, error)
@@ -212,6 +231,19 @@ type BillRepository interface {
 	DeleteAllByUser(userID int) error
 }
 
+// IncomeRepository stores incomes together with their shares: a saved or
+// updated income always has exactly the shares it was given, in that order.
+type IncomeRepository interface {
+	SaveIncome(i domain.RecurringIncome) (int, error)
+	GetIncomeByID(id int) (domain.RecurringIncome, error)
+	FindIncomesByUser(userID int) ([]domain.RecurringIncome, error)
+	UpdateIncome(i domain.RecurringIncome) error
+	DeleteIncome(id int) error
+	DeleteAllByUser(userID int) error
+	CountIncomesByBudgetID(budgetID int) (int, error)
+	CountIncomesByWalletID(walletID int) (int, error)
+}
+
 type Repositories interface {
 	UserRepository() UserRepository
 	SessionRepository() SessionRepository
@@ -222,5 +254,6 @@ type Repositories interface {
 	TransactionRepository() TransactionRepository
 	TradeRepository() TradeRepository
 	BillRepository() BillRepository
+	IncomeRepository() IncomeRepository
 	StockRepository() StockRepository
 }

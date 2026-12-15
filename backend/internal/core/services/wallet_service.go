@@ -10,10 +10,11 @@ import (
 type walletService struct {
 	walletRepo      ports.WalletRepository
 	transactionRepo ports.TransactionRepository
+	incomeRepo      ports.IncomeRepository
 }
 
-func NewWalletService(walletRepo ports.WalletRepository, transactionRepo ports.TransactionRepository) ports.WalletService {
-	return &walletService{walletRepo: walletRepo, transactionRepo: transactionRepo}
+func NewWalletService(walletRepo ports.WalletRepository, transactionRepo ports.TransactionRepository, incomeRepo ports.IncomeRepository) ports.WalletService {
+	return &walletService{walletRepo: walletRepo, transactionRepo: transactionRepo, incomeRepo: incomeRepo}
 }
 
 func (s *walletService) CreateWallet(userID int, b domain.Wallet) error {
@@ -36,17 +37,8 @@ func (s *walletService) GetWallet(userID int, id int) (domain.Wallet, error) {
 		return domain.Wallet{}, domain.ErrUnauthorized
 	}
 
-	wallet.CanDelete = true
-	if wallet.BalanceCents != 0 {
-		wallet.CanDelete = false
-	} else {
-		count, err := s.transactionRepo.CountTransactionsByWalletID(wallet.ID)
-		if err != nil {
-			return domain.Wallet{}, err
-		}
-		if count > 0 {
-			wallet.CanDelete = false
-		}
+	if wallet.CanDelete, err = s.canDelete(wallet); err != nil {
+		return domain.Wallet{}, err
 	}
 
 	return wallet, nil
@@ -59,17 +51,8 @@ func (s *walletService) GetWallets(userID int) ([]domain.Wallet, error) {
 	}
 
 	for i := range wallets {
-		wallets[i].CanDelete = true
-		if wallets[i].BalanceCents != 0 {
-			wallets[i].CanDelete = false
-		} else {
-			count, err := s.transactionRepo.CountTransactionsByWalletID(wallets[i].ID)
-			if err != nil {
-				return nil, err
-			}
-			if count > 0 {
-				wallets[i].CanDelete = false
-			}
+		if wallets[i].CanDelete, err = s.canDelete(wallets[i]); err != nil {
+			return nil, err
 		}
 	}
 
@@ -114,13 +97,8 @@ func (s *walletService) RecalculateWalletBalances(userID int) ([]domain.Wallet, 
 	}
 
 	for i := range wallets {
-		wallets[i].CanDelete = wallets[i].BalanceCents == 0
-		if wallets[i].CanDelete {
-			count, err := s.transactionRepo.CountTransactionsByWalletID(wallets[i].ID)
-			if err != nil {
-				return nil, err
-			}
-			wallets[i].CanDelete = count == 0
+		if wallets[i].CanDelete, err = s.canDelete(wallets[i]); err != nil {
+			return nil, err
 		}
 	}
 
@@ -142,6 +120,30 @@ func (s *walletService) DeleteWallet(userID int, id int) error {
 	if transactionCount > 0 {
 		return domain.ErrNotEmpty
 	}
+	incomeCount, err := s.incomeRepo.CountIncomesByWalletID(id)
+	if err != nil {
+		return err
+	}
+	if incomeCount > 0 {
+		return domain.ErrUsedByIncome
+	}
 
 	return s.walletRepo.DeleteWallet(id)
+}
+
+// canDelete mirrors DeleteWallet: a wallet can only go when it is empty, has no
+// transactions and no recurring income uses it.
+func (s *walletService) canDelete(wallet domain.Wallet) (bool, error) {
+	if wallet.BalanceCents != 0 {
+		return false, nil
+	}
+	count, err := s.transactionRepo.CountTransactionsByWalletID(wallet.ID)
+	if err != nil || count > 0 {
+		return false, err
+	}
+	count, err = s.incomeRepo.CountIncomesByWalletID(wallet.ID)
+	if err != nil || count > 0 {
+		return false, err
+	}
+	return true, nil
 }

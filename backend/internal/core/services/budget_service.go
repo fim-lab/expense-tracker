@@ -10,10 +10,11 @@ import (
 type budgetService struct {
 	budgetRepo      ports.BudgetRepository
 	transactionRepo ports.TransactionRepository
+	incomeRepo      ports.IncomeRepository
 }
 
-func NewBudgetService(budgetRepo ports.BudgetRepository, transactionRepo ports.TransactionRepository) ports.BudgetService {
-	return &budgetService{budgetRepo: budgetRepo, transactionRepo: transactionRepo}
+func NewBudgetService(budgetRepo ports.BudgetRepository, transactionRepo ports.TransactionRepository, incomeRepo ports.IncomeRepository) ports.BudgetService {
+	return &budgetService{budgetRepo: budgetRepo, transactionRepo: transactionRepo, incomeRepo: incomeRepo}
 }
 
 func (s *budgetService) CreateBudget(userID int, b domain.Budget) error {
@@ -41,17 +42,8 @@ func (s *budgetService) GetBudget(userID int, id int) (domain.Budget, error) {
 		return domain.Budget{}, domain.ErrUnauthorized
 	}
 
-	budget.CanDelete = true
-	if budget.BalanceCents != 0 {
-		budget.CanDelete = false
-	} else {
-		count, err := s.transactionRepo.CountTransactionsByBudgetID(budget.ID)
-		if err != nil {
-			return domain.Budget{}, err
-		}
-		if count > 0 {
-			budget.CanDelete = false
-		}
+	if budget.CanDelete, err = s.canDelete(budget); err != nil {
+		return domain.Budget{}, err
 	}
 
 	return budget, nil
@@ -64,17 +56,8 @@ func (s *budgetService) GetBudgets(userID int) ([]domain.Budget, error) {
 	}
 
 	for i := range budgets {
-		budgets[i].CanDelete = true
-		if budgets[i].BalanceCents != 0 {
-			budgets[i].CanDelete = false
-		} else {
-			count, err := s.transactionRepo.CountTransactionsByBudgetID(budgets[i].ID)
-			if err != nil {
-				return nil, err
-			}
-			if count > 0 {
-				budgets[i].CanDelete = false
-			}
+		if budgets[i].CanDelete, err = s.canDelete(budgets[i]); err != nil {
+			return nil, err
 		}
 	}
 
@@ -157,13 +140,8 @@ func (s *budgetService) RecalculateBudgetBalances(userID int) ([]domain.Budget, 
 	}
 
 	for i := range budgets {
-		budgets[i].CanDelete = budgets[i].BalanceCents == 0
-		if budgets[i].CanDelete {
-			count, err := s.transactionRepo.CountTransactionsByBudgetID(budgets[i].ID)
-			if err != nil {
-				return nil, err
-			}
-			budgets[i].CanDelete = count == 0
+		if budgets[i].CanDelete, err = s.canDelete(budgets[i]); err != nil {
+			return nil, err
 		}
 	}
 
@@ -185,6 +163,30 @@ func (s *budgetService) DeleteBudget(userID int, id int) error {
 	if transactionCount > 0 {
 		return domain.ErrNotEmpty
 	}
+	incomeCount, err := s.incomeRepo.CountIncomesByBudgetID(id)
+	if err != nil {
+		return err
+	}
+	if incomeCount > 0 {
+		return domain.ErrUsedByIncome
+	}
 
 	return s.budgetRepo.DeleteBudget(id)
+}
+
+// canDelete mirrors DeleteBudget: a budget can only go when it is empty, has no
+// transactions and no recurring income uses it.
+func (s *budgetService) canDelete(budget domain.Budget) (bool, error) {
+	if budget.BalanceCents != 0 {
+		return false, nil
+	}
+	count, err := s.transactionRepo.CountTransactionsByBudgetID(budget.ID)
+	if err != nil || count > 0 {
+		return false, err
+	}
+	count, err = s.incomeRepo.CountIncomesByBudgetID(budget.ID)
+	if err != nil || count > 0 {
+		return false, err
+	}
+	return true, nil
 }
