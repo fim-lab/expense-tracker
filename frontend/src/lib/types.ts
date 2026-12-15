@@ -97,6 +97,11 @@ export interface Depot {
 	newBudgetId?: number;
 }
 
+/** Frontend-only: an account is either a wallet or a depot. */
+export type AccountType = 'WALLET' | 'DEPOT';
+
+export type Account = { type: 'WALLET'; wallet: Wallet } | { type: 'DEPOT'; depot: Depot };
+
 export type Frequency = 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
 
 /** What bills and incomes have in common: an amount due on a schedule. */
