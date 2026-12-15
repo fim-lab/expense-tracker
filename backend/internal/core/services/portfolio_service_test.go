@@ -291,7 +291,7 @@ func TestPortfolioService_RefreshStaleStockPrices(t *testing.T) {
 	t.Run("fresh stock is left untouched", func(t *testing.T) {
 		f := newStaleFixture(t)
 		f.seedUser(t, 1, 1, 1, 1)
-		lastFetched := time.Now().Add(-1 * time.Hour)
+		lastFetched := time.Now().Add(-30 * time.Minute)
 		stock := f.seedStock(t, domain.Stock{WKN: "A1", Ticker: "AAA", PriceInCents: 1000, LastFetched: lastFetched})
 		f.buyIntoDepot(t, 1, 1, "A1", 1)
 		f.fetcher.prices["AAA"] = 2000
@@ -306,6 +306,25 @@ func TestPortfolioService_RefreshStaleStockPrices(t *testing.T) {
 		}
 		if f.fetcher.calls["AAA"] != 0 {
 			t.Errorf("expected the fetcher not to be called, got %d calls", f.fetcher.calls["AAA"])
+		}
+	})
+
+	t.Run("stock fetched more than an hour ago is refreshed", func(t *testing.T) {
+		f := newStaleFixture(t)
+		f.seedUser(t, 1, 1, 1, 1)
+		stock := f.seedStock(t, domain.Stock{WKN: "A1", Ticker: "AAA", PriceInCents: 1000, LastFetched: time.Now().Add(-2 * time.Hour)})
+		f.buyIntoDepot(t, 1, 1, "A1", 1)
+		f.fetcher.prices["AAA"] = 1010
+
+		if err := f.portfolioSvc.RefreshStaleStockPrices(1); err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+
+		if updated := f.mustGetStock(t, stock.ID); updated.PriceInCents != 1010 {
+			t.Errorf("expected the price to be refreshed to 1010, got %d", updated.PriceInCents)
+		}
+		if f.fetcher.calls["AAA"] != 1 {
+			t.Errorf("expected the fetcher to be called once, got %d calls", f.fetcher.calls["AAA"])
 		}
 	})
 

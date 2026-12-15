@@ -10,7 +10,9 @@ import (
 	"github.com/fim-lab/expense-tracker/internal/core/ports"
 )
 
-const stalePriceAge = 24 * time.Hour
+// stalePriceAge is how old a stock price may get before opening the dashboard
+// fetches it again.
+const stalePriceAge = time.Hour
 
 type portfolioService struct {
 	tradeRepo    ports.TradeRepository
