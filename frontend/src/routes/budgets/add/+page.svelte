@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import type { BudgetGroup } from '$lib/types';
 
 	let { data } = $props();
@@ -46,7 +47,7 @@
 		});
 
 		if (res.ok) {
-			goto('/settings/budgets');
+			goto(resolve('/settings/budgets'));
 		} else {
 			alert('Failed to save budget');
 			isSubmitting = false;

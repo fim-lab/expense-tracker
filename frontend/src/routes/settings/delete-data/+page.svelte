@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	let deleteConfirm = $state('');
 	let isSubmitting = $state(false);
@@ -28,7 +29,7 @@
 
 		if (res.ok) {
 			alert('All data has been deleted.');
-			goto('/');
+			goto(resolve('/'));
 		} else {
 			error = 'Failed to delete data. Please try again.';
 			isSubmitting = false;

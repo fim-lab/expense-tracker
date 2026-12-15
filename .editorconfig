@@ -1,0 +1,5 @@
+root = true
+
+# New files get LF too, matching .gitattributes.
+[*]
+end_of_line = lf

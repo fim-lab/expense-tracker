@@ -1,7 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
+// How many of the newest transactions the dashboard shows; the full list,
+// with search, sums and paging, is the Transactions page.
+const RECENT_TRANSACTIONS = 5;
+
+export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	const cookieHeader = cookies
 		.getAll()
 		.map((c) => `${c.name}=${c.value}`)
@@ -25,12 +29,9 @@ export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
 	const depots = (await apiFetch('/depots')) || [];
 	const budgets = (await apiFetch('/budgets')) || [];
 	const budgetGroups = (await apiFetch('/budget-groups')) || [];
-	const transactions = (await apiFetch(`/transactions/search?${url.searchParams}`)) ?? {
+	const recent = (await apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`)) ?? {
 		transactions: [],
-		total: 0,
-		sumInCents: 0,
-		page: 1,
-		pageSize: 8
+		total: 0
 	};
 	const debtSummary = (await apiFetch('/transactions/search?debt=true&pageSize=1')) ?? {
 		total: 0,
@@ -38,11 +39,8 @@ export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
 	};
 
 	return {
-		transactions: transactions.transactions,
-		total: transactions.total,
-		sumInCents: transactions.sumInCents,
-		page: transactions.page,
-		pageSize: transactions.pageSize,
+		transactions: recent.transactions,
+		total: recent.total,
 		wallets,
 		depots,
 		budgets,

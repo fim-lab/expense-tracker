@@ -18,6 +18,8 @@ export function updateParams(updates: Partial<TransactionSearchCriteria>, resetP
 		params.set('page', '1');
 	}
 
+	// Only the query of the current page changes; resolve() takes route paths.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
 	goto(`?${params.toString()}`, { keepFocus: true, replaceState: true, noScroll: true });
 }
 
@@ -64,13 +66,4 @@ export async function searchTransactions(
 	}
 	const result = await response.json();
 	return result.data || [];
-}
-
-export function debounce<T extends (...args: any[]) => void>(func: T, delay: number) {
-	let timeout: ReturnType<typeof setTimeout>;
-
-	return function (this: ThisParameterType<T>, ...args: Parameters<T>) {
-		clearTimeout(timeout);
-		timeout = setTimeout(() => func.apply(this, args), delay);
-	};
 }

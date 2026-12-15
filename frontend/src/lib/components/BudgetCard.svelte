@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { computeBudgetProgress } from '$lib/budgetProgress';
+	import { resolve } from '$app/paths';
 	import { formatCurrency } from '$lib/utils';
 
 	let { budget } = $props();
@@ -7,9 +8,11 @@
 	const progress = $derived(computeBudgetProgress(budget.balanceCents, budget.limitCents));
 
 	// Opens the Transactions page filtered to this budget.
-	const href = $derived(`/transactions?budget_id=${String(budget.id)}`);
+	const href = $derived(`${resolve('/transactions')}?budget_id=${String(budget.id)}`);
 </script>
 
+<!-- The path goes through resolve(); the rule rejects an appended query string. -->
+<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 <a {href} class="card">
 	<div class="card-info">
 		<p class="card-title">

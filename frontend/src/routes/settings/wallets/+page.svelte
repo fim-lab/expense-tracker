@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { resolve } from '$app/paths';
 	import type { Wallet, Depot, Budget, Stock } from '$lib/types';
 	import SaveIcon from '$lib/components/icons/SaveIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
@@ -6,24 +8,23 @@
 
 	let { data } = $props();
 
+	// The lists below are editable copies, taken once from the loaded data:
+	// untrack says so, and keeps the compiler from warning about it.
 	let wallets = $state<Wallet[]>(
-		// svelte-ignore state_referenced_locally
-		(data.wallets || []).map((w: Wallet) => ({ ...w, newName: w.name }))
+		untrack(() => (data.wallets || []).map((w: Wallet) => ({ ...w, newName: w.name })))
 	);
 
-	let budgets = $state<Budget[]>(
-		// svelte-ignore state_referenced_locally
-		data.budgets || []
-	);
+	let budgets = $state<Budget[]>(untrack(() => data.budgets || []));
 
 	let depots = $state<Depot[]>(
-		// svelte-ignore state_referenced_locally
-		data.depots?.map((d: Depot) => ({
-			...d,
-			newName: d.name,
-			newWalletId: d.walletId,
-			newBudgetId: d.budgetId
-		}))
+		untrack(() =>
+			data.depots?.map((d: Depot) => ({
+				...d,
+				newName: d.name,
+				newWalletId: d.walletId,
+				newBudgetId: d.budgetId
+			}))
+		)
 	);
 
 	// Wallets logic
@@ -127,13 +128,14 @@
 	}
 
 	let stocks = $state<Stock[]>(
-		// svelte-ignore state_referenced_locally
-		(data.stocks || []).map((s: Stock) => ({
-			...s,
-			newWkn: s.wkn,
-			newTicker: s.ticker,
-			newPriceEuros: s.priceInCents / 100
-		}))
+		untrack(() =>
+			(data.stocks || []).map((s: Stock) => ({
+				...s,
+				newWkn: s.wkn,
+				newTicker: s.ticker,
+				newPriceEuros: s.priceInCents / 100
+			}))
+		)
 	);
 
 	let newStockWkn = $state('');
@@ -332,7 +334,7 @@
 	{:else}
 		<p>No wallets found.</p>
 	{/if}
-	<a href="/wallets/add" role="button">Add Wallet</a>
+	<a href={resolve('/wallets/add')} role="button">Add Wallet</a>
 </section>
 
 <hr />
@@ -357,14 +359,14 @@
 						</td>
 						<td>
 							<select bind:value={depot.newWalletId}>
-								{#each wallets as wallet}
+								{#each wallets as wallet (wallet.id)}
 									<option value={wallet.id}>{wallet.name}</option>
 								{/each}
 							</select>
 						</td>
 						<td>
 							<select bind:value={depot.newBudgetId}>
-								{#each budgets as budget}
+								{#each budgets as budget (budget.id)}
 									<option value={budget.id}>{budget.name}</option>
 								{/each}
 							</select>
@@ -396,7 +398,7 @@
 	{:else}
 		<p>No depots found.</p>
 	{/if}
-	<a href="/depots/add" role="button">Add Depot</a>
+	<a href={resolve('/depots/add')} role="button">Add Depot</a>
 </section>
 
 <hr />

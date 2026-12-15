@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import type { Budget, TransactionType, Wallet } from '$lib/types';
-	import { updateParams, debounce } from '$lib/utils';
+	import { updateParams } from '$lib/utils';
 	import { quickRanges } from '$lib/dateRanges';
 
 	let { budgets = [], wallets = [] }: { budgets: Budget[]; wallets: Wallet[] } = $props();
@@ -23,7 +24,70 @@
 	const ranges = quickRanges();
 	let rangeMenuOpen = $state(false);
 
-	const debouncedSearch = debounce((value: string) => updateParams({ q: value }), 500);
+	// The search waits until typing pauses: SEARCH_DELAY after the last change,
+	// and never while a key is held down. Holding Backspace deletes one
+	// character, pauses for the OS key-repeat delay (often ~500 ms) and then
+	// repeats, so a plain debounce on input would fire in that pause.
+	const SEARCH_DELAY = 400;
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let keyHeld = false;
+
+	// What the user typed. It follows the URL (Clear filters, Back) only while
+	// nothing typed is waiting to be searched, so a search that lands while
+	// the user keeps typing does not overwrite the newer text.
+	let query = $state(page.url.searchParams.get('q') ?? '');
+	let unsent = false;
+
+	$effect(() => {
+		const term = searchTerm;
+		untrack(() => {
+			if (!unsent) query = term;
+		});
+	});
+
+	function cancelSearch() {
+		clearTimeout(searchTimer);
+		searchTimer = undefined;
+	}
+
+	function search() {
+		cancelSearch();
+		unsent = false;
+		if (query !== searchTerm) updateParams({ q: query });
+	}
+
+	function scheduleSearch() {
+		cancelSearch();
+		searchTimer = setTimeout(search, SEARCH_DELAY);
+	}
+
+	function handleSearchInput(e: Event & { currentTarget: HTMLInputElement }) {
+		query = e.currentTarget.value;
+		unsent = true;
+		// While a key is down, its keyup schedules the search. Input without a
+		// held key (paste, the clear button, autocomplete) schedules it here.
+		if (!keyHeld) scheduleSearch();
+	}
+
+	function handleSearchKeydown(e: KeyboardEvent) {
+		if (e.key === 'Enter') {
+			search();
+			return;
+		}
+		keyHeld = true;
+		cancelSearch();
+	}
+
+	function handleSearchKeyup() {
+		keyHeld = false;
+		if (unsent) scheduleSearch();
+	}
+
+	// A key released outside the field sends no keyup here.
+	function handleSearchBlur() {
+		keyHeld = false;
+		if (unsent) scheduleSearch();
+	}
 
 	function applyRange(fromDate: string) {
 		rangeMenuOpen = false;
@@ -68,11 +132,14 @@
 		<input
 			class="search"
 			type="search"
-			value={searchTerm}
+			value={query}
 			placeholder="Search description…"
 			aria-label="Search description"
 			title="Combine terms with AND, OR and NOT (all capitals), e.g. 'coffee AND NOT starbucks'. Precedence: NOT > AND > OR."
-			oninput={(e) => debouncedSearch(e.currentTarget.value)}
+			oninput={handleSearchInput}
+			onkeydown={handleSearchKeydown}
+			onkeyup={handleSearchKeyup}
+			onblur={handleSearchBlur}
 		/>
 
 		<div class="dates">

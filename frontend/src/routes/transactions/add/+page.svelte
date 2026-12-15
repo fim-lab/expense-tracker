@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { Budget } from '$lib/types';
 	let { data } = $props();
@@ -80,7 +81,7 @@
 		});
 
 		if (res.ok) {
-			goto('/');
+			goto(resolve('/'));
 		} else {
 			const errorText = await res.text();
 			console.error('Backend Error:', errorText);

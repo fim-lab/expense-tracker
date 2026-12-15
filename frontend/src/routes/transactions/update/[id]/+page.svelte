@@ -11,7 +11,9 @@
 		(b: Budget) => b.visible || b.id === transaction.budgetId
 	);
 
-	const formattedDate = transaction.date ? new Date(transaction.date).toISOString().split('T')[0] : '';
+	const formattedDate = transaction.date
+		? new Date(transaction.date).toISOString().split('T')[0]
+		: '';
 </script>
 
 <article>
@@ -58,7 +60,7 @@
 			<label>
 				Wallet
 				<select name="walletId" required>
-					{#each wallets as wallet}
+					{#each wallets as wallet (wallet.id)}
 						<option value={wallet.id} selected={wallet.id === transaction.walletId}>
 							{wallet.name}
 						</option>
@@ -71,7 +73,7 @@
 			<label>
 				Budget
 				<select name="budgetId" required>
-					{#each budgets as budget}
+					{#each budgets as budget (budget.id)}
 						<option value={budget.id} selected={budget.id === transaction.budgetId}>
 							{budget.name}
 						</option>

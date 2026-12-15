@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	let { data } = $props();
 
@@ -31,7 +32,7 @@
 		});
 
 		if (res.ok) {
-			goto('/settings/wallets');
+			goto(resolve('/settings/wallets'));
 		} else {
 			alert('Failed to save depot');
 			isSubmitting = false;
@@ -51,7 +52,7 @@
 			Associated Wallet
 			<select bind:value={walletId} required>
 				<option value={0} disabled>Select a wallet</option>
-				{#each data.wallets || [] as wallet}
+				{#each data.wallets || [] as wallet (wallet.id)}
 					<option value={wallet.id}>{wallet.name}</option>
 				{/each}
 			</select>
@@ -61,7 +62,7 @@
 			Associated Budget
 			<select bind:value={budgetId} required>
 				<option value={0} disabled>Select a budget</option>
-				{#each data.budgets || [] as budget}
+				{#each data.budgets || [] as budget (budget.id)}
 					<option value={budget.id}>{budget.name}</option>
 				{/each}
 			</select>

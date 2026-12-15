@@ -43,8 +43,8 @@ func (s *transactionService) CreateTransactions(userID int, ts []domain.Transact
 }
 
 // prepareNew applies the rules every new transaction goes through: it belongs
-// to the user, a debt has no budget, the budget is the user's and the amount
-// is positive.
+// to the user, a debt has no budget, the wallet and budget are the user's and
+// the amount is positive.
 func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domain.Transaction, error) {
 	t.UserID = userID
 
@@ -52,11 +52,8 @@ func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domai
 		t.BudgetID = nil
 	}
 
-	if t.BudgetID != nil {
-		budget, err := s.budgetRepo.GetBudgetByID(*t.BudgetID)
-		if err != nil || budget.UserID != userID {
-			return domain.Transaction{}, domain.ErrBudgetNotFound
-		}
+	if err := s.checkWalletAndBudgetOwnership(userID, t); err != nil {
+		return domain.Transaction{}, err
 	}
 
 	if t.AmountInCents <= 0 {
@@ -165,7 +162,27 @@ func (s *transactionService) UpdateTransaction(userID int, t domain.Transaction)
 	if t.IsDebt != nil && *t.IsDebt {
 		t.BudgetID = nil
 	}
+	if err := s.checkWalletAndBudgetOwnership(userID, t); err != nil {
+		return err
+	}
 	return s.transactionRepo.UpdateTransaction(t)
+}
+
+// checkWalletAndBudgetOwnership rejects a transaction whose wallet, or whose
+// budget if it has one, is missing or belongs to another user.
+func (s *transactionService) checkWalletAndBudgetOwnership(userID int, t domain.Transaction) error {
+	wallet, err := s.walletRepo.GetWalletByID(t.WalletID)
+	if err != nil || wallet.UserID != userID {
+		return domain.ErrWalletNotFound
+	}
+
+	if t.BudgetID != nil {
+		budget, err := s.budgetRepo.GetBudgetByID(*t.BudgetID)
+		if err != nil || budget.UserID != userID {
+			return domain.ErrBudgetNotFound
+		}
+	}
+	return nil
 }
 
 func (s *transactionService) DeleteTransaction(userID int, id int) error {

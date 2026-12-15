@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { formatCurrency } from '$lib/utils';
-	import type { Lot, Position, TradeDTO, TradeType } from '$lib/types';
+	import type { Lot, Position, TradeType } from '$lib/types';
 
 	let { data } = $props();
 
