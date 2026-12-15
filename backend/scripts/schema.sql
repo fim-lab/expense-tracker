@@ -29,13 +29,6 @@ CREATE TABLE IF NOT EXISTS budgets (
     UNIQUE(user_id, name)
 );
 
-CREATE TABLE IF NOT EXISTS template_groups (
-    id SERIAL PRIMARY KEY,
-    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    UNIQUE(user_id, name)
-);
-
 CREATE TABLE IF NOT EXISTS wallets (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -90,17 +83,16 @@ CREATE TABLE IF NOT EXISTS trades (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS transaction_templates (
+CREATE TABLE IF NOT EXISTS bills (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    budget_id INT REFERENCES budgets(id) ON DELETE SET NULL,
-    group_id INT REFERENCES template_groups(id) ON DELETE SET NULL,
-    wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
     description TEXT NOT NULL,
     amount_in_cents BIGINT NOT NULL,
-    type TEXT NOT NULL,
-    tags TEXT[],
-    position INT NOT NULL DEFAULT 0,
+    frequency TEXT NOT NULL DEFAULT 'MONTHLY',
+    due_day INT NOT NULL CHECK (due_day BETWEEN 1 AND 31),
+    next_due_date DATE NOT NULL,
+    budget_id INT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
+    wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -114,6 +106,4 @@ CREATE INDEX IF NOT EXISTS idx_wallets_user_id ON wallets(user_id);
 CREATE INDEX IF NOT EXISTS idx_depots_user_id ON depots(user_id);
 CREATE INDEX IF NOT EXISTS idx_trades_depot_id ON trades(depot_id);
 CREATE INDEX IF NOT EXISTS idx_trades_stock_id ON trades(stock_id);
-CREATE INDEX IF NOT EXISTS idx_transaction_templates_user_id ON transaction_templates(user_id);
-CREATE INDEX IF NOT EXISTS idx_template_groups_user_id ON template_groups(user_id);
-CREATE INDEX IF NOT EXISTS idx_transaction_templates_group_id ON transaction_templates(group_id);
+CREATE INDEX IF NOT EXISTS idx_bills_user_id ON bills(user_id);
