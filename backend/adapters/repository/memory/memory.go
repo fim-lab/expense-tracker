@@ -10,19 +10,18 @@ import (
 )
 
 type inMemoryRepositories struct {
-	mu                   sync.RWMutex
-	transactions         map[int]domain.Transaction
-	budgets              map[int]domain.Budget
-	budgetGroups         map[int]domain.BudgetGroup
-	wallets              map[int]domain.Wallet
-	users                map[string]domain.User
-	sessions             map[string]domain.Session
-	depots               map[int]domain.Depot
-	trades               map[int]domain.Trade
-	transactionTemplates map[int]domain.TransactionTemplate
-	stocks               map[int]domain.Stock
-	templateGroups       map[int]domain.TemplateGroup
-	lastID               int
+	mu           sync.RWMutex
+	transactions map[int]domain.Transaction
+	budgets      map[int]domain.Budget
+	budgetGroups map[int]domain.BudgetGroup
+	wallets      map[int]domain.Wallet
+	users        map[string]domain.User
+	sessions     map[string]domain.Session
+	depots       map[int]domain.Depot
+	trades       map[int]domain.Trade
+	bills        map[int]domain.Bill
+	stocks       map[int]domain.Stock
+	lastID       int
 }
 
 func NewSeededRepositories() ports.Repositories {
@@ -37,18 +36,17 @@ func NewCleanRepositories() ports.Repositories {
 
 func NewInMemoryRepositories() *inMemoryRepositories {
 	return &inMemoryRepositories{
-		transactions:         make(map[int]domain.Transaction),
-		budgets:              make(map[int]domain.Budget),
-		budgetGroups:         make(map[int]domain.BudgetGroup),
-		wallets:              make(map[int]domain.Wallet),
-		users:                make(map[string]domain.User),
-		sessions:             make(map[string]domain.Session),
-		depots:               make(map[int]domain.Depot),
-		trades:               make(map[int]domain.Trade),
-		transactionTemplates: make(map[int]domain.TransactionTemplate),
-		stocks:               make(map[int]domain.Stock),
-		templateGroups:       make(map[int]domain.TemplateGroup),
-		lastID:               0,
+		transactions: make(map[int]domain.Transaction),
+		budgets:      make(map[int]domain.Budget),
+		budgetGroups: make(map[int]domain.BudgetGroup),
+		wallets:      make(map[int]domain.Wallet),
+		users:        make(map[string]domain.User),
+		sessions:     make(map[string]domain.Session),
+		depots:       make(map[int]domain.Depot),
+		trades:       make(map[int]domain.Trade),
+		bills:        make(map[int]domain.Bill),
+		stocks:       make(map[int]domain.Stock),
+		lastID:       0,
 	}
 }
 
@@ -106,14 +104,10 @@ func (r *inMemoryRepositories) TransactionRepository() ports.TransactionReposito
 	return &TransactionRepository{repo: r}
 }
 
-func (r *inMemoryRepositories) TransactionTemplateRepository() ports.TransactionTemplateRepository {
-	return &TransactionTemplateRepository{repo: r}
+func (r *inMemoryRepositories) BillRepository() ports.BillRepository {
+	return &BillRepository{repo: r}
 }
 
 func (r *inMemoryRepositories) StockRepository() ports.StockRepository {
 	return &StockRepository{repo: r}
-}
-
-func (r *inMemoryRepositories) TemplateGroupRepository() ports.TemplateGroupRepository {
-	return &TemplateGroupRepository{repo: r}
 }

@@ -46,16 +46,15 @@ func parseTradeDescription(description string) (tradeType domain.TradeType, quan
 }
 
 type importService struct {
-	userRepo                ports.UserRepository
-	budgetRepo              ports.BudgetRepository
-	budgetGroupRepo         ports.BudgetGroupRepository
-	walletRepo              ports.WalletRepository
-	depotRepo               ports.DepotRepository
-	transactionRepo         ports.TransactionRepository
-	tradeRepo               ports.TradeRepository
-	transactionTemplateRepo ports.TransactionTemplateRepository
-	templateGroupRepo       ports.TemplateGroupRepository
-	stockService            ports.StockService
+	userRepo        ports.UserRepository
+	budgetRepo      ports.BudgetRepository
+	budgetGroupRepo ports.BudgetGroupRepository
+	walletRepo      ports.WalletRepository
+	depotRepo       ports.DepotRepository
+	transactionRepo ports.TransactionRepository
+	tradeRepo       ports.TradeRepository
+	billRepo        ports.BillRepository
+	stockService    ports.StockService
 }
 
 func NewImportService(
@@ -66,21 +65,19 @@ func NewImportService(
 	depotRepo ports.DepotRepository,
 	transactionRepo ports.TransactionRepository,
 	tradeRepo ports.TradeRepository,
-	transactionTemplateRepo ports.TransactionTemplateRepository,
-	templateGroupRepo ports.TemplateGroupRepository,
+	billRepo ports.BillRepository,
 	stockService ports.StockService,
 ) ports.ImportService {
 	return &importService{
-		userRepo:                userRepo,
-		budgetRepo:              budgetRepo,
-		budgetGroupRepo:         budgetGroupRepo,
-		walletRepo:              walletRepo,
-		depotRepo:               depotRepo,
-		transactionRepo:         transactionRepo,
-		tradeRepo:               tradeRepo,
-		transactionTemplateRepo: transactionTemplateRepo,
-		templateGroupRepo:       templateGroupRepo,
-		stockService:            stockService,
+		userRepo:        userRepo,
+		budgetRepo:      budgetRepo,
+		budgetGroupRepo: budgetGroupRepo,
+		walletRepo:      walletRepo,
+		depotRepo:       depotRepo,
+		transactionRepo: transactionRepo,
+		tradeRepo:       tradeRepo,
+		billRepo:        billRepo,
+		stockService:    stockService,
 	}
 }
 
@@ -89,12 +86,8 @@ func (s *importService) DeleteAllUserData(userID int) error {
 		return fmt.Errorf("failed to delete transactions: %w", err)
 	}
 
-	if err := s.transactionTemplateRepo.DeleteAllByUser(userID); err != nil {
-		return fmt.Errorf("failed to delete templates: %w", err)
-	}
-
-	if err := s.templateGroupRepo.DeleteAllByUser(userID); err != nil {
-		return fmt.Errorf("failed to delete template groups: %w", err)
+	if err := s.billRepo.DeleteAllByUser(userID); err != nil {
+		return fmt.Errorf("failed to delete bills: %w", err)
 	}
 
 	if err := s.tradeRepo.DeleteAllByUser(userID); err != nil {

@@ -97,26 +97,20 @@ export interface Depot {
 	newBudgetId?: number;
 }
 
-export interface TransactionTemplate {
+export type BillFrequency = 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+
+export interface Bill {
 	id: number;
 	userId: number;
-	budgetId: number | null;
-	groupId?: number | null;
-	walletId: number;
 	description: string;
 	amountInCents: number;
-	type: TransactionType;
-	tags?: string[];
-	position: number;
-	budgetName?: string;
-	walletName?: string;
-	newGroupId?: number;
-}
-
-export interface TemplateGroup {
-	id: number;
-	userId: number;
-	name: string;
+	frequency: BillFrequency;
+	dueDay: number;
+	/** 0 for monthly bills; the month for yearly ones; the cycle start (1-3) for quarterly ones. */
+	dueMonth: number;
+	nextDueDate: string;
+	budgetId: number;
+	walletId: number;
 }
 
 export type TradeType = 'BUY' | 'SELL';

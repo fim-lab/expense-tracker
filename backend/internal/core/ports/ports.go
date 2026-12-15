@@ -36,13 +36,6 @@ type BudgetGroupService interface {
 	DeleteBudgetGroup(userID int, id int) error
 }
 
-type TemplateGroupService interface {
-	CreateTemplateGroup(userID int, g domain.TemplateGroup) (domain.TemplateGroup, error)
-	GetTemplateGroups(userID int) ([]domain.TemplateGroup, error)
-	UpdateTemplateGroup(userID int, g domain.TemplateGroup) error
-	DeleteTemplateGroup(userID int, id int) error
-}
-
 type WalletService interface {
 	CreateWallet(userID int, w domain.Wallet) error
 	GetWallet(userID int, id int) (domain.Wallet, error)
@@ -85,12 +78,17 @@ type PortfolioService interface {
 	RefreshStaleStockPrices(userID int) error
 }
 
-type TransactionTemplateService interface {
-	CreateTransactionTemplate(userID int, tt domain.TransactionTemplate) error
-	GetTransactionTemplate(userID int, id int) (domain.TransactionTemplate, error)
-	GetTransactionTemplates(userID int) ([]domain.TransactionTemplate, error)
-	UpdateTransactionTemplate(userID int, tt domain.TransactionTemplate) error
-	DeleteTransactionTemplate(userID int, id int) error
+type BillService interface {
+	CreateBill(userID int, b domain.Bill) (domain.Bill, error)
+	GetBill(userID int, id int) (domain.Bill, error)
+	// GetBills returns the user's bills ordered by next due date.
+	GetBills(userID int) ([]domain.Bill, error)
+	UpdateBill(userID int, b domain.Bill) (domain.Bill, error)
+	DeleteBill(userID int, id int) error
+	// PayBill books the bill as an expense transaction and moves it to its next due date.
+	PayBill(userID int, id int) (domain.Bill, error)
+	// SkipBill moves the bill to its next due date without booking a transaction.
+	SkipBill(userID int, id int) (domain.Bill, error)
 }
 
 type ImportService interface {
@@ -139,14 +137,6 @@ type BudgetGroupRepository interface {
 	FindBudgetGroupsByUser(userID int) ([]domain.BudgetGroup, error)
 	UpdateBudgetGroup(g domain.BudgetGroup) error
 	DeleteBudgetGroup(id int) error
-	DeleteAllByUser(userID int) error
-}
-
-type TemplateGroupRepository interface {
-	SaveTemplateGroup(g domain.TemplateGroup) (int, error)
-	FindTemplateGroupsByUser(userID int) ([]domain.TemplateGroup, error)
-	UpdateTemplateGroup(g domain.TemplateGroup) error
-	DeleteTemplateGroup(id int) error
 	DeleteAllByUser(userID int) error
 }
 
@@ -213,12 +203,12 @@ type StockPriceFetcher interface {
 	FetchPrice(ticker string) (priceInCents int, err error)
 }
 
-type TransactionTemplateRepository interface {
-	SaveTransactionTemplate(tt domain.TransactionTemplate) error
-	GetTransactionTemplateByID(id int) (domain.TransactionTemplate, error)
-	FindTransactionTemplatesByUser(userID int) ([]domain.TransactionTemplate, error)
-	UpdateTransactionTemplate(tt domain.TransactionTemplate) error
-	DeleteTransactionTemplate(id int) error
+type BillRepository interface {
+	SaveBill(b domain.Bill) (int, error)
+	GetBillByID(id int) (domain.Bill, error)
+	FindBillsByUser(userID int) ([]domain.Bill, error)
+	UpdateBill(b domain.Bill) error
+	DeleteBill(id int) error
 	DeleteAllByUser(userID int) error
 }
 
@@ -231,7 +221,6 @@ type Repositories interface {
 	DepotRepository() DepotRepository
 	TransactionRepository() TransactionRepository
 	TradeRepository() TradeRepository
-	TransactionTemplateRepository() TransactionTemplateRepository
+	BillRepository() BillRepository
 	StockRepository() StockRepository
-	TemplateGroupRepository() TemplateGroupRepository
 }

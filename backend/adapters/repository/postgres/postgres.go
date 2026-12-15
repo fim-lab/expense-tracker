@@ -11,33 +11,31 @@ import (
 )
 
 type postgresRepositoryCollection struct {
-	userRepo                *UserRepository
-	sessionRepo             *SessionRepository
-	budgetRepo              *BudgetRepository
-	budgetGroupRepo         *BudgetGroupRepository
-	walletRepo              *WalletRepository
-	depotRepo               *DepotRepository
-	transactionRepo         *TransactionRepository
-	tradeRepo               *TradeRepository
-	transactionTemplateRepo *TransactionTemplateRepository
-	stockRepo               *StockRepository
-	templateGroupRepo       *TemplateGroupRepository
+	userRepo        *UserRepository
+	sessionRepo     *SessionRepository
+	budgetRepo      *BudgetRepository
+	budgetGroupRepo *BudgetGroupRepository
+	walletRepo      *WalletRepository
+	depotRepo       *DepotRepository
+	transactionRepo *TransactionRepository
+	tradeRepo       *TradeRepository
+	billRepo        *BillRepository
+	stockRepo       *StockRepository
 }
 
 func NewPostgresRepositoryCollection() (*sql.DB, ports.Repositories) {
 	db := setupPostgresDB()
 	return db, &postgresRepositoryCollection{
-		userRepo:                NewUserRepository(db),
-		sessionRepo:             NewSessionRepository(db),
-		budgetRepo:              NewBudgetRepository(db),
-		budgetGroupRepo:         NewBudgetGroupRepository(db),
-		walletRepo:              NewWalletRepository(db),
-		depotRepo:               NewDepotRepository(db),
-		transactionRepo:         NewTransactionRepository(db),
-		tradeRepo:               NewTradeRepository(db),
-		transactionTemplateRepo: NewTransactionTemplateRepository(db),
-		stockRepo:               NewStockRepository(db),
-		templateGroupRepo:       NewTemplateGroupRepository(db),
+		userRepo:        NewUserRepository(db),
+		sessionRepo:     NewSessionRepository(db),
+		budgetRepo:      NewBudgetRepository(db),
+		budgetGroupRepo: NewBudgetGroupRepository(db),
+		walletRepo:      NewWalletRepository(db),
+		depotRepo:       NewDepotRepository(db),
+		transactionRepo: NewTransactionRepository(db),
+		tradeRepo:       NewTradeRepository(db),
+		billRepo:        NewBillRepository(db),
+		stockRepo:       NewStockRepository(db),
 	}
 }
 
@@ -91,14 +89,10 @@ func (prc *postgresRepositoryCollection) TradeRepository() ports.TradeRepository
 	return prc.tradeRepo
 }
 
-func (prc *postgresRepositoryCollection) TransactionTemplateRepository() ports.TransactionTemplateRepository {
-	return prc.transactionTemplateRepo
+func (prc *postgresRepositoryCollection) BillRepository() ports.BillRepository {
+	return prc.billRepo
 }
 
 func (prc *postgresRepositoryCollection) StockRepository() ports.StockRepository {
 	return prc.stockRepo
-}
-
-func (prc *postgresRepositoryCollection) TemplateGroupRepository() ports.TemplateGroupRepository {
-	return prc.templateGroupRepo
 }

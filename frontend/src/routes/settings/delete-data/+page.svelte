@@ -41,7 +41,7 @@
 <article>
 	<p style="color: var(--pico-color-red-600);">
 		<strong>Warning:</strong> This action is permanent and cannot be undone. All your transactions, budgets,
-		wallets, depots, stocks and templates will be deleted.
+		wallets, depots, stocks and bills will be deleted.
 	</p>
 
 	<form onsubmit={handleDelete}>
