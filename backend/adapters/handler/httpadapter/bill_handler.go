@@ -28,6 +28,7 @@ func writeBillError(w http.ResponseWriter, err error, fallback string) {
 		errors.Is(err, domain.ErrInvalidAmount),
 		errors.Is(err, domain.ErrInvalidDueDay),
 		errors.Is(err, domain.ErrInvalidBillFrequency),
+		errors.Is(err, domain.ErrInvalidDueMonth),
 		errors.Is(err, domain.ErrWalletNotFound),
 		errors.Is(err, domain.ErrBudgetNotFound):
 		http.Error(w, err.Error(), http.StatusBadRequest)

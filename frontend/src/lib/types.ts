@@ -97,7 +97,7 @@ export interface Depot {
 	newBudgetId?: number;
 }
 
-export type BillFrequency = 'MONTHLY';
+export type BillFrequency = 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
 
 export interface Bill {
 	id: number;
@@ -106,6 +106,8 @@ export interface Bill {
 	amountInCents: number;
 	frequency: BillFrequency;
 	dueDay: number;
+	/** 0 for monthly bills; the month for yearly ones; the cycle start (1-3) for quarterly ones. */
+	dueMonth: number;
 	nextDueDate: string;
 	budgetId: number;
 	walletId: number;

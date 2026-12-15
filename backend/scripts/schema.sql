@@ -90,6 +90,8 @@ CREATE TABLE IF NOT EXISTS bills (
     amount_in_cents BIGINT NOT NULL,
     frequency TEXT NOT NULL DEFAULT 'MONTHLY',
     due_day INT NOT NULL CHECK (due_day BETWEEN 1 AND 31),
+    -- 0 for monthly bills; the month (cycle start 1-3 for quarterly) otherwise
+    due_month INT NOT NULL DEFAULT 0 CHECK (due_month BETWEEN 0 AND 12),
     next_due_date DATE NOT NULL,
     budget_id INT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
     wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,

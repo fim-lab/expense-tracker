@@ -38,14 +38,15 @@ func (s *billService) CreateBill(userID int, b domain.Bill) (domain.Bill, error)
 	if b.Frequency == "" {
 		b.Frequency = domain.BillMonthly
 	}
+	b.Normalize()
 	if err := s.validate(userID, b); err != nil {
 		return domain.Bill{}, err
 	}
 
 	if b.NextDueDate.IsZero() {
-		b.NextDueDate = domain.FirstDueDate(s.now(), b.DueDay)
+		b.NextDueDate = domain.FirstDueDate(s.now(), b)
 	} else {
-		b.NextDueDate = domain.AlignDueDate(b.NextDueDate.UTC(), b.DueDay)
+		b.NextDueDate = domain.AlignDueDate(b.NextDueDate.UTC(), b)
 	}
 
 	id, err := s.billRepo.SaveBill(b)
@@ -79,16 +80,18 @@ func (s *billService) UpdateBill(userID int, b domain.Bill) (domain.Bill, error)
 	if b.Frequency == "" {
 		b.Frequency = existing.Frequency
 	}
+	b.Normalize()
 	if err := s.validate(userID, b); err != nil {
 		return domain.Bill{}, err
 	}
 
-	// Without an explicit date the bill stays in the month it is due in,
-	// moved to the (possibly changed) due day.
+	// Without an explicit date the bill stays in the month it is due in, or
+	// moves forward to the next month that fits a changed frequency or due
+	// month, on the (possibly changed) due day.
 	if b.NextDueDate.IsZero() {
 		b.NextDueDate = existing.NextDueDate
 	}
-	b.NextDueDate = domain.AlignDueDate(b.NextDueDate.UTC(), b.DueDay)
+	b.NextDueDate = domain.AlignDueDate(b.NextDueDate.UTC(), b)
 
 	if err := s.billRepo.UpdateBill(b); err != nil {
 		return domain.Bill{}, err
@@ -149,7 +152,7 @@ func (s *billService) SkipBill(userID int, id int) (domain.Bill, error) {
 }
 
 func (s *billService) advance(bill domain.Bill) (domain.Bill, error) {
-	bill.NextDueDate = domain.AdvanceDueDate(bill.NextDueDate.UTC(), bill.DueDay)
+	bill.NextDueDate = domain.AdvanceDueDate(bill.NextDueDate.UTC(), bill)
 	if err := s.billRepo.UpdateBill(bill); err != nil {
 		return domain.Bill{}, err
 	}

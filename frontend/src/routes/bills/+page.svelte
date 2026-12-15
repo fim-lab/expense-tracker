@@ -5,6 +5,7 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import BillDialog from '$lib/components/BillDialog.svelte';
 	import { formatCurrency } from '$lib/utils';
+	import { addMonths, averagePerMonthInCents, dueBeforeInCents, frequencyLabel } from '$lib/bills';
 	import type { Bill } from '$lib/types';
 
 	let { data } = $props();
@@ -14,7 +15,7 @@
 	const bills: Bill[] = $derived(
 		[...data.bills].sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate) || a.id - b.id)
 	);
-	const totalInCents = $derived(bills.reduce((sum, b) => sum + b.amountInCents, 0));
+	const averageInCents = $derived(averagePerMonthInCents(bills));
 
 	const budgetNames = $derived(new Map(data.budgets.map((b) => [b.id, b.name])));
 	const walletNames = $derived(new Map(data.wallets.map((w) => [w.id, w.name])));
@@ -54,6 +55,11 @@
 	}
 
 	const today = localToday();
+
+	// Rolling month: everything due before the same day next month, overdue
+	// bills included.
+	const monthFromToday = addMonths(today, 1);
+	const dueSoonInCents = $derived(dueBeforeInCents(bills, monthFromToday));
 
 	function formatDate(isoDay: string, year: 'numeric' | '2-digit') {
 		const [y, m, d] = isoDay.split('-').map(Number);
@@ -111,8 +117,16 @@
 	<header class="toolbar">
 		<span class="summary">
 			{bills.length}
-			{bills.length === 1 ? 'bill' : 'bills'} · Monthly
-			<strong>{formatCurrency(totalInCents)}</strong>
+			{bills.length === 1 ? 'bill' : 'bills'} ·
+			<span
+				title={`Payments due before ${formatDate(monthFromToday, 'numeric')}, overdue ones included`}
+			>
+				Due within a month <strong>{formatCurrency(dueSoonInCents)}</strong>
+			</span>
+			·
+			<span title="Monthly bills, plus quarterly ones divided by 3 and yearly ones by 12">
+				Average per month <strong>{formatCurrency(averageInCents)}</strong>
+			</span>
 		</span>
 		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add bill</button>
 	</header>
@@ -159,7 +173,10 @@
 							<td class="col-account" title={walletNames.get(bill.walletId)}>
 								{walletNames.get(bill.walletId) ?? '–'}
 							</td>
-							<td class="col-amount">{formatCurrency(bill.amountInCents)}</td>
+							<td class="col-amount">
+								{formatCurrency(bill.amountInCents)}
+								<small class="frequency">{frequencyLabel(bill.frequency).toLowerCase()}</small>
+							</td>
 							<td class="col-actions">
 								<div class="actions">
 									<button
@@ -290,6 +307,13 @@
 
 	td.col-amount {
 		color: var(--pico-del-color);
+	}
+
+	.frequency {
+		display: block;
+		color: var(--pico-muted-color);
+		font-size: 0.75em;
+		line-height: 1.2;
 	}
 
 	.col-actions {

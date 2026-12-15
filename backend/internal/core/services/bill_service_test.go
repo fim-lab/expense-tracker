@@ -77,39 +77,167 @@ func (f billFixture) transactionCount(t *testing.T) int {
 	return count
 }
 
+func monthly(dueDay int) domain.Bill {
+	return domain.Bill{Frequency: domain.BillMonthly, DueDay: dueDay}
+}
+
+func quarterly(dueMonth, dueDay int) domain.Bill {
+	b := domain.Bill{Frequency: domain.BillQuarterly, DueMonth: dueMonth, DueDay: dueDay}
+	b.Normalize()
+	return b
+}
+
+func yearly(dueMonth, dueDay int) domain.Bill {
+	return domain.Bill{Frequency: domain.BillYearly, DueMonth: dueMonth, DueDay: dueDay}
+}
+
 func TestBillDates(t *testing.T) {
 	t.Run("advance keeps the due day across short months", func(t *testing.T) {
 		d := day(2026, time.January, 31)
-		d = domain.AdvanceDueDate(d, 31)
+		d = domain.AdvanceDueDate(d, monthly(31))
 		if !d.Equal(day(2026, time.February, 28)) {
 			t.Fatalf("expected 28 Feb, got %s", d)
 		}
-		d = domain.AdvanceDueDate(d, 31)
+		d = domain.AdvanceDueDate(d, monthly(31))
 		if !d.Equal(day(2026, time.March, 31)) {
 			t.Fatalf("expected 31 Mar, got %s", d)
 		}
 	})
 
 	t.Run("advance crosses the year", func(t *testing.T) {
-		d := domain.AdvanceDueDate(day(2026, time.December, 15), 15)
+		d := domain.AdvanceDueDate(day(2026, time.December, 15), monthly(15))
 		if !d.Equal(day(2027, time.January, 15)) {
 			t.Fatalf("expected 15 Jan 2027, got %s", d)
 		}
 	})
 
+	t.Run("quarterly advances three months, yearly twelve", func(t *testing.T) {
+		if d := domain.AdvanceDueDate(day(2026, time.November, 30), quarterly(11, 30)); !d.Equal(day(2027, time.February, 28)) {
+			t.Errorf("quarterly: expected 28 Feb 2027, got %s", d)
+		}
+		if d := domain.AdvanceDueDate(day(2028, time.February, 29), yearly(2, 29)); !d.Equal(day(2029, time.February, 28)) {
+			t.Errorf("yearly: expected 28 Feb 2029, got %s", d)
+		}
+		if d := domain.AdvanceDueDate(day(2031, time.February, 28), yearly(2, 29)); !d.Equal(day(2032, time.February, 29)) {
+			t.Errorf("yearly: expected 29 Feb 2032 (back to the due day), got %s", d)
+		}
+	})
+
 	t.Run("first due date is this month when the day is still ahead or today", func(t *testing.T) {
 		today := time.Date(2026, time.December, 15, 23, 30, 0, 0, time.UTC)
-		if d := domain.FirstDueDate(today, 20); !d.Equal(day(2026, time.December, 20)) {
+		if d := domain.FirstDueDate(today, monthly(20)); !d.Equal(day(2026, time.December, 20)) {
 			t.Errorf("expected 20 Dec, got %s", d)
 		}
-		if d := domain.FirstDueDate(today, 15); !d.Equal(day(2026, time.December, 15)) {
+		if d := domain.FirstDueDate(today, monthly(15)); !d.Equal(day(2026, time.December, 15)) {
 			t.Errorf("expected 15 Dec, got %s", d)
 		}
 	})
 
 	t.Run("first due date is next month when the day has passed", func(t *testing.T) {
-		if d := domain.FirstDueDate(day(2026, time.December, 15), 1); !d.Equal(day(2027, time.January, 1)) {
+		if d := domain.FirstDueDate(day(2026, time.December, 15), monthly(1)); !d.Equal(day(2027, time.January, 1)) {
 			t.Errorf("expected 1 Jan 2027, got %s", d)
+		}
+	})
+
+	t.Run("first due date of quarterly and yearly bills lands in a due month", func(t *testing.T) {
+		today := day(2026, time.December, 15)
+		cases := []struct {
+			name string
+			bill domain.Bill
+			want time.Time
+		}{
+			{"quarterly Mar/Jun/Sep/Dec, day ahead", quarterly(3, 20), day(2026, time.December, 20)},
+			{"quarterly Mar/Jun/Sep/Dec, day passed", quarterly(9, 1), day(2027, time.March, 1)},
+			{"quarterly Jan/Apr/Jul/Oct", quarterly(4, 10), day(2027, time.January, 10)},
+			{"quarterly Feb/May/Aug/Nov", quarterly(2, 31), day(2027, time.February, 28)},
+			{"yearly in a later month", yearly(3, 5), day(2027, time.March, 5)},
+			{"yearly this month, day ahead", yearly(12, 24), day(2026, time.December, 24)},
+			{"yearly this month, day passed", yearly(12, 1), day(2027, time.December, 1)},
+		}
+		for _, c := range cases {
+			if d := domain.FirstDueDate(today, c.bill); !d.Equal(c.want) {
+				t.Errorf("%s: expected %s, got %s", c.name, c.want, d)
+			}
+		}
+	})
+}
+
+func TestBillService_QuarterlyAndYearly(t *testing.T) {
+	t.Run("quarterly due month is stored as its cycle start and pay moves three months", func(t *testing.T) {
+		f := newBillFixture(t, day(2026, time.December, 15))
+		b := f.bill("Water", 10)
+		b.Frequency = domain.BillQuarterly
+		b.DueMonth = 11
+		created := f.mustCreate(t, b)
+		if created.DueMonth != 2 {
+			t.Errorf("expected November to be stored as cycle 2, got %d", created.DueMonth)
+		}
+		if !created.NextDueDate.Equal(day(2027, time.February, 10)) {
+			t.Fatalf("expected first due 10 Feb 2027, got %s", created.NextDueDate)
+		}
+		paid, err := f.billSvc.PayBill(f.userID, created.ID)
+		if err != nil {
+			t.Fatalf("PayBill failed: %v", err)
+		}
+		if !paid.NextDueDate.Equal(day(2027, time.May, 10)) {
+			t.Errorf("expected next due 10 May 2027, got %s", paid.NextDueDate)
+		}
+	})
+
+	t.Run("yearly skip moves twelve months", func(t *testing.T) {
+		f := newBillFixture(t, day(2026, time.December, 15))
+		b := f.bill("Car insurance", 1)
+		b.Frequency = domain.BillYearly
+		b.DueMonth = 3
+		created := f.mustCreate(t, b)
+		if !created.NextDueDate.Equal(day(2027, time.March, 1)) {
+			t.Fatalf("expected first due 1 Mar 2027, got %s", created.NextDueDate)
+		}
+		skipped, err := f.billSvc.SkipBill(f.userID, created.ID)
+		if err != nil {
+			t.Fatalf("SkipBill failed: %v", err)
+		}
+		if !skipped.NextDueDate.Equal(day(2028, time.March, 1)) {
+			t.Errorf("expected next due 1 Mar 2028, got %s", skipped.NextDueDate)
+		}
+	})
+
+	t.Run("monthly bills drop a due month", func(t *testing.T) {
+		f := newBillFixture(t, day(2026, time.December, 15))
+		b := f.bill("Phone", 20)
+		b.DueMonth = 7
+		if created := f.mustCreate(t, b); created.DueMonth != 0 {
+			t.Errorf("expected due month 0, got %d", created.DueMonth)
+		}
+	})
+
+	t.Run("quarterly and yearly need a due month", func(t *testing.T) {
+		f := newBillFixture(t, day(2026, time.December, 15))
+		for _, freq := range []domain.BillFrequency{domain.BillQuarterly, domain.BillYearly} {
+			for _, month := range []int{0, 13} {
+				b := f.bill("Tax", 1)
+				b.Frequency = freq
+				b.DueMonth = month
+				if _, err := f.billSvc.CreateBill(f.userID, b); err != domain.ErrInvalidDueMonth {
+					t.Errorf("%s with month %d: expected ErrInvalidDueMonth, got %v", freq, month, err)
+				}
+			}
+		}
+	})
+
+	t.Run("changing a monthly bill to yearly moves it to the due month", func(t *testing.T) {
+		f := newBillFixture(t, day(2026, time.December, 15))
+		created := f.mustCreate(t, f.bill("Membership", 1)) // 1 Jan 2027
+		change := created
+		change.NextDueDate = time.Time{}
+		change.Frequency = domain.BillYearly
+		change.DueMonth = 6
+		updated, err := f.billSvc.UpdateBill(f.userID, change)
+		if err != nil {
+			t.Fatalf("UpdateBill failed: %v", err)
+		}
+		if !updated.NextDueDate.Equal(day(2027, time.June, 1)) {
+			t.Errorf("expected 1 Jun 2027, got %s", updated.NextDueDate)
 		}
 	})
 }

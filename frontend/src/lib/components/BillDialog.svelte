@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Bill, BillFrequency, Budget, Wallet } from '$lib/types';
+	import { FREQUENCIES, QUARTERLY_CYCLES, YEARLY_MONTHS, normalizeDueMonth } from '$lib/bills';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -19,14 +20,24 @@
 
 	let description = $state('');
 	let amount: number | null = $state(null);
-	let frequency: BillFrequency = $state('MONTHLY');
+	let frequency = $state<BillFrequency>('MONTHLY');
 	let dueDay: number | null = $state(null);
+	let dueMonth = $state(0);
 	let budgetId = $state(0);
 	let walletId = $state(0);
 	let errorMessage = $state('');
 	let saving = $state(false);
 
 	const isNew = $derived(bill === null);
+	const monthOptions = $derived(
+		frequency === 'QUARTERLY' ? QUARTERLY_CYCLES : frequency === 'YEARLY' ? YEARLY_MONTHS : []
+	);
+
+	// Keep the chosen month when switching frequency, starting from the
+	// current month if there is none yet.
+	function handleFrequencyChange() {
+		dueMonth = normalizeDueMonth(frequency, dueMonth || new Date().getMonth() + 1);
+	}
 
 	// Hidden budgets are not offered, except the one the bill already uses.
 	const budgetOptions = $derived(budgets.filter((b) => b.visible || b.id === bill?.budgetId));
@@ -36,6 +47,7 @@
 		amount = bill ? bill.amountInCents / 100 : null;
 		frequency = bill?.frequency ?? 'MONTHLY';
 		dueDay = bill?.dueDay ?? null;
+		dueMonth = bill?.dueMonth ?? 0;
 		budgetId = bill?.budgetId ?? 0;
 		walletId = bill?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		errorMessage = '';
@@ -69,18 +81,24 @@
 			errorMessage = 'Due day must be a whole number between 1 and 31.';
 			return;
 		}
+		if (frequency !== 'MONTHLY' && !dueMonth) {
+			errorMessage = 'Please select the month the bill is due in.';
+			return;
+		}
 		if (!budgetId || !walletId) {
 			errorMessage = 'Please select a budget and an account.';
 			return;
 		}
 
-		// No nextDueDate: a new bill starts at its next due day from today, an
-		// edited one stays in the month it is due in.
+		// No nextDueDate: a new bill starts at its next due date from today, an
+		// edited one stays in the month it is due in or moves to the next month
+		// that fits a changed frequency or due month.
 		const payload = {
 			description: description.trim(),
 			amountInCents,
 			frequency,
 			dueDay,
+			dueMonth: normalizeDueMonth(frequency, dueMonth),
 			budgetId,
 			walletId
 		};
@@ -124,10 +142,26 @@
 				</label>
 				<label>
 					Frequency
-					<select bind:value={frequency}>
-						<option value="MONTHLY">Monthly</option>
+					<select bind:value={frequency} onchange={handleFrequencyChange}>
+						{#each FREQUENCIES as option (option.value)}
+							<option value={option.value}>{option.label}</option>
+						{/each}
 					</select>
 				</label>
+			</div>
+
+			<div class="grid">
+				{#if frequency !== 'MONTHLY'}
+					<label>
+						{frequency === 'QUARTERLY' ? 'Due in' : 'Due month'}
+						<select bind:value={dueMonth} required>
+							<option value={0} disabled>Select month</option>
+							{#each monthOptions as option (option.value)}
+								<option value={option.value}>{option.label}</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
 				<label>
 					Due day
 					<input type="number" bind:value={dueDay} min="1" max="31" step="1" required />

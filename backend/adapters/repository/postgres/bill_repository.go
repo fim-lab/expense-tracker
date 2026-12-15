@@ -16,7 +16,7 @@ func NewBillRepository(db *sql.DB) *BillRepository {
 	return &BillRepository{db: db}
 }
 
-const billColumns = `id, user_id, description, amount_in_cents, frequency, due_day, next_due_date, budget_id, wallet_id`
+const billColumns = `id, user_id, description, amount_in_cents, frequency, due_day, due_month, next_due_date, budget_id, wallet_id`
 
 // next_due_date is a DATE: write it as a plain date so no time zone can shift
 // the day, and pin what is read back to 12:00 UTC like the service does.
@@ -27,7 +27,7 @@ func billDateParam(t time.Time) string {
 func scanBill(row interface{ Scan(...any) error }) (domain.Bill, error) {
 	var b domain.Bill
 	var due time.Time
-	if err := row.Scan(&b.ID, &b.UserID, &b.Description, &b.AmountInCents, &b.Frequency, &b.DueDay, &due, &b.BudgetID, &b.WalletID); err != nil {
+	if err := row.Scan(&b.ID, &b.UserID, &b.Description, &b.AmountInCents, &b.Frequency, &b.DueDay, &b.DueMonth, &due, &b.BudgetID, &b.WalletID); err != nil {
 		return domain.Bill{}, err
 	}
 	b.NextDueDate = domain.BillDate(due.Year(), due.Month(), due.Day())
@@ -36,12 +36,12 @@ func scanBill(row interface{ Scan(...any) error }) (domain.Bill, error) {
 
 func (r *BillRepository) SaveBill(b domain.Bill) (int, error) {
 	query := `
-		INSERT INTO bills (user_id, description, amount_in_cents, frequency, due_day, next_due_date, budget_id, wallet_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO bills (user_id, description, amount_in_cents, frequency, due_day, due_month, next_due_date, budget_id, wallet_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING id
 	`
 	var id int
-	err := r.db.QueryRow(query, b.UserID, b.Description, b.AmountInCents, b.Frequency, b.DueDay, billDateParam(b.NextDueDate), b.BudgetID, b.WalletID).Scan(&id)
+	err := r.db.QueryRow(query, b.UserID, b.Description, b.AmountInCents, b.Frequency, b.DueDay, b.DueMonth, billDateParam(b.NextDueDate), b.BudgetID, b.WalletID).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("error saving bill: %w", err)
 	}
@@ -80,10 +80,10 @@ func (r *BillRepository) FindBillsByUser(userID int) ([]domain.Bill, error) {
 func (r *BillRepository) UpdateBill(b domain.Bill) error {
 	query := `
 		UPDATE bills
-		SET description = $1, amount_in_cents = $2, frequency = $3, due_day = $4, next_due_date = $5, budget_id = $6, wallet_id = $7
-		WHERE id = $8 AND user_id = $9
+		SET description = $1, amount_in_cents = $2, frequency = $3, due_day = $4, due_month = $5, next_due_date = $6, budget_id = $7, wallet_id = $8
+		WHERE id = $9 AND user_id = $10
 	`
-	res, err := r.db.Exec(query, b.Description, b.AmountInCents, b.Frequency, b.DueDay, billDateParam(b.NextDueDate), b.BudgetID, b.WalletID, b.ID, b.UserID)
+	res, err := r.db.Exec(query, b.Description, b.AmountInCents, b.Frequency, b.DueDay, b.DueMonth, billDateParam(b.NextDueDate), b.BudgetID, b.WalletID, b.ID, b.UserID)
 	if err != nil {
 		return fmt.Errorf("error updating bill: %w", err)
 	}
