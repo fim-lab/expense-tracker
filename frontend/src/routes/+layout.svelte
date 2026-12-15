@@ -1,9 +1,25 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { browser } from '$app/environment';
+	import { resolve } from '$app/paths';
 	import SunIcon from '$lib/components/icons/SunIcon.svelte';
 	import MoonIcon from '$lib/components/icons/MoonIcon.svelte';
 	import LogoutIcon from '$lib/components/icons/LogoutIcon.svelte';
+	import MenuIcon from '$lib/components/icons/MenuIcon.svelte';
+	import CloseIcon from '$lib/components/icons/CloseIcon.svelte';
+
+	const links = [
+		{ href: '/', label: 'Dashboard', exact: true },
+		{ href: '/transactions/add', label: 'Add TX', exact: true },
+		{ href: '/wallets/transfer', label: 'Transfer', exact: true },
+		{ href: '/depots', label: 'Depots', exact: false },
+		{ href: '/settings', label: 'Settings', exact: false }
+	] as const;
+
+	function isActive(href: string, exact: boolean): boolean {
+		const path = page.url.pathname;
+		return exact ? path === href : path === href || path.startsWith(href + '/');
+	}
 
 	async function handleLogout() {
 		const res = await fetch('/auth/logout', { method: 'POST' });
@@ -29,78 +45,238 @@
 		localStorage.setItem('theme', theme);
 	}
 
+	// Mobile only: on desktop the sidebar is always visible and this flag is ignored by the CSS.
+	let menuOpen = $state(false);
+
+	// Close the drawer after every navigation.
+	$effect(() => {
+		void page.url.pathname;
+		menuOpen = false;
+	});
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') menuOpen = false;
+	}
+
 	let { children } = $props();
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
+
 {#if page.url.pathname !== '/login'}
-	<nav class="container">
-		<ul>
-			<li><a href="/">Dashboard</a></li>
-			<li><a href="/transactions/add">Add TX</a></li>
-			<li><a href="/wallets/transfer">Transfer</a></li>
-			<li><a href="/depots">Depots</a></li>
-			<li><a href="/settings">Settings</a></li>
-			<li>
-				<button
-					class="icon-btn"
-					onclick={toggleTheme}
-					aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-					title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-				>
-					{#if isDarkMode}
-						<SunIcon />
-					{:else}
-						<MoonIcon />
-					{/if}
-				</button>
-			</li>
-			<li>
-				<button class="icon-btn" onclick={handleLogout} aria-label="Logout" title="Logout">
-					<LogoutIcon />
-				</button>
-			</li>
-		</ul>
-	</nav>
+	<div class="app-shell">
+		<header class="mobile-bar">
+			<button
+				class="icon-btn"
+				onclick={() => (menuOpen = !menuOpen)}
+				aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+				aria-expanded={menuOpen}
+				aria-controls="sidebar"
+			>
+				{#if menuOpen}
+					<CloseIcon />
+				{:else}
+					<MenuIcon />
+				{/if}
+			</button>
+		</header>
+
+		{#if menuOpen}
+			<button
+				class="backdrop"
+				aria-label="Close menu"
+				tabindex="-1"
+				onclick={() => (menuOpen = false)}
+			></button>
+		{/if}
+
+		<aside id="sidebar" class="sidebar" class:open={menuOpen}>
+			<nav>
+				<ul class="nav-links">
+					{#each links as link (link.href)}
+						<li>
+							<a
+								href={resolve(link.href)}
+								aria-current={isActive(link.href, link.exact) ? 'page' : undefined}
+							>
+								{link.label}
+							</a>
+						</li>
+					{/each}
+				</ul>
+				<ul class="nav-actions">
+					<li>
+						<button
+							class="icon-btn"
+							onclick={toggleTheme}
+							aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+							title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+						>
+							{#if isDarkMode}
+								<SunIcon />
+							{:else}
+								<MoonIcon />
+							{/if}
+						</button>
+					</li>
+					<li>
+						<button class="icon-btn" onclick={handleLogout} aria-label="Logout" title="Logout">
+							<LogoutIcon />
+						</button>
+					</li>
+				</ul>
+			</nav>
+		</aside>
+
+		<main class="container content">{@render children()}</main>
+	</div>
+{:else}
+	<main class="container">{@render children()}</main>
 {/if}
 
-<main class="container">{@render children()}</main>
-
 <style>
-	nav {
-		border-bottom: 1px solid var(--pico-muted-border-color);
-		margin-bottom: 2rem;
+	.app-shell {
+		--sidebar-width: 13rem;
+		--bar-height: 3.25rem;
+		min-height: 100vh;
 	}
 
-	nav ul {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-		scrollbar-width: none;
-		-ms-overflow-style: none;
+	.sidebar {
+		position: fixed;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 20;
+		width: var(--sidebar-width);
+		padding: 1.5rem 1rem;
+		overflow-y: auto;
+		background: var(--pico-background-color);
+		border-right: 1px solid var(--pico-muted-border-color);
 	}
 
-	nav ul::-webkit-scrollbar {
+	.sidebar nav {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		align-items: stretch;
+		height: 100%;
+	}
+
+	.sidebar ul {
+		display: flex;
+		margin: 0;
+		padding: 0;
+	}
+
+	.sidebar li {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+
+	.nav-links {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.25rem;
+	}
+
+	.nav-links a {
+		display: block;
+		margin: 0;
+		padding: 0.5rem 0.75rem;
+		border-radius: var(--pico-border-radius);
+		color: var(--pico-color);
+		text-decoration: none;
+	}
+
+	.nav-links a:hover {
+		background: var(--pico-secondary-background);
+		color: var(--pico-secondary-inverse);
+	}
+
+	.nav-links a[aria-current='page'] {
+		background: var(--pico-primary-background);
+		color: var(--pico-primary-inverse);
+	}
+
+	.nav-actions {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.5rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--pico-muted-border-color);
+	}
+
+	.content {
+		margin-left: var(--sidebar-width);
+		padding-top: 2rem;
+		max-width: calc(100% - var(--sidebar-width));
+	}
+
+	.mobile-bar,
+	.backdrop {
 		display: none;
-	}
-
-	nav ul li {
-		flex: 0 0 auto;
-	}
-
-	button {
-		padding: 0.25rem 0.75rem;
-		margin-bottom: 0;
 	}
 
 	.icon-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		height: 2rem;
+		width: 2.25rem;
+		height: 2.25rem;
+		margin: 0;
 		padding: 0;
 		border: none;
 		border-radius: 50%;
 		background: transparent;
 		color: var(--pico-contrast);
+	}
+
+	/* Burger below 1024px: Pico's own grids only collapse at 768px, so a sidebar
+	   in between would leave the page content too narrow. */
+	@media (max-width: 1024px) {
+		.mobile-bar {
+			position: sticky;
+			top: 0;
+			z-index: 30;
+			display: flex;
+			align-items: center;
+			height: var(--bar-height);
+			padding: 0 1rem;
+			background: var(--pico-background-color);
+			border-bottom: 1px solid var(--pico-muted-border-color);
+		}
+
+		.sidebar {
+			top: var(--bar-height);
+			transform: translateX(-100%);
+			transition: transform 0.2s ease;
+			box-shadow: none;
+		}
+
+		.sidebar.open {
+			transform: translateX(0);
+			box-shadow: 0 0 2rem rgba(0, 0, 0, 0.3);
+		}
+
+		.backdrop {
+			display: block;
+			position: fixed;
+			inset: 0;
+			z-index: 15;
+			width: 100%;
+			height: 100%;
+			margin: 0;
+			padding: 0;
+			border: none;
+			border-radius: 0;
+			background: rgba(0, 0, 0, 0.4);
+		}
+
+		.content {
+			margin-left: auto;
+			max-width: none;
+			padding-top: 1rem;
+		}
 	}
 </style>
