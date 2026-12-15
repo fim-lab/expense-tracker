@@ -1,18 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto, invalidateAll, preloadData } from '$app/navigation';
+	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import BudgetCard from '$lib/components/BudgetCard.svelte';
 	import BudgetGroupCard from '$lib/components/BudgetGroupCard.svelte';
 	import TransactionCard from '$lib/components/TransactionCard.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
 	import WealthGroupCard from '$lib/components/WealthGroupCard.svelte';
-	import { formatCurrency } from '$lib/utils';
 	import type { Budget, BudgetGroup, Depot, Wallet } from '$lib/types';
 
-	const pageNr = $derived(page.data.page);
-	const pageSize = $derived(page.data.pageSize);
-	const totalPages = $derived(Math.ceil(page.data.total / pageSize));
 	const hasWallets = $derived(page.data?.wallets?.length > 0);
 	const hasDepots = $derived(page.data?.depots?.length > 0);
 	const hasDebts = $derived((page.data?.debtTotal ?? 0) > 0);
@@ -85,33 +81,9 @@
 		}
 	}
 
-	const isSearchActive = $derived(page.url.searchParams.size > 0);
-
 	function walletName(walletId: number) {
 		return page.data.wallets?.find((w: Wallet) => w.id === walletId)?.name ?? '';
 	}
-
-	const pageUrl = (p: number) => {
-		const url = new URL(page.url);
-		url.searchParams.set('page', p.toString());
-		return url.toString();
-	};
-
-	// A plain cache, deliberately not reactive: a SvelteSet would make the
-	// preload effect below re-run on its own writes.
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	const preloadedUrls = new Set<string>();
-
-	function preloadOnce(url: string) {
-		if (preloadedUrls.has(url)) return;
-		preloadedUrls.add(url);
-		preloadData(url);
-	}
-
-	$effect(() => {
-		if (pageNr > 1) preloadOnce(pageUrl(pageNr - 1));
-		if (pageNr < totalPages) preloadOnce(pageUrl(pageNr + 1));
-	});
 
 	onMount(() => {
 		if (hasDepots) {
@@ -122,25 +94,7 @@
 	});
 
 	let widgetsOpen = $state(false);
-
-	function handleKeydown(e: KeyboardEvent) {
-		const target = e.target as HTMLElement;
-		const tag = target?.tagName;
-		if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable)
-			return;
-
-		// pageUrl only changes the query of the current URL; resolve() takes route paths.
-		/* eslint-disable svelte/no-navigation-without-resolve */
-		if (e.key === 'ArrowLeft' && pageNr > 1) {
-			goto(pageUrl(pageNr - 1), { noScroll: true });
-		} else if (e.key === 'ArrowRight' && pageNr < totalPages) {
-			goto(pageUrl(pageNr + 1), { noScroll: true });
-		}
-		/* eslint-enable svelte/no-navigation-without-resolve */
-	}
 </script>
-
-<svelte:window onkeydown={handleKeydown} />
 
 <div class="grid">
 	<aside>
@@ -180,37 +134,25 @@
 	</aside>
 
 	<article>
-		{#if page.data.transactions?.length > 0}
-			<header>
-				<p class="total">
-					Sum <strong>{formatCurrency(page.data.sumInCents)}</strong>
-				</p>
-			</header>{/if}
-
 		<div class="transaction-list">
 			{#if page.data.transactions?.length > 0}
 				{#each page.data.transactions as tx (tx.id)}
 					<TransactionCard transaction={tx} ondelete={deleteTransaction} />
 				{/each}
 			{:else}
-				<p>No transactions found.</p>
-				{#if page.data.total === 0 && !isSearchActive}
-					<button onclick={importTestData}>Import Test Data</button>
-				{/if}
+				<p>No transactions yet.</p>
+				<button onclick={importTestData}>Import Test Data</button>
 			{/if}
 		</div>
-		{#if totalPages > 1}
-			<Pagination page={pageNr} {totalPages} />
+		{#if page.data.total > page.data.transactions?.length}
+			<a class="all-link" href={resolve('/transactions')}>All transactions →</a>
 		{/if}
 	</article>
 </div>
 
 <style>
-	.total {
-		display: flex;
-		margin-bottom: 0;
-		justify-content: space-between;
-		color: var(--pico-muted-color);
+	.all-link {
+		font-size: 0.875rem;
 	}
 
 	.mobile-toggle {
