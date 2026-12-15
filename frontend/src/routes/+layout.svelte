@@ -10,6 +10,7 @@
 
 	const links = [
 		{ href: '/', label: 'Dashboard', exact: true },
+		{ href: '/transactions', label: 'Transactions', exact: true },
 		{ href: '/transactions/add', label: 'Add TX', exact: true },
 		{ href: '/wallets/transfer', label: 'Transfer', exact: true },
 		{ href: '/depots', label: 'Depots', exact: false },

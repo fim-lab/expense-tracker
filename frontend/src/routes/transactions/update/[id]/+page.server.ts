@@ -73,6 +73,12 @@ export const actions: Actions = {
 			throw redirect(303, '/');
 		}
 		const redirectUrl = decodeURIComponent(redirectParam);
+		// A local path ("/transactions?...") is used as-is; anything else is the
+		// dashboard's query string ("?q=..."). "//" and "/\" are rejected: browsers
+		// read both as another host.
+		if (/^\/(?![/\\])/.test(redirectUrl)) {
+			throw redirect(303, redirectUrl);
+		}
 		throw redirect(303, `/${redirectUrl}`);
 	}
 };
