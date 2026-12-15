@@ -52,6 +52,7 @@
 			{accounts.length === 1 ? 'account' : 'accounts'} · Wallets
 			<strong>{formatCurrency(walletTotal)}</strong>
 			· Depots <strong>{formatCurrency(depotTotal)}</strong>
+			· Total <strong>{formatCurrency(walletTotal + depotTotal)}</strong>
 		</span>
 		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add account</button>
 	</header>
