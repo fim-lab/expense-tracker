@@ -1,0 +1,212 @@
+<script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import AccountDialog from '$lib/components/AccountDialog.svelte';
+	import { formatCurrency } from '$lib/utils';
+	import type { Account, Depot } from '$lib/types';
+
+	let { data } = $props();
+
+	const accounts: Account[] = $derived([
+		...data.wallets.map((wallet) => ({ type: 'WALLET' as const, wallet })),
+		...data.depots.map((depot) => ({ type: 'DEPOT' as const, depot }))
+	]);
+
+	function depotBalance(depot: Depot): number {
+		return depot.currentValueInCents ?? depot.investedInCents ?? 0;
+	}
+
+	const walletTotal = $derived(data.wallets.reduce((sum, w) => sum + w.balanceCents, 0));
+	const depotTotal = $derived(data.depots.reduce((sum, d) => sum + depotBalance(d), 0));
+
+	let message = $state('');
+
+	// One dialog for adding and editing: editedAccount is null when adding.
+	let dialogOpen = $state(false);
+	let editedAccount: Account | null = $state(null);
+
+	function openDialog(account: Account | null) {
+		message = '';
+		editedAccount = account;
+		dialogOpen = true;
+	}
+
+	async function handleSaved(name: string, isNew: boolean) {
+		await invalidateAll();
+		message = `${isNew ? 'Added' : 'Saved'} "${name}".`;
+	}
+
+	async function handleDeleted(name: string) {
+		await invalidateAll();
+		message = `Deleted "${name}".`;
+	}
+</script>
+
+<h2>Accounts</h2>
+
+<article>
+	<header class="toolbar">
+		<span class="summary">
+			{accounts.length}
+			{accounts.length === 1 ? 'account' : 'accounts'} · Wallets
+			<strong>{formatCurrency(walletTotal)}</strong>
+			· Depots <strong>{formatCurrency(depotTotal)}</strong>
+		</span>
+		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add account</button>
+	</header>
+
+	{#if message}
+		<p class="message" role="status">{message}</p>
+	{/if}
+
+	{#if accounts.length > 0}
+		<ul class="tiles">
+			{#each accounts as account (`${account.type}-${account.type === 'WALLET' ? account.wallet.id : account.depot.id}`)}
+				{@const name = account.type === 'WALLET' ? account.wallet.name : account.depot.name}
+				{@const balance =
+					account.type === 'WALLET' ? account.wallet.balanceCents : depotBalance(account.depot)}
+				<li class="tile" class:depot={account.type === 'DEPOT'}>
+					<button
+						type="button"
+						class="tile-main"
+						title="Edit"
+						aria-label={`Edit ${name}`}
+						onclick={() => openDialog(account)}
+					>
+						<span class="tile-name">{name}</span>
+						<span class="tile-type">{account.type === 'WALLET' ? 'Wallet' : 'Depot'}</span>
+						<span class="tile-balance" class:negative={balance < 0}>
+							{formatCurrency(balance)}
+						</span>
+					</button>
+					{#if account.type === 'WALLET'}
+						<!-- The path goes through resolve(); the rule rejects an appended query string. -->
+						{@const href = `${resolve('/transactions')}?wallet_id=${account.wallet.id}`}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+						<a class="tile-link" {href}>Show transactions</a>
+					{:else}
+						<a class="tile-link" href={resolve('/depots/[id]', { id: String(account.depot.id) })}>
+							Show trades
+						</a>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p>No accounts yet.</p>
+	{/if}
+</article>
+
+<AccountDialog
+	bind:open={dialogOpen}
+	account={editedAccount}
+	wallets={data.wallets}
+	budgets={data.budgets}
+	onsaved={handleSaved}
+	ondeleted={handleDeleted}
+/>
+
+<style>
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+	}
+
+	.summary {
+		color: var(--pico-muted-color);
+	}
+
+	.add-btn {
+		width: auto;
+		margin: 0;
+		padding: 0.25rem 0.75rem;
+	}
+
+	.message {
+		color: var(--pico-ins-color);
+	}
+
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+		gap: 1rem;
+		margin: 0;
+		padding: 0;
+	}
+
+	.tile {
+		/* Pico redefines --pico-color inside buttons; keep the page's text colour. */
+		--tile-color: var(--pico-color);
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		background: var(--pico-card-sectioning-background-color);
+		border: 1px solid var(--pico-muted-border-color);
+		border-left: 4px solid var(--pico-primary);
+		border-radius: var(--pico-border-radius);
+		overflow: hidden;
+	}
+
+	.tile.depot {
+		border-left-color: var(--pico-secondary);
+	}
+
+	.tile-main {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.125rem;
+		flex: 1;
+		width: 100%;
+		margin: 0;
+		padding: 1rem 1rem 0.5rem;
+		border: none;
+		border-radius: 0;
+		background: transparent;
+		color: var(--tile-color);
+		text-align: left;
+	}
+
+	.tile-main:hover,
+	.tile-main:focus-visible {
+		background: var(--pico-secondary-background);
+		color: var(--pico-secondary-inverse);
+	}
+
+	.tile-main:hover .tile-type,
+	.tile-main:focus-visible .tile-type {
+		color: inherit;
+	}
+
+	.tile-name {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: bold;
+	}
+
+	.tile-type {
+		color: var(--pico-muted-color);
+		font-size: 0.8125rem;
+	}
+
+	.tile-balance {
+		margin-top: 0.5rem;
+		font-size: 1.25rem;
+		font-family: ui-monospace, SFMono-Regular, monospace;
+	}
+
+	.tile-balance.negative {
+		color: var(--pico-del-color);
+	}
+
+	.tile-link {
+		padding: 0.5rem 1rem 0.75rem;
+		font-size: 0.875rem;
+	}
+</style>

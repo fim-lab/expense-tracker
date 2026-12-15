@@ -1,0 +1,244 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import type { Account, AccountType, Budget, Wallet } from '$lib/types';
+
+	interface Props {
+		/** Whether the dialog is shown; set back to false when it closes. */
+		open: boolean;
+		/** The account to edit, or null to add a new one. */
+		account: Account | null;
+		wallets: Wallet[];
+		budgets: Budget[];
+		/** Called after a successful save, before the dialog closes. */
+		onsaved: (name: string, isNew: boolean) => Promise<void> | void;
+		/** Called after a successful delete, before the dialog closes. */
+		ondeleted: (name: string) => Promise<void> | void;
+	}
+
+	let { open = $bindable(), account, wallets, budgets, onsaved, ondeleted }: Props = $props();
+
+	let dialog: HTMLDialogElement | undefined = $state();
+
+	let type = $state<AccountType>('WALLET');
+	let name = $state('');
+	let walletId = $state(0);
+	let budgetId = $state(0);
+	let errorMessage = $state('');
+	let saving = $state(false);
+
+	const isNew = $derived(account === null);
+	const editedDepot = $derived(account?.type === 'DEPOT' ? account.depot : null);
+	const editedWallet = $derived(account?.type === 'WALLET' ? account.wallet : null);
+
+	// Hidden budgets are not offered, except the one the depot already uses.
+	const budgetOptions = $derived(
+		budgets.filter((b) => b.visible || b.id === editedDepot?.budgetId)
+	);
+
+	// The API refuses deleting a wallet that still has money, transactions or an
+	// income; for depots it refuses while trades exist and says so.
+	const canDelete = $derived(editedWallet ? editedWallet.canDelete : editedDepot !== null);
+
+	function reset() {
+		type = account?.type ?? 'WALLET';
+		name = account ? (account.type === 'WALLET' ? account.wallet.name : account.depot.name) : '';
+		walletId = editedDepot?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
+		budgetId = editedDepot?.budgetId ?? 0;
+		errorMessage = '';
+		saving = false;
+	}
+
+	$effect(() => {
+		if (!dialog) return;
+		if (open && !dialog.open) {
+			untrack(reset);
+			dialog.showModal();
+		} else if (!open && dialog.open) {
+			dialog.close();
+		}
+	});
+
+	function close() {
+		open = false;
+	}
+
+	function endpoint(): string {
+		const base = type === 'WALLET' ? '/api/wallets' : '/api/depots';
+		if (isNew) return base;
+		return `${base}/${account!.type === 'WALLET' ? account!.wallet.id : account!.depot.id}`;
+	}
+
+	async function handleSubmit(e: SubmitEvent) {
+		e.preventDefault();
+		errorMessage = '';
+
+		const trimmed = name.trim();
+		if (!trimmed) {
+			errorMessage = 'Please enter a name.';
+			return;
+		}
+		if (type === 'DEPOT' && (!walletId || !budgetId)) {
+			errorMessage = 'Please select a linked wallet and a linked budget.';
+			return;
+		}
+
+		const payload = type === 'WALLET' ? { name: trimmed } : { name: trimmed, walletId, budgetId };
+
+		saving = true;
+		try {
+			const res = await fetch(endpoint(), {
+				method: isNew ? 'POST' : 'PUT',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload)
+			});
+			if (!res.ok) {
+				errorMessage = `Could not save the account: ${await res.text()}`;
+				return;
+			}
+			await onsaved(trimmed, isNew);
+			close();
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function handleDelete() {
+		if (!account) return;
+		const current = account.type === 'WALLET' ? account.wallet.name : account.depot.name;
+		if (!confirm(`Delete the account "${current}"?`)) return;
+		errorMessage = '';
+		saving = true;
+		try {
+			const res = await fetch(endpoint(), { method: 'DELETE' });
+			if (!res.ok) {
+				errorMessage = `Could not delete the account: ${await res.text()}`;
+				return;
+			}
+			await ondeleted(current);
+			close();
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<dialog bind:this={dialog} onclose={close} aria-labelledby="account-dialog-title">
+	<article>
+		<header>
+			<button type="button" class="close" aria-label="Close" onclick={close}></button>
+			<h3 id="account-dialog-title">{isNew ? 'Add account' : 'Edit account'}</h3>
+		</header>
+
+		<form id="account-form" onsubmit={handleSubmit}>
+			<fieldset>
+				<legend>Type</legend>
+				<label>
+					<input
+						type="radio"
+						name="account-type"
+						value="WALLET"
+						bind:group={type}
+						disabled={!isNew}
+					/>
+					Wallet
+				</label>
+				<label>
+					<input
+						type="radio"
+						name="account-type"
+						value="DEPOT"
+						bind:group={type}
+						disabled={!isNew}
+					/>
+					Depot
+				</label>
+				{#if !isNew}
+					<small>The type of an existing account cannot be changed.</small>
+				{/if}
+			</fieldset>
+
+			<label>
+				Name
+				<input
+					type="text"
+					bind:value={name}
+					placeholder={type === 'WALLET' ? 'Cash, Revolut, Sparkasse, ...' : 'My depot'}
+					required
+				/>
+			</label>
+
+			{#if type === 'DEPOT'}
+				<div class="grid">
+					<label>
+						Linked wallet
+						<select bind:value={walletId} required>
+							<option value={0} disabled>Select wallet</option>
+							{#each wallets as wallet (wallet.id)}
+								<option value={wallet.id}>{wallet.name}</option>
+							{/each}
+						</select>
+					</label>
+					<label>
+						Linked budget
+						<select bind:value={budgetId} required>
+							<option value={0} disabled>Select budget</option>
+							{#each budgetOptions as budget (budget.id)}
+								<option value={budget.id}>{budget.name}</option>
+							{/each}
+						</select>
+					</label>
+				</div>
+			{/if}
+
+			{#if errorMessage}
+				<p class="error-message" role="alert">{errorMessage}</p>
+			{/if}
+		</form>
+
+		<footer>
+			{#if !isNew}
+				<button
+					type="button"
+					class="secondary outline delete"
+					onclick={handleDelete}
+					disabled={saving || !canDelete}
+					title={canDelete
+						? 'Delete this account'
+						: 'Only an empty wallet without transactions or incomes can be deleted'}
+				>
+					Delete
+				</button>
+			{/if}
+			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
+			<button type="submit" form="account-form" disabled={saving} aria-busy={saving}>Save</button>
+		</footer>
+	</article>
+</dialog>
+
+<style>
+	fieldset small {
+		display: block;
+		color: var(--pico-muted-color);
+	}
+
+	footer {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.5rem;
+	}
+
+	/* Pico stretches submit buttons to full width. */
+	footer button {
+		width: auto;
+		margin: 0;
+	}
+
+	footer .delete {
+		margin-right: auto;
+	}
+
+	.error-message {
+		color: var(--pico-del-color);
+		margin-bottom: 0;
+	}
+</style>

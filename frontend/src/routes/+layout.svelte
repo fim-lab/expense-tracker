@@ -10,6 +10,7 @@
 
 	const links = [
 		{ href: '/', label: 'Dashboard', exact: true },
+		{ href: '/accounts', label: 'Accounts', exact: false },
 		{ href: '/transactions', label: 'Transactions', exact: true },
 		{ href: '/income', label: 'Income', exact: false },
 		{ href: '/bills', label: 'Bills', exact: false },
