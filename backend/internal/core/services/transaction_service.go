@@ -23,6 +23,29 @@ func NewTransactionService(transactionRepo ports.TransactionRepository, budgetRe
 }
 
 func (s *transactionService) CreateTransaction(userID int, t domain.Transaction) (int, error) {
+	t, err := s.prepareNew(userID, t)
+	if err != nil {
+		return 0, err
+	}
+	return s.transactionRepo.SaveTransaction(t)
+}
+
+func (s *transactionService) CreateTransactions(userID int, ts []domain.Transaction) ([]int, error) {
+	prepared := make([]domain.Transaction, 0, len(ts))
+	for _, t := range ts {
+		t, err := s.prepareNew(userID, t)
+		if err != nil {
+			return nil, err
+		}
+		prepared = append(prepared, t)
+	}
+	return s.transactionRepo.SaveTransactions(prepared)
+}
+
+// prepareNew applies the rules every new transaction goes through: it belongs
+// to the user, a debt has no budget, the budget is the user's and the amount
+// is positive.
+func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domain.Transaction, error) {
 	t.UserID = userID
 
 	if t.IsDebt != nil && *t.IsDebt {
@@ -32,15 +55,14 @@ func (s *transactionService) CreateTransaction(userID int, t domain.Transaction)
 	if t.BudgetID != nil {
 		budget, err := s.budgetRepo.GetBudgetByID(*t.BudgetID)
 		if err != nil || budget.UserID != userID {
-			return 0, domain.ErrBudgetNotFound
+			return domain.Transaction{}, domain.ErrBudgetNotFound
 		}
 	}
 
 	if t.AmountInCents <= 0 {
-		return 0, domain.ErrInvalidAmount
+		return domain.Transaction{}, domain.ErrInvalidAmount
 	}
-
-	return s.transactionRepo.SaveTransaction(t)
+	return t, nil
 }
 
 func (s *transactionService) CreateTransfer(userID, fromWalletID, toWalletID, amount int) error {

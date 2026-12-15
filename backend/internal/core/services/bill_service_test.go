@@ -21,7 +21,7 @@ type billFixture struct {
 }
 
 func day(year int, month time.Month, d int) time.Time {
-	return domain.BillDate(year, month, d)
+	return domain.CalendarDate(year, month, d)
 }
 
 func newBillFixture(t *testing.T, today time.Time) billFixture {
@@ -52,7 +52,7 @@ func (f billFixture) bill(description string, dueDay int) domain.Bill {
 	return domain.Bill{
 		Description:   description,
 		AmountInCents: 1299,
-		Frequency:     domain.BillMonthly,
+		Frequency:     domain.FrequencyMonthly,
 		DueDay:        dueDay,
 		BudgetID:      f.budgetID,
 		WalletID:      f.walletID,
@@ -78,17 +78,17 @@ func (f billFixture) transactionCount(t *testing.T) int {
 }
 
 func monthly(dueDay int) domain.Bill {
-	return domain.Bill{Frequency: domain.BillMonthly, DueDay: dueDay}
+	return domain.Bill{Frequency: domain.FrequencyMonthly, DueDay: dueDay}
 }
 
 func quarterly(dueMonth, dueDay int) domain.Bill {
-	b := domain.Bill{Frequency: domain.BillQuarterly, DueMonth: dueMonth, DueDay: dueDay}
+	b := domain.Bill{Frequency: domain.FrequencyQuarterly, DueMonth: dueMonth, DueDay: dueDay}
 	b.Normalize()
 	return b
 }
 
 func yearly(dueMonth, dueDay int) domain.Bill {
-	return domain.Bill{Frequency: domain.BillYearly, DueMonth: dueMonth, DueDay: dueDay}
+	return domain.Bill{Frequency: domain.FrequencyYearly, DueMonth: dueMonth, DueDay: dueDay}
 }
 
 func TestBillDates(t *testing.T) {
@@ -166,7 +166,7 @@ func TestBillService_QuarterlyAndYearly(t *testing.T) {
 	t.Run("quarterly due month is stored as its cycle start and pay moves three months", func(t *testing.T) {
 		f := newBillFixture(t, day(2026, time.December, 15))
 		b := f.bill("Water", 10)
-		b.Frequency = domain.BillQuarterly
+		b.Frequency = domain.FrequencyQuarterly
 		b.DueMonth = 11
 		created := f.mustCreate(t, b)
 		if created.DueMonth != 2 {
@@ -187,7 +187,7 @@ func TestBillService_QuarterlyAndYearly(t *testing.T) {
 	t.Run("yearly skip moves twelve months", func(t *testing.T) {
 		f := newBillFixture(t, day(2026, time.December, 15))
 		b := f.bill("Car insurance", 1)
-		b.Frequency = domain.BillYearly
+		b.Frequency = domain.FrequencyYearly
 		b.DueMonth = 3
 		created := f.mustCreate(t, b)
 		if !created.NextDueDate.Equal(day(2027, time.March, 1)) {
@@ -213,7 +213,7 @@ func TestBillService_QuarterlyAndYearly(t *testing.T) {
 
 	t.Run("quarterly and yearly need a due month", func(t *testing.T) {
 		f := newBillFixture(t, day(2026, time.December, 15))
-		for _, freq := range []domain.BillFrequency{domain.BillQuarterly, domain.BillYearly} {
+		for _, freq := range []domain.Frequency{domain.FrequencyQuarterly, domain.FrequencyYearly} {
 			for _, month := range []int{0, 13} {
 				b := f.bill("Tax", 1)
 				b.Frequency = freq
@@ -230,7 +230,7 @@ func TestBillService_QuarterlyAndYearly(t *testing.T) {
 		created := f.mustCreate(t, f.bill("Membership", 1)) // 1 Jan 2027
 		change := created
 		change.NextDueDate = time.Time{}
-		change.Frequency = domain.BillYearly
+		change.Frequency = domain.FrequencyYearly
 		change.DueMonth = 6
 		updated, err := f.billSvc.UpdateBill(f.userID, change)
 		if err != nil {
@@ -252,7 +252,7 @@ func TestBillService_Create(t *testing.T) {
 		if created.ID == 0 || created.UserID != f.userID {
 			t.Errorf("expected a saved bill of user %d, got %+v", f.userID, created)
 		}
-		if created.Frequency != domain.BillMonthly {
+		if created.Frequency != domain.FrequencyMonthly {
 			t.Errorf("expected MONTHLY, got %q", created.Frequency)
 		}
 		if !created.NextDueDate.Equal(day(2027, time.January, 1)) {
@@ -280,7 +280,7 @@ func TestBillService_Create(t *testing.T) {
 			"zero amount":    {func(b *domain.Bill) { b.AmountInCents = 0 }, domain.ErrInvalidAmount},
 			"due day 0":      {func(b *domain.Bill) { b.DueDay = 0 }, domain.ErrInvalidDueDay},
 			"due day 32":     {func(b *domain.Bill) { b.DueDay = 32 }, domain.ErrInvalidDueDay},
-			"weekly":         {func(b *domain.Bill) { b.Frequency = "WEEKLY" }, domain.ErrInvalidBillFrequency},
+			"weekly":         {func(b *domain.Bill) { b.Frequency = "WEEKLY" }, domain.ErrInvalidFrequency},
 			"foreign wallet": {func(b *domain.Bill) { b.WalletID = f.foreignWalletID }, domain.ErrWalletNotFound},
 			"foreign budget": {func(b *domain.Bill) { b.BudgetID = f.foreignBudgetID }, domain.ErrBudgetNotFound},
 			"missing budget": {func(b *domain.Bill) { b.BudgetID = 0 }, domain.ErrBudgetNotFound},

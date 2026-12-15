@@ -2,6 +2,7 @@ package httpadapter
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -125,6 +126,10 @@ func (h *BudgetHandler) DeleteBudget(w http.ResponseWriter, r *http.Request) {
 	err = h.service.DeleteBudget(userID, id)
 	if err != nil {
 		log.Printf("Error deleting budget: %v", err)
+		if errors.Is(err, domain.ErrNotEmpty) || errors.Is(err, domain.ErrUsedByIncome) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		http.Error(w, "Error deleting budget", http.StatusInternalServerError)
 		return
 	}

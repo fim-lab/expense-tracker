@@ -5,16 +5,23 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import BillDialog from '$lib/components/BillDialog.svelte';
 	import { formatCurrency } from '$lib/utils';
-	import { addMonths, averagePerMonthInCents, dueBeforeInCents, frequencyLabel } from '$lib/bills';
+	import {
+		addMonths,
+		averagePerMonthInCents,
+		byDueDate,
+		dueBeforeInCents,
+		dueDayOf as dueDay,
+		formatDay as formatDate,
+		frequencyLabel,
+		localToday
+	} from '$lib/recurrence';
 	import type { Bill } from '$lib/types';
 
 	let { data } = $props();
 
 	// The API already sorts by due date; sorting here too keeps the order right
 	// for any later client-side change.
-	const bills: Bill[] = $derived(
-		[...data.bills].sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate) || a.id - b.id)
-	);
+	const bills: Bill[] = $derived(byDueDate(data.bills));
 	const averageInCents = $derived(averagePerMonthInCents(bills));
 
 	const budgetNames = $derived(new Map(data.budgets.map((b) => [b.id, b.name])));
@@ -42,33 +49,12 @@
 		message = `${isNew ? 'Added' : 'Saved'} "${saved.description}". Next due ${formatDate(dueDay(saved), 'numeric')}.`;
 	}
 
-	// Due dates are calendar dates (pinned to 12:00 UTC by the API): compare the
-	// date part only, against the local calendar day.
-	function dueDay(bill: Bill): string {
-		return bill.nextDueDate.slice(0, 10);
-	}
-
-	function localToday(): string {
-		const now = new Date();
-		const pad = (n: number) => String(n).padStart(2, '0');
-		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-	}
-
 	const today = localToday();
 
 	// Rolling month: everything due before the same day next month, overdue
 	// bills included.
 	const monthFromToday = addMonths(today, 1);
 	const dueSoonInCents = $derived(dueBeforeInCents(bills, monthFromToday));
-
-	function formatDate(isoDay: string, year: 'numeric' | '2-digit') {
-		const [y, m, d] = isoDay.split('-').map(Number);
-		return new Date(y, m - 1, d).toLocaleDateString('de-DE', {
-			day: '2-digit',
-			month: '2-digit',
-			year
-		});
-	}
 
 	async function advance(bill: Bill, action: 'pay' | 'skip') {
 		if (busy.has(bill.id)) return;

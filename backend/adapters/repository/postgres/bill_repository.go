@@ -30,7 +30,7 @@ func scanBill(row interface{ Scan(...any) error }) (domain.Bill, error) {
 	if err := row.Scan(&b.ID, &b.UserID, &b.Description, &b.AmountInCents, &b.Frequency, &b.DueDay, &b.DueMonth, &due, &b.BudgetID, &b.WalletID); err != nil {
 		return domain.Bill{}, err
 	}
-	b.NextDueDate = domain.BillDate(due.Year(), due.Month(), due.Day())
+	b.NextDueDate = domain.CalendarDate(due.Year(), due.Month(), due.Day())
 	return b, nil
 }
 

@@ -27,7 +27,7 @@ func writeBillError(w http.ResponseWriter, err error, fallback string) {
 	case errors.Is(err, domain.ErrMissingDescription),
 		errors.Is(err, domain.ErrInvalidAmount),
 		errors.Is(err, domain.ErrInvalidDueDay),
-		errors.Is(err, domain.ErrInvalidBillFrequency),
+		errors.Is(err, domain.ErrInvalidFrequency),
 		errors.Is(err, domain.ErrInvalidDueMonth),
 		errors.Is(err, domain.ErrWalletNotFound),
 		errors.Is(err, domain.ErrBudgetNotFound):

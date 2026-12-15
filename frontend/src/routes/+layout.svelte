@@ -12,6 +12,7 @@
 		{ href: '/', label: 'Dashboard', exact: true },
 		{ href: '/transactions', label: 'Transactions', exact: true },
 		{ href: '/transactions/add', label: 'Add TX', exact: true },
+		{ href: '/income', label: 'Income', exact: false },
 		{ href: '/bills', label: 'Bills', exact: false },
 		{ href: '/wallets/transfer', label: 'Transfer', exact: true },
 		{ href: '/depots', label: 'Depots', exact: false },
