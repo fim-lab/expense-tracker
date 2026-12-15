@@ -12,7 +12,9 @@
 					<li><a href="/settings/import">Import</a></li>
 				{/if}
 				<li><a href="/settings/appearance">Appearance</a></li>
-				<li><a href="/settings/delete-data" style="color: var(--pico-color-red-600);">Delete Data</a></li>
+				<li>
+					<a href="/settings/delete-data" style="color: var(--pico-color-red-600);">Delete Data</a>
+				</li>
 			</ul>
 		</nav>
 	</aside>

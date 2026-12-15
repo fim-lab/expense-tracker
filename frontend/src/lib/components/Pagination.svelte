@@ -3,7 +3,7 @@
 	let { ...props } = $props();
 
 	// No "page" param means the first page (Number(null) would be 0).
-	const pageNr = $derived(Number(page.url.searchParams.get("page")) || props.page || 1);
+	const pageNr = $derived(Number(page.url.searchParams.get('page')) || props.page || 1);
 
 	const delta = 1;
 
@@ -54,7 +54,12 @@
 				{#if p === '…'}
 					<span aria-hidden="true">…</span>
 				{:else if p === pageNr}
-					<a href={pageUrl(p)} aria-current="page" style="font-weight: 600;" data-sveltekit-noscroll>
+					<a
+						href={pageUrl(p)}
+						aria-current="page"
+						style="font-weight: 600;"
+						data-sveltekit-noscroll
+					>
 						{p}
 					</a>
 				{:else}

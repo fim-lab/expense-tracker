@@ -11,7 +11,9 @@
 		(b: Budget) => b.visible || b.id === transaction.budgetId
 	);
 
-	const formattedDate = transaction.date ? new Date(transaction.date).toISOString().split('T')[0] : '';
+	const formattedDate = transaction.date
+		? new Date(transaction.date).toISOString().split('T')[0]
+		: '';
 </script>
 
 <article>
