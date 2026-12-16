@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import type { Bill, Income } from '$lib/types';
 
 // How many of the newest transactions the dashboard shows; the full list,
 // with search, sums and paging, is the Transactions page.
@@ -20,28 +21,31 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		return res.json();
 	};
 
-	const walletsRes = await fetch('/api/wallets', { headers: { Cookie: cookieHeader } });
+	// All at once: the requests do not depend on each other.
+	const [walletsRes, depots, budgets, recent, debts, pensions, incomes, bills] = await Promise.all([
+		fetch('/api/wallets', { headers: { Cookie: cookieHeader } }),
+		apiFetch('/depots'),
+		apiFetch('/budgets'),
+		apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`),
+		apiFetch('/debts'),
+		apiFetch('/pensions'),
+		apiFetch('/incomes'),
+		apiFetch('/bills')
+	]);
 	if (walletsRes.status === 401) {
 		throw redirect(302, '/login');
 	}
-	const wallets = walletsRes.ok ? await walletsRes.json() : [];
-
-	const depots = (await apiFetch('/depots')) || [];
-	const budgets = (await apiFetch('/budgets')) || [];
-	const recent = (await apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`)) ?? {
-		transactions: [],
-		total: 0
-	};
-	const debts = (await apiFetch('/debts')) || [];
-	const pensions = await apiFetch('/pensions');
+	const wallets = (walletsRes.ok ? await walletsRes.json() : null) ?? [];
 
 	return {
-		transactions: recent.transactions,
-		total: recent.total,
+		transactions: recent?.transactions ?? [],
+		total: recent?.total ?? 0,
 		wallets,
-		depots,
-		budgets,
-		debts,
+		depots: depots ?? [],
+		budgets: budgets ?? [],
+		debts: debts ?? [],
+		incomes: (incomes ?? []) as Income[],
+		bills: (bills ?? []) as Bill[],
 		pensionTotalInCents: (pensions?.totalBalanceInCents ?? 0) as number,
 		hasPensions: (pensions?.pensions?.length ?? 0) > 0
 	};

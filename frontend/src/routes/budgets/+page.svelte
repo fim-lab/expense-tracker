@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import StatRow from '$lib/components/StatRow.svelte';
+	import StatTile from '$lib/components/StatTile.svelte';
+	import BanknoteIcon from '$lib/components/icons/BanknoteIcon.svelte';
+	import ListIcon from '$lib/components/icons/ListIcon.svelte';
+	import PieChartIcon from '$lib/components/icons/PieChartIcon.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { tick } from 'svelte';
 	import BudgetIcon from '$lib/components/BudgetIcon.svelte';
@@ -156,15 +161,29 @@
 
 <h2>Budgets</h2>
 
+{#snippet countIcon()}<ListIcon />{/snippet}
+{#snippet limitIcon()}<PieChartIcon />{/snippet}
+{#snippet balanceIcon()}<BanknoteIcon />{/snippet}
+
+<StatRow>
+	<StatTile label="Budgets" value={String(data.budgets.length)} icon={countIcon} tone="secondary" />
+	<StatTile
+		label="Budget"
+		amountInCents={totalLimitCents}
+		icon={limitIcon}
+		title="The limits of all budgets"
+	/>
+	<StatTile
+		label="Balance"
+		amountInCents={totalBalanceCents}
+		icon={balanceIcon}
+		tone={totalBalanceCents < 0 ? 'red' : 'green'}
+	/>
+</StatRow>
+
 <div class="layout" class:with-details={selected !== undefined}>
 	<article class="list">
 		<header class="toolbar">
-			<span class="summary">
-				{data.budgets.length}
-				{data.budgets.length === 1 ? 'budget' : 'budgets'} · Budget
-				<strong>{formatCurrency(totalLimitCents)}</strong>
-				· Balance <strong>{formatCurrency(totalBalanceCents)}</strong>
-			</span>
 			<div class="toolbar-actions">
 				<button
 					type="button"
@@ -348,12 +367,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 0.5rem 1rem;
-	}
-
-	.summary {
-		color: var(--pico-muted-color);
 	}
 
 	.toolbar-actions {

@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import StatRow from '$lib/components/StatRow.svelte';
+	import StatTile from '$lib/components/StatTile.svelte';
+	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
+	import ListIcon from '$lib/components/icons/ListIcon.svelte';
+	import TrendDownIcon from '$lib/components/icons/TrendDownIcon.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
@@ -99,21 +104,32 @@
 
 <h2>Bills</h2>
 
+{#snippet countIcon()}<ListIcon />{/snippet}
+{#snippet dueIcon()}<TrendDownIcon />{/snippet}
+{#snippet averageIcon()}<CalendarIcon />{/snippet}
+
+<StatRow>
+	<StatTile label="Bills" value={String(bills.length)} icon={countIcon} tone="secondary" />
+	<StatTile
+		label="Next month"
+		amountInCents={dueSoonInCents}
+		icon={dueIcon}
+		tone="red"
+		note="overdue included"
+		title={`Payments due before ${formatDate(monthFromToday, 'numeric')}, overdue ones included`}
+	/>
+	<StatTile
+		label="Per month"
+		amountInCents={averageInCents}
+		icon={averageIcon}
+		tone="red"
+		note="on average"
+		title="Monthly bills, plus quarterly ones divided by 3 and yearly ones by 12"
+	/>
+</StatRow>
+
 <article>
 	<header class="toolbar">
-		<span class="summary">
-			{bills.length}
-			{bills.length === 1 ? 'bill' : 'bills'} ·
-			<span
-				title={`Payments due before ${formatDate(monthFromToday, 'numeric')}, overdue ones included`}
-			>
-				Due within a month <strong>{formatCurrency(dueSoonInCents)}</strong>
-			</span>
-			·
-			<span title="Monthly bills, plus quarterly ones divided by 3 and yearly ones by 12">
-				Average per month <strong>{formatCurrency(averageInCents)}</strong>
-			</span>
-		</span>
 		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add bill</button>
 	</header>
 
@@ -230,12 +246,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 0.5rem 1rem;
-	}
-
-	.summary {
-		color: var(--pico-muted-color);
 	}
 
 	.add-btn {

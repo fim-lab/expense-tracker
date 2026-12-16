@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import StatRow from '$lib/components/StatRow.svelte';
+	import StatTile from '$lib/components/StatTile.svelte';
+	import BanknoteIcon from '$lib/components/icons/BanknoteIcon.svelte';
+	import BarChartIcon from '$lib/components/icons/BarChartIcon.svelte';
+	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
 	import { resolve } from '$app/paths';
 	import AccountDialog from '$lib/components/AccountDialog.svelte';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
@@ -75,15 +80,18 @@
 
 <h2>Accounts</h2>
 
+{#snippet walletsIcon()}<BanknoteIcon />{/snippet}
+{#snippet depotsIcon()}<BarChartIcon />{/snippet}
+{#snippet totalIcon()}<LandmarkIcon />{/snippet}
+
+<StatRow>
+	<StatTile label="Total" amountInCents={walletTotal + depotTotal} icon={totalIcon} />
+	<StatTile label="Wallets" amountInCents={walletTotal} icon={walletsIcon} tone="secondary" />
+	<StatTile label="Depots" amountInCents={depotTotal} icon={depotsIcon} tone="secondary" />
+</StatRow>
+
 <article>
 	<header class="toolbar">
-		<span class="summary">
-			{accounts.length}
-			{accounts.length === 1 ? 'account' : 'accounts'} · Wallets
-			<strong>{formatCurrency(walletTotal)}</strong>
-			· Depots <strong>{formatCurrency(depotTotal)}</strong>
-			· Total <strong>{formatCurrency(walletTotal + depotTotal)}</strong>
-		</span>
 		<div class="toolbar-actions">
 			<button
 				type="button"
@@ -177,12 +185,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 0.5rem 1rem;
-	}
-
-	.summary {
-		color: var(--pico-muted-color);
 	}
 
 	.toolbar-actions {
