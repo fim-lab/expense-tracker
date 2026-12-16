@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import Pagination from '$lib/components/Pagination.svelte';
 	import { formatCurrency, formatPercent } from '$lib/utils';
-	import type { Lot, Position, TradeType } from '$lib/types';
+	import type { Lot, Position, TradeDTO, TradeType } from '$lib/types';
 
 	let { data } = $props();
 
@@ -37,6 +40,41 @@
 
 	const hasPositions = $derived(data.portfolio.positions.length > 0);
 	const hasTrades = $derived(data.trades.length > 0);
+
+	// The whole history is loaded anyway (realized gains need every trade), so
+	// filtering and paging happen here. They live in the URL so Back and
+	// reloads keep them; the server load ignores the query, so changing it
+	// fetches nothing.
+	const TRADES_PER_PAGE = 25;
+	const tradeParams = $derived(page.url.searchParams);
+	const typeFilter = $derived(tradeParams.get('type') ?? '');
+	const wknFilter = $derived(tradeParams.get('wkn') ?? '');
+	const tradedWKNs = $derived(
+		[...new Set(data.trades.map((t: TradeDTO) => t.wkn))].sort() as string[]
+	);
+	const filteredTrades = $derived(
+		data.trades.filter(
+			(t: TradeDTO) => (!typeFilter || t.type === typeFilter) && (!wknFilter || t.wkn === wknFilter)
+		) as TradeDTO[]
+	);
+	const totalTradePages = $derived(Math.max(1, Math.ceil(filteredTrades.length / TRADES_PER_PAGE)));
+	// Clamped, so deleting the last trade of the last page does not leave an empty page.
+	const tradePage = $derived(
+		Math.min(Math.max(1, Number(tradeParams.get('page')) || 1), totalTradePages)
+	);
+	const visibleTrades = $derived(
+		filteredTrades.slice((tradePage - 1) * TRADES_PER_PAGE, tradePage * TRADES_PER_PAGE)
+	);
+
+	function setTradeFilter(key: 'type' | 'wkn', value: string) {
+		const params = new SvelteURLSearchParams(page.url.searchParams);
+		if (value) params.set(key, value);
+		else params.delete(key);
+		params.delete('page');
+		// Only the query of the current page changes; resolve() takes route paths.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(`?${params.toString()}`, { keepFocus: true, replaceState: true, noScroll: true });
+	}
 
 	const heldWKNs = $derived(data.portfolio.positions.map((p: Position) => p.wkn));
 	let expandedWKNs = $state<string[]>([]);
@@ -259,6 +297,27 @@
 <article>
 	<header><strong>Trades</strong></header>
 	{#if hasTrades}
+		<div class="grid filters">
+			<label>
+				Type
+				<select value={typeFilter} onchange={(e) => setTradeFilter('type', e.currentTarget.value)}>
+					<option value="">All</option>
+					<option value="BUY">Buy</option>
+					<option value="SELL">Sell</option>
+				</select>
+			</label>
+			<label>
+				WKN
+				<select value={wknFilter} onchange={(e) => setTradeFilter('wkn', e.currentTarget.value)}>
+					<option value="">All</option>
+					{#each tradedWKNs as option (option)}
+						<option value={option}>{option}</option>
+					{/each}
+				</select>
+			</label>
+		</div>
+	{/if}
+	{#if visibleTrades.length > 0}
 		<table>
 			<thead>
 				<tr>
@@ -272,7 +331,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each data.trades as trade (trade.id)}
+				{#each visibleTrades as trade (trade.id)}
 					<tr>
 						<td>{new Date(trade.timestamp).toLocaleDateString('de-DE')}</td>
 						<td>{trade.type}</td>
@@ -298,6 +357,11 @@
 				{/each}
 			</tbody>
 		</table>
+		{#if totalTradePages > 1}
+			<Pagination page={tradePage} totalPages={totalTradePages} />
+		{/if}
+	{:else if hasTrades}
+		<p>No trades match these filters.</p>
 	{:else}
 		<p>No trades yet.</p>
 	{/if}
@@ -361,6 +425,14 @@
 		color: var(--pico-muted-color);
 		padding-left: 1.5rem;
 		font-size: 0.9em;
+	}
+
+	.filters {
+		margin-bottom: var(--pico-spacing);
+	}
+
+	.filters select {
+		margin-bottom: 0;
 	}
 
 	.gain {

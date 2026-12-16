@@ -2,8 +2,9 @@
 	import { page } from '$app/state';
 	let { ...props } = $props();
 
+	// The caller's page wins, since it may have clamped an out-of-range URL value.
 	// No "page" param means the first page (Number(null) would be 0).
-	const pageNr = $derived(Number(page.url.searchParams.get('page')) || props.page || 1);
+	const pageNr = $derived(props.page || Number(page.url.searchParams.get('page')) || 1);
 
 	const delta = 1;
 
