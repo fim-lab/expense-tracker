@@ -7,6 +7,8 @@
 	import LogoutIcon from '$lib/components/icons/LogoutIcon.svelte';
 	import MenuIcon from '$lib/components/icons/MenuIcon.svelte';
 	import CloseIcon from '$lib/components/icons/CloseIcon.svelte';
+	import { onMount } from 'svelte';
+	import { enableDateWheel } from '$lib/dateWheel';
 
 	const links = [
 		{ href: '/', label: 'Dashboard', exact: true },
@@ -61,6 +63,9 @@
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') menuOpen = false;
 	}
+
+	// Mouse wheel over a focused date field steps its day (see dateWheel.ts).
+	onMount(enableDateWheel);
 
 	let { children } = $props();
 </script>
