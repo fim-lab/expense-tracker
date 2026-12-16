@@ -17,6 +17,13 @@
 		return depot.currentValueInCents ?? depot.investedInCents ?? 0;
 	}
 
+	/** Unrealized gain: current value minus the cost of the shares still held. */
+	function depotGain(depot: Depot): number | null {
+		if (depot.currentValueInCents === undefined || depot.investedInCents === undefined) return null;
+		if (depot.currentValueInCents === 0 && depot.investedInCents === 0) return null;
+		return depot.currentValueInCents - depot.investedInCents;
+	}
+
 	const walletTotal = $derived(data.wallets.reduce((sum, w) => sum + w.balanceCents, 0));
 	const depotTotal = $derived(data.depots.reduce((sum, d) => sum + depotBalance(d), 0));
 
@@ -84,6 +91,19 @@
 						<span class="tile-type">{account.type === 'WALLET' ? 'Wallet' : 'Depot'}</span>
 						<span class="tile-balance" class:negative={balance < 0}>
 							{formatCurrency(balance)}
+							{#if account.type === 'DEPOT'}
+								{@const gain = depotGain(account.depot)}
+								{#if gain !== null}
+									<small
+										class="tile-gain"
+										class:gain={gain > 0}
+										class:loss={gain < 0}
+										title="Unrealized gain: current value minus the cost of the shares held"
+									>
+										({gain > 0 ? '+' : ''}{formatCurrency(gain)})
+									</small>
+								{/if}
+							{/if}
 						</span>
 					</div>
 					{#if account.type === 'WALLET'}
@@ -93,7 +113,7 @@
 						<a class="tile-link" {href}>Show transactions</a>
 					{:else}
 						<a class="tile-link" href={resolve('/depots/[id]', { id: String(account.depot.id) })}>
-							Show trades
+							Open depot
 						</a>
 					{/if}
 				</li>
@@ -214,6 +234,20 @@
 	}
 
 	.tile-balance.negative {
+		color: var(--pico-del-color);
+	}
+
+	.tile-gain {
+		font-size: 0.5em;
+		color: var(--pico-muted-color);
+		white-space: nowrap;
+	}
+
+	.tile-gain.gain {
+		color: var(--pico-ins-color);
+	}
+
+	.tile-gain.loss {
 		color: var(--pico-del-color);
 	}
 
