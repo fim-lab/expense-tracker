@@ -1,7 +1,12 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
+	import { formatDay } from '$lib/recurrence';
 	import { formatCurrency, formatPercent } from '$lib/utils';
-	import type { Lot, Position, TradeType } from '$lib/types';
+	import type { Lot, Position, TradeDTO, TradeType } from '$lib/types';
 
 	let { data } = $props();
 
@@ -34,9 +39,45 @@
 	let date = $state(new Date().toISOString().split('T')[0]);
 	let isSubmitting = $state(false);
 	let errorMessage = $state('');
+	let deleteError = $state('');
 
 	const hasPositions = $derived(data.portfolio.positions.length > 0);
 	const hasTrades = $derived(data.trades.length > 0);
+
+	// The whole history is loaded anyway (realized gains need every trade), so
+	// filtering and paging happen here. They live in the URL so Back and
+	// reloads keep them; the server load ignores the query, so changing it
+	// fetches nothing.
+	const TRADES_PER_PAGE = 25;
+	const tradeParams = $derived(page.url.searchParams);
+	const typeFilter = $derived(tradeParams.get('type') ?? '');
+	const wknFilter = $derived(tradeParams.get('wkn') ?? '');
+	const tradedWKNs = $derived(
+		[...new Set(data.trades.map((t: TradeDTO) => t.wkn))].sort() as string[]
+	);
+	const filteredTrades = $derived(
+		data.trades.filter(
+			(t: TradeDTO) => (!typeFilter || t.type === typeFilter) && (!wknFilter || t.wkn === wknFilter)
+		) as TradeDTO[]
+	);
+	const totalTradePages = $derived(Math.max(1, Math.ceil(filteredTrades.length / TRADES_PER_PAGE)));
+	// Clamped, so deleting the last trade of the last page does not leave an empty page.
+	const tradePage = $derived(
+		Math.min(Math.max(1, Number(tradeParams.get('page')) || 1), totalTradePages)
+	);
+	const visibleTrades = $derived(
+		filteredTrades.slice((tradePage - 1) * TRADES_PER_PAGE, tradePage * TRADES_PER_PAGE)
+	);
+
+	function setTradeFilter(key: 'type' | 'wkn', value: string) {
+		const params = new SvelteURLSearchParams(page.url.searchParams);
+		if (value) params.set(key, value);
+		else params.delete(key);
+		params.delete('page');
+		// Only the query of the current page changes; resolve() takes route paths.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(`?${params.toString()}`, { keepFocus: true, replaceState: true, noScroll: true });
+	}
 
 	const heldWKNs = $derived(data.portfolio.positions.map((p: Position) => p.wkn));
 	let expandedWKNs = $state<string[]>([]);
@@ -98,227 +139,316 @@
 	async function deleteTrade(id: number) {
 		if (!confirm('Delete this trade? Its wallet transaction is removed as well.')) return;
 
-		errorMessage = '';
+		deleteError = '';
 		const res = await fetch(`/api/trades/${id}`, { method: 'DELETE' });
 		if (!res.ok) {
-			errorMessage = (await res.text()) || 'Could not delete the trade.';
+			deleteError = (await res.text()) || 'Could not delete the trade.';
 			return;
 		}
 		await invalidateAll();
 	}
 </script>
 
-<article>
-	<header>
-		<strong>{data.depot.name}</strong>
-		{#if data.wallet}
-			<span class="muted"> settled via {data.wallet.name}</span>
-		{/if}
-		{#if data.budget}
-			<span class="muted"> · budget {data.budget.name}</span>
-		{/if}
-	</header>
-	<div class="totals">
-		<div>
-			<small>Invested</small>
-			<strong>{formatCurrency(data.portfolio.investedInCents)}</strong>
-		</div>
-		<div>
-			<small>Realized</small>
-			<strong
-				class:gain={data.portfolio.realizedGainInCents > 0}
-				class:loss={data.portfolio.realizedGainInCents < 0}
-			>
-				{formatCurrency(data.portfolio.realizedGainInCents)}
-			</strong>
-		</div>
-		{#if retirement}
-			<div class="retirement">
-				<small>
-					At retirement ({retirement.retirementYear})
-					<span class="info" data-tooltip={projectionExplanation} data-placement="bottom">ⓘ</span>
-				</small>
-				<strong>{formatCurrency(retirement.projectedValueInCents)}</strong>
-			</div>
-			<div>
-				<small>
-					Monthly payout
-					<span class="info" data-tooltip={incomeExplanation} data-placement="bottom">ⓘ</span>
-				</small>
-				<strong>{formatCurrency(retirement.monthlyIncomeInCents)}</strong>
-			</div>
-		{/if}
+<h2 class="title">
+	{data.depot.name}
+	<small class="muted">
+		{#if data.wallet}settled via {data.wallet.name}{/if}
+		{#if data.budget}· budget {data.budget.name}{/if}
+	</small>
+</h2>
+
+<div class="totals">
+	<div class="total">
+		<span class="total-label">Invested</span>
+		<span class="total-amount">{formatCurrency(data.portfolio.investedInCents)}</span>
 	</div>
-</article>
+	<div class="total">
+		<span class="total-label">Realized</span>
+		<span
+			class="total-amount"
+			class:gain={data.portfolio.realizedGainInCents > 0}
+			class:loss={data.portfolio.realizedGainInCents < 0}
+		>
+			{formatCurrency(data.portfolio.realizedGainInCents)}
+		</span>
+	</div>
+	{#if retirement}
+		<div class="total estimate">
+			<span class="total-label">
+				At retirement ({retirement.retirementYear})
+				<span class="info" data-tooltip={projectionExplanation} data-placement="bottom">ⓘ</span>
+			</span>
+			<span class="total-amount">{formatCurrency(retirement.projectedValueInCents)}</span>
+		</div>
+		<div class="total estimate">
+			<span class="total-label">
+				Monthly payout
+				<span class="info" data-tooltip={incomeExplanation} data-placement="bottom">ⓘ</span>
+			</span>
+			<span class="total-amount">{formatCurrency(retirement.monthlyIncomeInCents)}</span>
+		</div>
+	{/if}
+</div>
 
 <article>
-	<header><strong>{tradeType === 'BUY' ? 'Buy' : 'Sell'}</strong></header>
-	<form onsubmit={submitTrade}>
-		<div class="grid">
-			<label>
-				Type
-				<select bind:value={tradeType}>
-					<option value="BUY">Buy</option>
-					<option value="SELL">Sell</option>
-				</select>
-			</label>
-			<label>
-				WKN
-				<input type="text" list="wkn-options" bind:value={wkn} autocomplete="on" required />
-				<datalist id="wkn-options">
-					{#each heldWKNs as option (option)}
-						<option value={option}></option>
-					{/each}
-				</datalist>
-			</label>
-		</div>
-		<div class="grid">
-			<label>
-				Quantity
-				<input type="number" step="0.000001" bind:value={quantity} required />
-			</label>
-			<label>
-				Total (€)
-				<input type="number" step="0.01" bind:value={total} required />
-			</label>
-			<label>
-				Date
-				<input type="date" bind:value={date} required />
-			</label>
-		</div>
-		{#if errorMessage}
-			<p style="color: var(--pico-del-color);">{errorMessage}</p>
-		{/if}
-		<button type="submit" aria-busy={isSubmitting}>
-			{tradeType === 'BUY' ? 'Buy shares' : 'Sell shares'}
+	<header><strong>New trade</strong></header>
+	<form class="trade-form" onsubmit={submitTrade}>
+		<label class="field-type">
+			Type
+			<select bind:value={tradeType}>
+				<option value="BUY">Buy</option>
+				<option value="SELL">Sell</option>
+			</select>
+		</label>
+		<label class="field-wkn">
+			WKN
+			<input type="text" list="wkn-options" bind:value={wkn} autocomplete="on" required />
+			<datalist id="wkn-options">
+				{#each heldWKNs as option (option)}
+					<option value={option}></option>
+				{/each}
+			</datalist>
+		</label>
+		<label class="field-number">
+			Quantity
+			<input type="number" step="0.000001" bind:value={quantity} required />
+		</label>
+		<label class="field-number">
+			Total (€)
+			<input type="number" step="0.01" bind:value={total} required />
+		</label>
+		<label class="field-date">
+			Date
+			<input type="date" bind:value={date} required />
+		</label>
+		<button type="submit" class="submit-btn" aria-busy={isSubmitting}>
+			{tradeType === 'BUY' ? 'Buy' : 'Sell'}
 		</button>
 	</form>
+	{#if errorMessage}
+		<p class="error-message">{errorMessage}</p>
+	{/if}
 </article>
 
 <article>
-	<header><strong>Positions</strong></header>
+	<header class="toolbar">
+		<span class="summary">
+			<strong>Positions</strong>
+			{#if hasPositions}
+				· {data.portfolio.positions.length}
+				{data.portfolio.positions.length === 1 ? 'position' : 'positions'}
+			{/if}
+		</span>
+	</header>
 	{#if hasPositions}
-		<table>
-			<thead>
-				<tr>
-					<th>Position</th>
-					<th>Quantity</th>
-					<th>Average price</th>
-					<th>Invested</th>
-					<th>Current Value</th>
-					<th>+/-</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each data.portfolio.positions as position (position.wkn)}
+		<div class="table-wrap">
+			<table class="striped">
+				<thead>
 					<tr>
-						<td>
-							<button
-								class="toggle"
-								aria-expanded={isExpanded(position.wkn)}
-								onclick={() => toggleLots(position.wkn)}
-							>
-								<span class="caret">{isExpanded(position.wkn) ? '▾' : '▸'}</span>
-								{position.wkn}
-							</button>
-						</td>
-						<td>{position.quantity}</td>
-						<td>{formatCurrency(position.avgPriceInCents)}</td>
-						<td>{formatCurrency(position.investedInCents)}</td>
-						<td>{formatCurrency(position.currentValueInCents ?? 0)}</td>
-						<td
-							class:gain={(position.unrealizedGainInCents ?? 0) > 0}
-							class:loss={(position.unrealizedGainInCents ?? 0) < 0}
+						<th
+							title="Click a position to show its lots, oldest first - the order a sale consumes them"
 						>
-							{formatCurrency(position.unrealizedGainInCents ?? 0)}
-						</td>
+							Position
+						</th>
+						<th class="num">Quantity</th>
+						<th class="num">Avg. price</th>
+						<th class="num">Invested</th>
+						<th class="num">Value</th>
+						<th class="num">+/-</th>
 					</tr>
-					{#if isExpanded(position.wkn)}
-						{#each position.lots as lot (lot.tradeId)}
-							<tr class="lot">
-								<td>{new Date(lot.dateOfPurchase).toLocaleDateString('de-DE')}</td>
-								<td>{lotLabel(lot)}</td>
-								<td>{pricePerShare(lot.totalInCents, lot.quantity)}</td>
-								<td>{formatCurrency(lot.remainingCostInCents)}</td>
-								<td></td>
-								<td></td>
-							</tr>
-						{/each}
-					{/if}
-				{/each}
-			</tbody>
-		</table>
-		<small class="muted">
-			Click a position to show its lots, oldest first - that is the order a sale consumes them.
-		</small>
+				</thead>
+				<tbody>
+					{#each data.portfolio.positions as position (position.wkn)}
+						<tr>
+							<td>
+								<button
+									type="button"
+									class="toggle"
+									aria-expanded={isExpanded(position.wkn)}
+									onclick={() => toggleLots(position.wkn)}
+								>
+									<span class="caret">{isExpanded(position.wkn) ? '▾' : '▸'}</span>
+									{position.wkn}
+								</button>
+							</td>
+							<td class="num">{position.quantity}</td>
+							<td class="num">{formatCurrency(position.avgPriceInCents)}</td>
+							<td class="num">{formatCurrency(position.investedInCents)}</td>
+							<td class="num">{formatCurrency(position.currentValueInCents ?? 0)}</td>
+							<td
+								class="num"
+								class:gain={(position.unrealizedGainInCents ?? 0) > 0}
+								class:loss={(position.unrealizedGainInCents ?? 0) < 0}
+							>
+								{formatCurrency(position.unrealizedGainInCents ?? 0)}
+							</td>
+						</tr>
+						{#if isExpanded(position.wkn)}
+							{#each position.lots as lot (lot.tradeId)}
+								<tr class="lot">
+									<td>{formatDay(lot.dateOfPurchase.slice(0, 10), 'numeric')}</td>
+									<td class="num">{lotLabel(lot)}</td>
+									<td class="num">{pricePerShare(lot.totalInCents, lot.quantity)}</td>
+									<td class="num">{formatCurrency(lot.remainingCostInCents)}</td>
+									<td></td>
+									<td></td>
+								</tr>
+							{/each}
+						{/if}
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{:else}
 		<p>No shares held in this depot.</p>
 	{/if}
 </article>
 
 <article>
-	<header><strong>Trades</strong></header>
-	{#if hasTrades}
-		<table>
-			<thead>
-				<tr>
-					<th>Date</th>
-					<th>Type</th>
-					<th>WKN</th>
-					<th>Quantity</th>
-					<th>Total</th>
-					<th>Realized</th>
-					<th></th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each data.trades as trade (trade.id)}
+	<header class="toolbar">
+		<span class="summary">
+			<strong>Trades</strong>
+			{#if hasTrades}
+				· {filteredTrades.length}
+				{filteredTrades.length === 1 ? 'trade' : 'trades'}
+			{/if}
+		</span>
+		{#if hasTrades}
+			<div class="filters">
+				<select
+					aria-label="Filter by type"
+					value={typeFilter}
+					onchange={(e) => setTradeFilter('type', e.currentTarget.value)}
+				>
+					<option value="">All types</option>
+					<option value="BUY">Buy</option>
+					<option value="SELL">Sell</option>
+				</select>
+				<select
+					aria-label="Filter by WKN"
+					value={wknFilter}
+					onchange={(e) => setTradeFilter('wkn', e.currentTarget.value)}
+				>
+					<option value="">All WKNs</option>
+					{#each tradedWKNs as option (option)}
+						<option value={option}>{option}</option>
+					{/each}
+				</select>
+			</div>
+		{/if}
+	</header>
+	{#if deleteError}
+		<p class="error-message">{deleteError}</p>
+	{/if}
+	{#if visibleTrades.length > 0}
+		<div class="table-wrap">
+			<table class="striped">
+				<thead>
 					<tr>
-						<td>{new Date(trade.timestamp).toLocaleDateString('de-DE')}</td>
-						<td>{trade.type}</td>
-						<td>{trade.wkn}</td>
-						<td>{trade.quantity}</td>
-						<td>{formatCurrency(trade.totalInCents)}</td>
-						<td
-							class:gain={trade.realizedGainInCents > 0}
-							class:loss={trade.realizedGainInCents < 0}
-						>
-							{trade.type === 'SELL' ? formatCurrency(trade.realizedGainInCents) : '-'}
-						</td>
-						<td title={trade.canDelete ? '' : 'Shares from this buy have already been sold'}>
-							<button
-								class="secondary outline"
-								disabled={!trade.canDelete}
-								onclick={() => deleteTrade(trade.id)}
-							>
-								Delete
-							</button>
-						</td>
+						<th>Date</th>
+						<th>Type</th>
+						<th>WKN</th>
+						<th class="num">Quantity</th>
+						<th class="num">Total</th>
+						<th class="num">Realized</th>
+						<th class="col-action"><span class="visually-hidden">Delete</span></th>
 					</tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each visibleTrades as trade (trade.id)}
+						<tr>
+							<td>{formatDay(trade.timestamp.slice(0, 10), 'numeric')}</td>
+							<td>{trade.type === 'BUY' ? 'Buy' : 'Sell'}</td>
+							<td>{trade.wkn}</td>
+							<td class="num">{trade.quantity}</td>
+							<td class="num">{formatCurrency(trade.totalInCents)}</td>
+							<td
+								class="num"
+								class:gain={trade.type === 'SELL' && trade.realizedGainInCents > 0}
+								class:loss={trade.type === 'SELL' && trade.realizedGainInCents < 0}
+							>
+								{trade.type === 'SELL' ? formatCurrency(trade.realizedGainInCents) : '-'}
+							</td>
+							<td class="col-action">
+								<button
+									type="button"
+									class="icon-btn delete"
+									aria-label={`Delete ${trade.type === 'BUY' ? 'buy' : 'sell'} of ${trade.wkn}`}
+									title={trade.canDelete ? 'Delete' : 'Shares from this buy have already been sold'}
+									disabled={!trade.canDelete}
+									onclick={() => deleteTrade(trade.id)}
+								>
+									<DeleteIcon />
+								</button>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{:else if hasTrades}
+		<p>No trades match these filters.</p>
 	{:else}
 		<p>No trades yet.</p>
+	{/if}
+	{#if totalTradePages > 1}
+		<footer>
+			<Pagination page={tradePage} totalPages={totalTradePages} />
+		</footer>
 	{/if}
 </article>
 
 <style>
-	.muted {
+	.title {
+		margin-bottom: 1rem;
+	}
+
+	.muted,
+	.summary {
 		color: var(--pico-muted-color);
 		font-weight: normal;
 	}
 
-	.totals {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem 2rem;
+	.title small {
+		font-size: 0.875rem;
 	}
 
-	/* Separates the estimate from what has actually happened. */
-	.retirement {
-		padding-left: 2rem;
-		border-left: 1px solid var(--pico-muted-border-color);
+	.summary strong {
+		color: var(--pico-color);
+	}
+
+	.totals {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		gap: 0.75rem;
+		margin-bottom: var(--pico-block-spacing-vertical);
+	}
+
+	.total {
+		display: flex;
+		flex-direction: column;
+		gap: 0.125rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--pico-card-background-color);
+		border: 1px solid var(--pico-muted-border-color);
+		border-radius: var(--pico-border-radius);
+	}
+
+	/* The estimate is set apart from what has actually happened. */
+	.total.estimate {
+		background: color-mix(in srgb, var(--pico-primary) 8%, var(--pico-card-background-color));
+		border-color: color-mix(in srgb, var(--pico-primary) 30%, transparent);
+	}
+
+	.total-label {
+		color: var(--pico-muted-color);
+		font-size: 0.8125rem;
+	}
+
+	.total-amount {
+		font-size: 1.125rem;
+		font-weight: 700;
+		font-family: ui-monospace, SFMono-Regular, monospace;
 	}
 
 	.info {
@@ -336,9 +466,98 @@
 		line-height: 1.4;
 	}
 
-	.totals div {
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+	}
+
+	/* One row of small fields that wraps on narrow screens. */
+	.trade-form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0.5rem;
+		margin: 0;
+		font-size: 0.875rem;
+	}
+
+	.trade-form label {
 		display: flex;
 		flex-direction: column;
+		gap: 0.125rem;
+		margin: 0;
+		color: var(--pico-muted-color);
+	}
+
+	.trade-form :global(input),
+	.trade-form select,
+	.trade-form button {
+		margin: 0;
+		font-size: inherit;
+		/* Pico sizes inputs in rem, selects by their font: one height for all. */
+		height: 2.25rem;
+	}
+
+	.field-type {
+		flex: 0 0 6rem;
+	}
+
+	.field-wkn {
+		flex: 1 1 7rem;
+	}
+
+	.field-number {
+		flex: 1 1 6rem;
+	}
+
+	.field-date {
+		flex: 0 0 9.5rem;
+	}
+
+	.submit-btn {
+		width: auto;
+		padding: 0.25rem 1.25rem;
+	}
+
+	.error-message {
+		color: var(--pico-del-color);
+		margin: 0.5rem 0 0;
+	}
+
+	.filters {
+		display: flex;
+		gap: 0.5rem;
+		font-size: 0.875rem;
+	}
+
+	.filters select {
+		width: auto;
+		margin: 0;
+		font-size: inherit;
+	}
+
+	.table-wrap {
+		overflow-x: auto;
+	}
+
+	table {
+		margin-bottom: 0;
+		font-size: 0.875rem;
+	}
+
+	th,
+	td {
+		padding: 0.375rem 0.5rem;
+		white-space: nowrap;
+		vertical-align: middle;
+	}
+
+	.num {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.toggle {
@@ -348,6 +567,7 @@
 		margin: 0;
 		width: auto;
 		color: inherit;
+		font-size: inherit;
 		font-weight: inherit;
 		text-align: left;
 	}
@@ -359,8 +579,11 @@
 
 	.lot td {
 		color: var(--pico-muted-color);
+		font-size: 0.8125rem;
+	}
+
+	.lot td:first-child {
 		padding-left: 1.5rem;
-		font-size: 0.9em;
 	}
 
 	.gain {
@@ -371,8 +594,47 @@
 		color: var(--pico-del-color);
 	}
 
-	button {
-		padding: 0.25rem 0.75rem;
-		margin-bottom: 0;
+	.col-action {
+		width: 2.5rem;
+		padding-left: 0.25rem;
+		padding-right: 0.25rem;
+	}
+
+	.icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2rem;
+		height: 2rem;
+		margin: 0;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: var(--pico-muted-color);
+	}
+
+	.icon-btn.delete:hover:not(:disabled) {
+		color: var(--pico-del-color);
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+
+	@media (max-width: 768px) {
+		/* Use the card's full width, as on the Transactions page. */
+		.table-wrap {
+			margin-left: calc(var(--pico-block-spacing-horizontal) * -1);
+			margin-right: calc(var(--pico-block-spacing-horizontal) * -1);
+		}
+
+		table {
+			font-size: 0.8125rem;
+		}
 	}
 </style>
