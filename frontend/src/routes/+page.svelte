@@ -19,6 +19,9 @@
 	// the open debts counts what is still to come back, minus what is still
 	// to pay back.
 	const debtNetInCents = $derived(debtTotals(debts).netInCents);
+	// Pensions count with their last known balance.
+	const hasPensions: boolean = $derived(page.data?.hasPensions ?? false);
+	const pensionTotalInCents: number = $derived(page.data?.pensionTotalInCents ?? 0);
 
 	const visibleBudgets = $derived((page.data?.budgets ?? []).filter((b: Budget) => b.visible));
 	const hasBudgets = $derived(visibleBudgets.length > 0);
@@ -32,7 +35,8 @@
 				(sum: number, d: Depot) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0),
 				0
 			) +
-			debtNetInCents
+			debtNetInCents +
+			pensionTotalInCents
 	);
 
 	async function deleteTransaction(id: number) {
@@ -86,13 +90,15 @@
 
 <div class="grid">
 	<aside>
-		{#if hasWallets || hasDepots || hasDebts}
+		{#if hasWallets || hasDepots || hasDebts || hasPensions}
 			<WealthGroupCard
 				totalWealthCents={totalWealth}
 				wallets={page.data.wallets}
 				depots={page.data.depots}
 				{hasDebts}
 				{debtNetInCents}
+				{hasPensions}
+				{pensionTotalInCents}
 				{walletName}
 			/>
 		{/if}

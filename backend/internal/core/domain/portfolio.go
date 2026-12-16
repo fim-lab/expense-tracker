@@ -4,7 +4,7 @@ import "time"
 
 type Lot struct {
 	TradeID              int       `json:"tradeId"`
-	DepotID               int       `json:"depotId"`
+	DepotID              int       `json:"depotId"`
 	StockID              int       `json:"stockId"`
 	DateOfPurchase       time.Time `json:"dateOfPurchase"`
 	Quantity             float64   `json:"quantity"`
@@ -14,17 +14,17 @@ type Lot struct {
 }
 
 type Position struct {
-	DepotID                int     `json:"depotId"`
-	StockID                int     `json:"stockId"`
-	WKN                    string  `json:"wkn"`
-	Ticker                 string  `json:"ticker"`
-	Quantity               float64 `json:"quantity"`
-	InvestedInCents        int     `json:"investedInCents"`
-	AvgPriceInCents        int     `json:"avgPriceInCents"`
-	CurrentPriceInCents    int     `json:"currentPriceInCents"`
-	CurrentValueInCents    int     `json:"currentValueInCents"`
-	UnrealizedGainInCents  int     `json:"unrealizedGainInCents"`
-	Lots                   []Lot   `json:"lots"`
+	DepotID               int     `json:"depotId"`
+	StockID               int     `json:"stockId"`
+	WKN                   string  `json:"wkn"`
+	Ticker                string  `json:"ticker"`
+	Quantity              float64 `json:"quantity"`
+	InvestedInCents       int     `json:"investedInCents"`
+	AvgPriceInCents       int     `json:"avgPriceInCents"`
+	CurrentPriceInCents   int     `json:"currentPriceInCents"`
+	CurrentValueInCents   int     `json:"currentValueInCents"`
+	UnrealizedGainInCents int     `json:"unrealizedGainInCents"`
+	Lots                  []Lot   `json:"lots"`
 }
 
 type SellAllocation struct {
@@ -40,12 +40,15 @@ type SellAllocation struct {
 }
 
 type Portfolio struct {
-	DepotID                int        `json:"depotId"`
-	Positions              []Position `json:"positions"`
-	InvestedInCents        int        `json:"investedInCents"`
-	RealizedGainInCents    int        `json:"realizedGainInCents"`
-	CurrentValueInCents    int        `json:"currentValueInCents"`
-	UnrealizedGainInCents  int        `json:"unrealizedGainInCents"`
+	DepotID               int        `json:"depotId"`
+	Positions             []Position `json:"positions"`
+	InvestedInCents       int        `json:"investedInCents"`
+	RealizedGainInCents   int        `json:"realizedGainInCents"`
+	CurrentValueInCents   int        `json:"currentValueInCents"`
+	UnrealizedGainInCents int        `json:"unrealizedGainInCents"`
+	// Retirement projects the current value with the depot's contribution
+	// and growth; nil while the user has no retirement year.
+	Retirement *RetirementEstimate `json:"retirement"`
 }
 
 type TradeDTO struct {

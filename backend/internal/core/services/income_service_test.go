@@ -456,6 +456,7 @@ func TestDeleteAllUserDataRemovesIncomes(t *testing.T) {
 		f.repos.BillRepository(),
 		f.repos.IncomeRepository(),
 		f.repos.DebtRepository(),
+		f.repos.PensionRepository(),
 		NewStockService(f.repos.StockRepository(), f.repos.TradeRepository(), nil),
 	)
 	if err := importSvc.DeleteAllUserData(f.userID); err != nil {

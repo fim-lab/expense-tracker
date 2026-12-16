@@ -113,6 +113,12 @@ export interface Depot {
 	name: string;
 	investedInCents?: number;
 	currentValueInCents?: number;
+	/** Planned monthly savings rate, 0 for none; only feeds the retirement estimate. */
+	monthlyContributionInCents?: number;
+	/** Expected annual growth, 500 = 5 %. */
+	expectedGrowthBasisPoints?: number;
+	/** Shown on the pensions page and counted in its totals. */
+	countsTowardsRetirement?: boolean;
 	isEditing?: boolean;
 	newName?: string;
 	newWalletId?: number;
@@ -227,6 +233,17 @@ export interface Portfolio {
 	realizedGainInCents: number;
 	currentValueInCents?: number;
 	unrealizedGainInCents?: number;
+	/** Null while the user has no retirement year. */
+	retirement?: RetirementEstimate | null;
+}
+
+/** What savings are expected to be worth at retirement, and what that pays monthly. */
+export interface RetirementEstimate {
+	retirementYear: number;
+	projectedValueInCents: number;
+	monthlyIncomeInCents: number;
+	/** 400 = 4 % per year. */
+	withdrawalRateBasisPoints: number;
 }
 
 export interface Stock {
@@ -239,4 +256,49 @@ export interface Stock {
 	newWkn?: string;
 	newTicker?: string;
 	newPriceEuros?: number;
+}
+
+/** A retirement account known only by its last reported balance. */
+export interface Pension {
+	id: number;
+	userId: number;
+	name: string;
+	/** Last known balance, as of balanceDate. */
+	balanceInCents: number;
+	/** ISO timestamp pinned to 12:00 UTC. */
+	balanceDate: string;
+	/** 0 when nothing is paid in. */
+	monthlyContributionInCents: number;
+	/** Expected annual growth, 500 = 5 %. */
+	expectedGrowthBasisPoints: number;
+}
+
+/** A pension with its estimate at retirement; null without a retirement year. */
+export interface PensionDTO extends Pension {
+	projectedValueInCents: number | null;
+	monthlyIncomeInCents: number | null;
+}
+
+/** A depot that counts towards retirement, as the pensions page shows it. */
+export interface RetirementDepotDTO {
+	id: number;
+	name: string;
+	currentValueInCents: number;
+	monthlyContributionInCents: number;
+	expectedGrowthBasisPoints: number;
+	projectedValueInCents: number | null;
+	monthlyIncomeInCents: number | null;
+}
+
+export interface PensionOverview {
+	pensions: PensionDTO[];
+	depots: RetirementDepotDTO[];
+	retirementYear: number | null;
+	/** Share of the value withdrawn per year, 400 = 4 %. */
+	withdrawalRateBasisPoints: number;
+	/** The pensions alone; total wealth already counts the depots. */
+	totalBalanceInCents: number;
+	totalDepotValueInCents: number;
+	totalProjectedValueInCents: number | null;
+	totalMonthlyIncomeInCents: number | null;
 }

@@ -46,7 +46,7 @@ func newStockFixture(t *testing.T) stockFixture {
 		depotSvc:     depotSvc,
 		txSvc:        txSvc,
 		tradeSvc:     NewTradeService(repos.TradeRepository(), depotSvc, txSvc, stockSvc),
-		portfolioSvc: NewPortfolioService(repos.TradeRepository(), depotSvc, stockSvc),
+		portfolioSvc: NewPortfolioService(repos.TradeRepository(), depotSvc, stockSvc, repos.UserRepository()),
 		stockSvc:     stockSvc,
 		userID:       userID,
 		walletID:     walletID,

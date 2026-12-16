@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DebtCard from './DebtCard.svelte';
 	import DepotCard from './DepotCard.svelte';
+	import PensionCard from './PensionCard.svelte';
 	import WalletCard from './WalletCard.svelte';
 	import { isDesktopViewport } from '$lib/viewport';
 	import { formatCurrency } from '$lib/utils';
@@ -12,6 +13,8 @@
 		depots,
 		hasDebts,
 		debtNetInCents,
+		hasPensions,
+		pensionTotalInCents,
 		walletName
 	}: {
 		totalWealthCents: number;
@@ -20,6 +23,9 @@
 		hasDebts: boolean;
 		/** Owed to the user minus owed by the user. */
 		debtNetInCents: number;
+		hasPensions: boolean;
+		/** Sum of the pensions' last known balances. */
+		pensionTotalInCents: number;
 		walletName: (walletId: number) => string;
 	} = $props();
 
@@ -47,6 +53,9 @@
 		{/each}
 		{#if hasDebts}
 			<DebtCard amountInCents={debtNetInCents} />
+		{/if}
+		{#if hasPensions}
+			<PensionCard amountInCents={pensionTotalInCents} />
 		{/if}
 	</div>
 {/if}

@@ -56,6 +56,7 @@ type importService struct {
 	billRepo        ports.BillRepository
 	incomeRepo      ports.IncomeRepository
 	debtRepo        ports.DebtRepository
+	pensionRepo     ports.PensionRepository
 	stockService    ports.StockService
 }
 
@@ -70,6 +71,7 @@ func NewImportService(
 	billRepo ports.BillRepository,
 	incomeRepo ports.IncomeRepository,
 	debtRepo ports.DebtRepository,
+	pensionRepo ports.PensionRepository,
 	stockService ports.StockService,
 ) ports.ImportService {
 	return &importService{
@@ -83,6 +85,7 @@ func NewImportService(
 		billRepo:        billRepo,
 		incomeRepo:      incomeRepo,
 		debtRepo:        debtRepo,
+		pensionRepo:     pensionRepo,
 		stockService:    stockService,
 	}
 }
@@ -102,6 +105,10 @@ func (s *importService) DeleteAllUserData(userID int) error {
 
 	if err := s.debtRepo.DeleteAllByUser(userID); err != nil {
 		return fmt.Errorf("failed to delete debts: %w", err)
+	}
+
+	if err := s.pensionRepo.DeleteAllByUser(userID); err != nil {
+		return fmt.Errorf("failed to delete pensions: %w", err)
 	}
 
 	if err := s.tradeRepo.DeleteAllByUser(userID); err != nil {

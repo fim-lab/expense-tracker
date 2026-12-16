@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"log"
 	"math"
 	"sort"
@@ -18,10 +19,12 @@ type portfolioService struct {
 	tradeRepo    ports.TradeRepository
 	depotService ports.DepotService
 	stockService ports.StockService
+	userRepo     ports.UserRepository
+	now          func() time.Time
 }
 
-func NewPortfolioService(tradeRepo ports.TradeRepository, depotService ports.DepotService, stockService ports.StockService) ports.PortfolioService {
-	return &portfolioService{tradeRepo: tradeRepo, depotService: depotService, stockService: stockService}
+func NewPortfolioService(tradeRepo ports.TradeRepository, depotService ports.DepotService, stockService ports.StockService, userRepo ports.UserRepository) ports.PortfolioService {
+	return &portfolioService{tradeRepo: tradeRepo, depotService: depotService, stockService: stockService, userRepo: userRepo, now: time.Now}
 }
 
 func (s *portfolioService) stocksByID() (map[int]domain.Stock, error) {
@@ -70,7 +73,42 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 		portfolio.CurrentValueInCents += position.CurrentValueInCents
 	}
 	portfolio.UnrealizedGainInCents = portfolio.CurrentValueInCents - portfolio.InvestedInCents
+
+	retirement, err := s.retirementEstimate(userID, depotID, portfolio.CurrentValueInCents)
+	if err != nil {
+		return domain.Portfolio{}, err
+	}
+	portfolio.Retirement = retirement
 	return portfolio, nil
+}
+
+// retirementEstimate projects the depot's current value from today with its
+// monthly contribution and expected growth. It is nil without a retirement
+// year; demo mode has no user row and so no retirement year either.
+func (s *portfolioService) retirementEstimate(userID, depotID, currentValueInCents int) (*domain.RetirementEstimate, error) {
+	user, err := s.userRepo.GetUserByID(userID)
+	if err != nil {
+		if errors.Is(err, domain.ErrUserNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if user.RetirementYear == nil {
+		return nil, nil
+	}
+	depot, err := s.depotService.GetDepotByID(userID, depotID)
+	if err != nil {
+		return nil, err
+	}
+	today := s.now()
+	estimate := domain.EstimateAtRetirement(
+		*user.RetirementYear,
+		currentValueInCents,
+		domain.CalendarDate(today.Year(), today.Month(), today.Day()),
+		depot.MonthlyContributionInCents,
+		depot.ExpectedGrowthBasisPoints,
+	)
+	return &estimate, nil
 }
 
 func (s *portfolioService) GetTrades(userID int, depotID int) ([]domain.TradeDTO, error) {

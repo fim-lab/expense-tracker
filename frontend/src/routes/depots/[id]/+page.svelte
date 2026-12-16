@@ -1,9 +1,31 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { formatCurrency } from '$lib/utils';
+	import { formatCurrency, formatPercent } from '$lib/utils';
 	import type { Lot, Position, TradeType } from '$lib/types';
 
 	let { data } = $props();
+
+	const retirement = $derived(data.portfolio.retirement ?? null);
+	const contributionInCents = $derived(data.depot.monthlyContributionInCents ?? 0);
+	const growthBasisPoints = $derived(data.depot.expectedGrowthBasisPoints ?? 0);
+	const planLabel = $derived(
+		(contributionInCents > 0 ? `+${formatCurrency(contributionInCents)} / month · ` : '') +
+			`${formatPercent(growthBasisPoints)} p.a.`
+	);
+	const projectionExplanation = $derived(
+		retirement
+			? `Today's value until 1 January ${retirement.retirementYear}: each year the monthly ` +
+					`contributions are added and then the value grows once by the expected rate ` +
+					`(${planLabel}). Set both on the Accounts page.`
+			: ''
+	);
+	const incomeExplanation = $derived(
+		retirement
+			? `Rule of thumb: ${formatPercent(retirement.withdrawalRateBasisPoints)} of the value at ` +
+					`retirement can be withdrawn per year without running out of money for about 30 ` +
+					`years. Shown here divided by 12 months.`
+			: ''
+	);
 
 	let tradeType = $state<TradeType>('BUY');
 	let wkn = $state('');
@@ -110,6 +132,22 @@
 				{formatCurrency(data.portfolio.realizedGainInCents)}
 			</strong>
 		</div>
+		{#if retirement}
+			<div class="retirement">
+				<small>
+					At retirement ({retirement.retirementYear})
+					<span class="info" data-tooltip={projectionExplanation} data-placement="bottom">ⓘ</span>
+				</small>
+				<strong>{formatCurrency(retirement.projectedValueInCents)}</strong>
+			</div>
+			<div>
+				<small>
+					Monthly payout
+					<span class="info" data-tooltip={incomeExplanation} data-placement="bottom">ⓘ</span>
+				</small>
+				<strong>{formatCurrency(retirement.monthlyIncomeInCents)}</strong>
+			</div>
+		{/if}
 	</div>
 </article>
 
@@ -273,7 +311,29 @@
 
 	.totals {
 		display: flex;
-		gap: 2rem;
+		flex-wrap: wrap;
+		gap: 0.75rem 2rem;
+	}
+
+	/* Separates the estimate from what has actually happened. */
+	.retirement {
+		padding-left: 2rem;
+		border-left: 1px solid var(--pico-muted-border-color);
+	}
+
+	.info {
+		cursor: help;
+		border-bottom: none;
+		color: var(--pico-muted-color);
+	}
+
+	/* Pico's tooltips are one line; the explanations need several. */
+	.info[data-tooltip]::before {
+		width: max-content;
+		max-width: min(18rem, 80vw);
+		white-space: normal;
+		text-align: left;
+		line-height: 1.4;
 	}
 
 	.totals div {
