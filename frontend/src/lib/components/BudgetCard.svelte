@@ -2,6 +2,8 @@
 	import { computeBudgetProgress } from '$lib/budgetProgress';
 	import { resolve } from '$app/paths';
 	import { formatCurrency } from '$lib/utils';
+	import { DEFAULT_BUDGET_COLOR } from '$lib/budgetIcons';
+	import BudgetIcon from '$lib/components/BudgetIcon.svelte';
 
 	let { budget } = $props();
 
@@ -13,7 +15,8 @@
 
 <!-- The path goes through resolve(); the rule rejects an appended query string. -->
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a {href} class="card">
+<a {href} class="card" style:--budget-color={budget.color || DEFAULT_BUDGET_COLOR}>
+	<BudgetIcon icon={budget.icon} color={budget.color} size={2.25} />
 	<div class="card-info">
 		<p class="card-title">
 			{budget.name}
@@ -47,14 +50,14 @@
 <style>
 	.card {
 		display: flex;
-		justify-content: space-between;
 		align-items: center;
+		gap: 0.875rem;
 		padding: 1rem;
 		margin-bottom: 0.75rem;
 		background: var(--pico-card-background-color);
 		border-radius: var(--pico-border-radius);
 		box-shadow: var(--pico-card-box-shadow);
-		border-left: 4px solid var(--pico-primary);
+		border-left: 4px solid var(--budget-color);
 		color: inherit;
 		text-decoration: none;
 
@@ -71,7 +74,8 @@
 	}
 
 	.card-info {
-		width: 100%;
+		flex: 1;
+		min-width: 0;
 	}
 
 	.card-title {
