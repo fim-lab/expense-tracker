@@ -4,18 +4,21 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 	"github.com/fim-lab/expense-tracker/internal/core/ports"
 )
 
 type pensionService struct {
-	pensionRepo ports.PensionRepository
-	userRepo    ports.UserRepository
+	pensionRepo  ports.PensionRepository
+	userRepo     ports.UserRepository
+	depotService ports.DepotService
+	now          func() time.Time
 }
 
-func NewPensionService(pensionRepo ports.PensionRepository, userRepo ports.UserRepository) ports.PensionService {
-	return &pensionService{pensionRepo: pensionRepo, userRepo: userRepo}
+func NewPensionService(pensionRepo ports.PensionRepository, userRepo ports.UserRepository, depotService ports.DepotService) ports.PensionService {
+	return &pensionService{pensionRepo: pensionRepo, userRepo: userRepo, depotService: depotService, now: time.Now}
 }
 
 func (s *pensionService) CreatePension(userID int, p domain.Pension) (domain.Pension, error) {
@@ -68,6 +71,36 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		}
 		overview.Pensions = append(overview.Pensions, dto)
 	}
+
+	// Depots are valued today, at market prices, like on the depot page.
+	depots, err := s.depotService.GetDepots(userID)
+	if err != nil {
+		return domain.PensionOverview{}, err
+	}
+	now := s.now()
+	today := domain.CalendarDate(now.Year(), now.Month(), now.Day())
+	overview.Depots = []domain.RetirementDepotDTO{}
+	for _, d := range depots {
+		if !d.CountsTowardsRetirement {
+			continue
+		}
+		dto := domain.RetirementDepotDTO{
+			ID:                         d.ID,
+			Name:                       d.Name,
+			CurrentValueInCents:        d.CurrentValueInCents,
+			MonthlyContributionInCents: d.MonthlyContributionInCents,
+			ExpectedGrowthBasisPoints:  d.ExpectedGrowthBasisPoints,
+		}
+		overview.TotalDepotValueInCents += d.CurrentValueInCents
+		if user.RetirementYear != nil {
+			estimate := domain.EstimateAtRetirement(*user.RetirementYear, d.CurrentValueInCents, today, d.MonthlyContributionInCents, d.ExpectedGrowthBasisPoints)
+			dto.ProjectedValueInCents = &estimate.ProjectedValueInCents
+			dto.MonthlyIncomeInCents = &estimate.MonthlyIncomeInCents
+			totalProjected += estimate.ProjectedValueInCents
+		}
+		overview.Depots = append(overview.Depots, dto)
+	}
+
 	if user.RetirementYear != nil {
 		totalIncome := domain.MonthlyWithdrawalInCents(totalProjected)
 		overview.TotalProjectedValueInCents = &totalProjected

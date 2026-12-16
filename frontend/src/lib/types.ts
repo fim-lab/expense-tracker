@@ -117,6 +117,8 @@ export interface Depot {
 	monthlyContributionInCents?: number;
 	/** Expected annual growth, 500 = 5 %. */
 	expectedGrowthBasisPoints?: number;
+	/** Shown on the pensions page and counted in its totals. */
+	countsTowardsRetirement?: boolean;
 	isEditing?: boolean;
 	newName?: string;
 	newWalletId?: number;
@@ -277,12 +279,26 @@ export interface PensionDTO extends Pension {
 	monthlyIncomeInCents: number | null;
 }
 
+/** A depot that counts towards retirement, as the pensions page shows it. */
+export interface RetirementDepotDTO {
+	id: number;
+	name: string;
+	currentValueInCents: number;
+	monthlyContributionInCents: number;
+	expectedGrowthBasisPoints: number;
+	projectedValueInCents: number | null;
+	monthlyIncomeInCents: number | null;
+}
+
 export interface PensionOverview {
 	pensions: PensionDTO[];
+	depots: RetirementDepotDTO[];
 	retirementYear: number | null;
 	/** Share of the value withdrawn per year, 400 = 4 %. */
 	withdrawalRateBasisPoints: number;
+	/** The pensions alone; total wealth already counts the depots. */
 	totalBalanceInCents: number;
+	totalDepotValueInCents: number;
 	totalProjectedValueInCents: number | null;
 	totalMonthlyIncomeInCents: number | null;
 }

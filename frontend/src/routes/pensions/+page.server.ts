@@ -22,9 +22,11 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	return {
 		overview: overview ?? {
 			pensions: [],
+			depots: [],
 			retirementYear: null,
 			withdrawalRateBasisPoints: 400,
 			totalBalanceInCents: 0,
+			totalDepotValueInCents: 0,
 			totalProjectedValueInCents: null,
 			totalMonthlyIncomeInCents: null
 		}

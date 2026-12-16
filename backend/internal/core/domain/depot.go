@@ -11,6 +11,9 @@ type Depot struct {
 	MonthlyContributionInCents int `json:"monthlyContributionInCents"`
 	// ExpectedGrowthBasisPoints is the expected annual growth, 500 = 5%.
 	ExpectedGrowthBasisPoints int `json:"expectedGrowthBasisPoints"`
+	// CountsTowardsRetirement puts the depot on the pensions page and into
+	// its totals. Total wealth counts the depot either way.
+	CountsTowardsRetirement bool `json:"countsTowardsRetirement"`
 }
 
 type DepotDTO struct {
@@ -22,4 +25,5 @@ type DepotDTO struct {
 	CurrentValueInCents        int    `json:"currentValueInCents"`
 	MonthlyContributionInCents int    `json:"monthlyContributionInCents"`
 	ExpectedGrowthBasisPoints  int    `json:"expectedGrowthBasisPoints"`
+	CountsTowardsRetirement    bool   `json:"countsTowardsRetirement"`
 }

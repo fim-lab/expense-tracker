@@ -76,6 +76,7 @@ func (s *depotService) GetDepots(userID int) ([]domain.DepotDTO, error) {
 			CurrentValueInCents:        currentValueInCents(positions, priceByStockID),
 			MonthlyContributionInCents: depot.MonthlyContributionInCents,
 			ExpectedGrowthBasisPoints:  depot.ExpectedGrowthBasisPoints,
+			CountsTowardsRetirement:    depot.CountsTowardsRetirement,
 		})
 	}
 

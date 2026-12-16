@@ -67,6 +67,8 @@ CREATE TABLE IF NOT EXISTS depots (
     -- they only feed the retirement estimate
     monthly_contribution_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (monthly_contribution_in_cents >= 0),
     expected_growth_basis_points INT NOT NULL DEFAULT 0 CHECK (expected_growth_basis_points BETWEEN -5000 AND 5000),
+    -- shown on the pensions page and counted in its totals
+    counts_towards_retirement BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE(user_id, name)
 );
 

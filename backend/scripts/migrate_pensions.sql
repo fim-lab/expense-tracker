@@ -19,3 +19,4 @@ CREATE INDEX IF NOT EXISTS idx_pensions_user_id ON pensions(user_id);
 
 ALTER TABLE depots ADD COLUMN IF NOT EXISTS monthly_contribution_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (monthly_contribution_in_cents >= 0);
 ALTER TABLE depots ADD COLUMN IF NOT EXISTS expected_growth_basis_points INT NOT NULL DEFAULT 0 CHECK (expected_growth_basis_points BETWEEN -5000 AND 5000);
+ALTER TABLE depots ADD COLUMN IF NOT EXISTS counts_towards_retirement BOOLEAN NOT NULL DEFAULT FALSE;

@@ -1,15 +1,22 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
 	import { formatCurrency, formatPercent as percent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
-	import type { Pension, PensionDTO, PensionOverview } from '$lib/types';
+	import type { Pension, PensionDTO, PensionOverview, RetirementDepotDTO } from '$lib/types';
 
 	let { data } = $props();
 
 	const overview: PensionOverview = $derived(data.overview);
 	const pensions: PensionDTO[] = $derived(overview.pensions);
+	// Depots marked "Count towards retirement" on the Accounts page.
+	const depots: RetirementDepotDTO[] = $derived(overview.depots ?? []);
+	const hasEntries = $derived(pensions.length > 0 || depots.length > 0);
+	const currentInCents = $derived(
+		overview.totalBalanceInCents + (overview.totalDepotValueInCents ?? 0)
+	);
 	const retirementYear = $derived(overview.retirementYear);
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
@@ -18,7 +25,8 @@
 			`running out of money for about 30 years. Shown here divided by 12 months.`
 	);
 	const projectionExplanation = $derived(
-		`Estimated from the last known balance until 1 January ${retirementYear ?? ''}: each year ` +
+		`Estimated from each pension's last known balance and each depot's value today until ` +
+			`1 January ${retirementYear ?? ''}: each year ` +
 			`the monthly contributions are added and then the value grows once by the expected rate. ` +
 			`The months of an incomplete last year only add their contributions.`
 	);
@@ -52,8 +60,12 @@
 	<header class="toolbar">
 		<span class="summary">
 			{pensions.length}
-			{pensions.length === 1 ? 'pension' : 'pensions'} · Current
-			<strong>{formatCurrency(overview.totalBalanceInCents)}</strong>
+			{pensions.length === 1 ? 'pension' : 'pensions'}
+			{#if depots.length > 0}
+				· {depots.length} {depots.length === 1 ? 'depot' : 'depots'}
+			{/if}
+			· Current
+			<strong>{formatCurrency(currentInCents)}</strong>
 		</span>
 		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add pension</button>
 	</header>
@@ -62,7 +74,7 @@
 		<p class="message" role="status">{message}</p>
 	{/if}
 
-	{#if pensions.length > 0}
+	{#if hasEntries}
 		{#if retirementYear !== null && overview.totalProjectedValueInCents !== null}
 			<div class="totals">
 				<div class="total">
@@ -84,7 +96,7 @@
 			</div>
 		{:else}
 			<p class="hint">
-				Set your retirement year in the settings (gear icon) to see what your pensions are estimated
+				Set your retirement year in the settings (gear icon) to see what your savings are estimated
 				to be worth at retirement and what monthly income they could pay.
 			</p>
 		{/if}
@@ -133,9 +145,54 @@
 					{/if}
 				</li>
 			{/each}
+			{#each depots as depot (`depot-${depot.id}`)}
+				<li class="tile depot">
+					<div class="tile-main">
+						<div class="tile-head">
+							<span class="tile-name" title={depot.name}>{depot.name}</span>
+						</div>
+						<span class="tile-sub">Depot · market value today</span>
+						<span class="tile-balance">{formatCurrency(depot.currentValueInCents)}</span>
+						<span class="tile-sub">
+							{#if depot.monthlyContributionInCents > 0}
+								+{formatCurrency(depot.monthlyContributionInCents)} / month ·
+							{/if}
+							{percent(depot.expectedGrowthBasisPoints)} p.a.
+						</span>
+					</div>
+					{#if depot.projectedValueInCents !== null}
+						<dl class="tile-projection">
+							<div>
+								<dt>At retirement</dt>
+								<dd>{formatCurrency(depot.projectedValueInCents)}</dd>
+							</div>
+							<div>
+								<dt>
+									Monthly payout
+									<span class="info" data-tooltip={`${withdrawalRate} per year / 12`}>ⓘ</span>
+								</dt>
+								<dd>{formatCurrency(depot.monthlyIncomeInCents ?? 0)}</dd>
+							</div>
+						</dl>
+					{/if}
+					<a class="tile-link" href={resolve('/depots/[id]', { id: String(depot.id) })}>
+						Open depot
+					</a>
+				</li>
+			{/each}
 		</ul>
+		{#if depots.length > 0}
+			<p class="hint footnote">
+				Depots are already part of total wealth on the dashboard; here they only add to the
+				estimate. Their plan and the checkbox are edited on the Accounts page.
+			</p>
+		{/if}
 	{:else}
 		<p>No pensions yet.</p>
+		<p class="hint">
+			A depot meant for retirement can be added here too: tick "Count towards retirement" when
+			editing it on the Accounts page.
+		</p>
 	{/if}
 </article>
 
@@ -233,6 +290,20 @@
 		border: 1px solid var(--pico-muted-border-color);
 		border-left: 4px solid var(--pico-primary);
 		border-radius: var(--pico-border-radius);
+	}
+
+	.tile.depot {
+		border-left-color: var(--pico-secondary);
+	}
+
+	.tile-link {
+		padding: 0.5rem 1rem 0.75rem;
+		font-size: 0.875rem;
+	}
+
+	.footnote {
+		margin: 1rem 0 0;
+		font-size: 0.8125rem;
 	}
 
 	.tile-main {

@@ -55,14 +55,32 @@ type PensionDTO struct {
 	MonthlyIncomeInCents  *int `json:"monthlyIncomeInCents"`
 }
 
+// RetirementDepotDTO is a depot marked CountsTowardsRetirement, as the
+// pensions page shows it: its current market value and its estimate, nil
+// without a retirement year.
+type RetirementDepotDTO struct {
+	ID                         int    `json:"id"`
+	Name                       string `json:"name"`
+	CurrentValueInCents        int    `json:"currentValueInCents"`
+	MonthlyContributionInCents int    `json:"monthlyContributionInCents"`
+	ExpectedGrowthBasisPoints  int    `json:"expectedGrowthBasisPoints"`
+	ProjectedValueInCents      *int   `json:"projectedValueInCents"`
+	MonthlyIncomeInCents       *int   `json:"monthlyIncomeInCents"`
+}
+
 // PensionOverview is everything the pensions page shows.
 type PensionOverview struct {
-	Pensions                  []PensionDTO `json:"pensions"`
-	RetirementYear            *int         `json:"retirementYear"`
-	WithdrawalRateBasisPoints int          `json:"withdrawalRateBasisPoints"`
-	TotalBalanceInCents       int          `json:"totalBalanceInCents"`
-	// The totals are nil, like each pension's estimate, without a retirement
-	// year.
+	Pensions []PensionDTO `json:"pensions"`
+	// Depots are the depots that count towards retirement.
+	Depots                    []RetirementDepotDTO `json:"depots"`
+	RetirementYear            *int                 `json:"retirementYear"`
+	WithdrawalRateBasisPoints int                  `json:"withdrawalRateBasisPoints"`
+	// TotalBalanceInCents is the pensions alone: total wealth already counts
+	// the depots.
+	TotalBalanceInCents    int `json:"totalBalanceInCents"`
+	TotalDepotValueInCents int `json:"totalDepotValueInCents"`
+	// The totals cover pensions and depots. They are nil, like each estimate,
+	// without a retirement year.
 	TotalProjectedValueInCents *int `json:"totalProjectedValueInCents"`
 	TotalMonthlyIncomeInCents  *int `json:"totalMonthlyIncomeInCents"`
 }

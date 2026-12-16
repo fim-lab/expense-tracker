@@ -25,6 +25,7 @@
 	let budgetId = $state(0);
 	let contribution: number | null = $state(null);
 	let growth: number | null = $state(null);
+	let countsTowardsRetirement = $state(false);
 	let errorMessage = $state('');
 	let saving = $state(false);
 
@@ -50,6 +51,7 @@
 			? editedDepot.monthlyContributionInCents / 100
 			: null;
 		growth = editedDepot ? (editedDepot.expectedGrowthBasisPoints ?? 0) / 100 : null;
+		countsTowardsRetirement = editedDepot?.countsTowardsRetirement ?? false;
 		errorMessage = '';
 		saving = false;
 	}
@@ -108,7 +110,8 @@
 						walletId,
 						budgetId,
 						monthlyContributionInCents: contributionInCents,
-						expectedGrowthBasisPoints: growthBasisPoints
+						expectedGrowthBasisPoints: growthBasisPoints,
+						countsTowardsRetirement
 					};
 
 		saving = true;
@@ -239,6 +242,13 @@
 					</label>
 				</div>
 				<small class="hint">Only used for the estimate at retirement shown on the depot.</small>
+				<label>
+					<input type="checkbox" role="switch" bind:checked={countsTowardsRetirement} />
+					Count towards retirement
+				</label>
+				<small class="hint">
+					Lists the depot on the Pensions page and adds its estimate to the totals there.
+				</small>
 			{/if}
 
 			{#if errorMessage}

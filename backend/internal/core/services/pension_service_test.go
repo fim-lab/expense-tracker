@@ -20,8 +20,10 @@ func newPensionFixture(t *testing.T, retirementYear *int) pensionFixture {
 	t.Helper()
 	repos := memory.NewCleanRepositories()
 	f := pensionFixture{
-		repos:  repos,
-		svc:    NewPensionService(repos.PensionRepository(), repos.UserRepository()),
+		repos: repos,
+		svc: NewPensionService(repos.PensionRepository(), repos.UserRepository(),
+			NewDepotService(repos.DepotRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.TradeRepository(),
+				NewStockService(repos.StockRepository(), repos.TradeRepository(), nil))),
 		userID: 1,
 	}
 	for _, u := range []domain.User{
