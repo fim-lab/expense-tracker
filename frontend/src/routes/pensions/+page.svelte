@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import StatRow from '$lib/components/StatRow.svelte';
+	import StatTile from '$lib/components/StatTile.svelte';
+	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
+	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
+	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
 	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
@@ -56,17 +61,38 @@
 
 <h2>Pensions</h2>
 
+{#snippet currentIcon()}<LandmarkIcon />{/snippet}
+{#snippet projectedIcon()}<HourglassIcon />{/snippet}
+{#snippet incomeIcon()}<CalendarIcon />{/snippet}
+
+<StatRow>
+	<StatTile
+		label="Current"
+		amountInCents={currentInCents}
+		icon={currentIcon}
+		title="Last known pension balances plus the depots' value today"
+	/>
+	{#if retirementYear !== null && overview.totalProjectedValueInCents !== null}
+		<StatTile
+			label="At retirement"
+			amountInCents={overview.totalProjectedValueInCents}
+			icon={projectedIcon}
+			note={`estimated for ${retirementYear}`}
+			title={projectionExplanation}
+		/>
+		<StatTile
+			label="Monthly income"
+			amountInCents={overview.totalMonthlyIncomeInCents ?? 0}
+			icon={incomeIcon}
+			tone="green"
+			note="expected"
+			title={incomeExplanation}
+		/>
+	{/if}
+</StatRow>
+
 <article>
 	<header class="toolbar">
-		<span class="summary">
-			{pensions.length}
-			{pensions.length === 1 ? 'pension' : 'pensions'}
-			{#if depots.length > 0}
-				· {depots.length} {depots.length === 1 ? 'depot' : 'depots'}
-			{/if}
-			· Current
-			<strong>{formatCurrency(currentInCents)}</strong>
-		</span>
 		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add pension</button>
 	</header>
 
@@ -75,26 +101,7 @@
 	{/if}
 
 	{#if hasEntries}
-		{#if retirementYear !== null && overview.totalProjectedValueInCents !== null}
-			<div class="totals">
-				<div class="total">
-					<span class="total-label">
-						Estimated at retirement ({retirementYear})
-						<span class="info" data-tooltip={projectionExplanation} data-placement="bottom">ⓘ</span>
-					</span>
-					<span class="total-amount">{formatCurrency(overview.totalProjectedValueInCents)}</span>
-				</div>
-				<div class="total">
-					<span class="total-label">
-						Expected monthly income
-						<span class="info" data-tooltip={incomeExplanation} data-placement="bottom">ⓘ</span>
-					</span>
-					<span class="total-amount">
-						{formatCurrency(overview.totalMonthlyIncomeInCents ?? 0)}
-					</span>
-				</div>
-			</div>
-		{:else}
+		{#if retirementYear === null || overview.totalProjectedValueInCents === null}
 			<p class="hint">
 				Set your retirement year in the settings (gear icon) to see what your savings are estimated
 				to be worth at retirement and what monthly income they could pay.
@@ -208,12 +215,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 0.5rem 1rem;
-	}
-
-	.summary {
-		color: var(--pico-muted-color);
 	}
 
 	.add-btn {
@@ -228,34 +231,6 @@
 
 	.hint {
 		color: var(--pico-muted-color);
-	}
-
-	.totals {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-		gap: 1rem;
-		margin-bottom: 1.5rem;
-	}
-
-	.total {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-		padding: 0.75rem 1rem;
-		background: color-mix(in srgb, var(--pico-primary) 8%, var(--pico-card-background-color));
-		border: 1px solid color-mix(in srgb, var(--pico-primary) 30%, transparent);
-		border-radius: var(--pico-border-radius);
-	}
-
-	.total-label {
-		color: var(--pico-muted-color);
-		font-size: 0.875rem;
-	}
-
-	.total-amount {
-		font-size: 1.5rem;
-		font-weight: 700;
-		font-family: ui-monospace, SFMono-Regular, monospace;
 	}
 
 	.info {

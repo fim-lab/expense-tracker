@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import StatRow from '$lib/components/StatRow.svelte';
+	import StatTile from '$lib/components/StatTile.svelte';
+	import ArrowDownLeftIcon from '$lib/components/icons/ArrowDownLeftIcon.svelte';
+	import ArrowUpRightIcon from '$lib/components/icons/ArrowUpRightIcon.svelte';
+	import ScaleIcon from '$lib/components/icons/ScaleIcon.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
@@ -74,30 +79,26 @@
 
 <h2>Debts</h2>
 
-<div class="totals">
-	<article class="stat">
-		<span class="stat-label">Owed to me</span>
-		<strong class="stat-value" class:positive={totals.owedToMeInCents > 0}>
-			{formatCurrency(totals.owedToMeInCents)}
-		</strong>
-	</article>
-	<article class="stat">
-		<span class="stat-label">I owe</span>
-		<strong class="stat-value" class:negative={totals.owedByMeInCents > 0}>
-			{formatCurrency(totals.owedByMeInCents)}
-		</strong>
-	</article>
-	<article class="stat" title="Owed to me minus what I owe: what the debts add to the total wealth">
-		<span class="stat-label">Net</span>
-		<strong
-			class="stat-value"
-			class:positive={totals.netInCents > 0}
-			class:negative={totals.netInCents < 0}
-		>
-			{formatCurrency(totals.netInCents)}
-		</strong>
-	</article>
-</div>
+{#snippet owedToMeIcon()}<ArrowDownLeftIcon />{/snippet}
+{#snippet owedByMeIcon()}<ArrowUpRightIcon />{/snippet}
+{#snippet netIcon()}<ScaleIcon />{/snippet}
+
+<StatRow>
+	<StatTile
+		label="Owed to me"
+		amountInCents={totals.owedToMeInCents}
+		icon={owedToMeIcon}
+		tone="green"
+	/>
+	<StatTile label="I owe" amountInCents={totals.owedByMeInCents} icon={owedByMeIcon} tone="red" />
+	<StatTile
+		label="Net"
+		amountInCents={totals.netInCents}
+		icon={netIcon}
+		tone={totals.netInCents > 0 ? 'green' : totals.netInCents < 0 ? 'red' : 'primary'}
+		title="Owed to me minus what I owe: what the debts add to the total wealth"
+	/>
+</StatRow>
 
 <article>
 	<header class="toolbar">
@@ -212,31 +213,6 @@
 <DebtDialog bind:open={dialogOpen} debt={editedDebt} wallets={data.wallets} onsaved={handleSaved} />
 
 <style>
-	.totals {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--pico-grid-column-gap);
-		margin-bottom: var(--pico-block-spacing-vertical);
-	}
-
-	.stat {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-		margin: 0;
-	}
-
-	.stat-label {
-		color: var(--pico-muted-color);
-		font-size: 0.875rem;
-	}
-
-	.stat-value {
-		font-size: 1.25rem;
-		font-family: ui-monospace, SFMono-Regular, monospace;
-		font-variant-numeric: tabular-nums;
-	}
-
 	.positive {
 		color: var(--pico-ins-color);
 	}
@@ -372,18 +348,6 @@
 	}
 
 	@media (max-width: 768px) {
-		.totals {
-			gap: 0.5rem;
-		}
-
-		.stat {
-			padding: 0.75rem;
-		}
-
-		.stat-value {
-			font-size: 1rem;
-		}
-
 		.col-direction,
 		.col-account {
 			display: none;

@@ -9,6 +9,7 @@
 	import DebtCard from '$lib/components/DebtCard.svelte';
 	import DepotCard from '$lib/components/DepotCard.svelte';
 	import PensionCard from '$lib/components/PensionCard.svelte';
+	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import WalletCard from '$lib/components/WalletCard.svelte';
 	import BanknoteIcon from '$lib/components/icons/BanknoteIcon.svelte';
@@ -118,7 +119,7 @@
 {#snippet incomingIcon()}<TrendUpIcon />{/snippet}
 {#snippet outgoingIcon()}<TrendDownIcon />{/snippet}
 
-<section class="stats">
+<StatRow>
 	<StatTile
 		label="Wealth"
 		amountInCents={totalWealth}
@@ -159,7 +160,7 @@
 		href={resolve('/bills')}
 		title={`Bills due ${dueUntil}`}
 	/>
-</section>
+</StatRow>
 
 <div class="grid">
 	<aside>
@@ -238,13 +239,6 @@
 />
 
 <style>
-	.stats {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-		gap: 0.75rem;
-		margin-bottom: var(--pico-block-spacing-vertical);
-	}
-
 	.all-link {
 		font-size: 0.875rem;
 	}
@@ -274,16 +268,6 @@
 
 		.collapsible.collapsed {
 			display: none;
-		}
-
-		.stats {
-			grid-template-columns: 1fr 1fr;
-			gap: 0.5rem;
-		}
-
-		/* Wealth on its own line, the other four in pairs below it. */
-		.stats > :global(:first-child) {
-			grid-column: 1 / -1;
 		}
 	}
 </style>

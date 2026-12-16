@@ -4,7 +4,8 @@
 
 	let {
 		label,
-		amountInCents,
+		amountInCents = 0,
+		value = '',
 		icon,
 		tone = 'primary',
 		note = '',
@@ -12,7 +13,9 @@
 		title = ''
 	}: {
 		label: string;
-		amountInCents: number;
+		amountInCents?: number;
+		/** Shown instead of the amount, e.g. a count. */
+		value?: string;
 		icon: Snippet;
 		/** Colors the icon badge; green and red also color the amount. */
 		tone?: 'primary' | 'secondary' | 'green' | 'red';
@@ -22,22 +25,22 @@
 		href?: string;
 		title?: string;
 	} = $props();
+
+	const shown = $derived(value || formatCurrency(amountInCents));
 </script>
 
 {#snippet content()}
 	<span class="badge" aria-hidden="true">{@render icon()}</span>
 	<span class="text">
 		<span class="label">{label}</span>
-		<span class="amount">{formatCurrency(amountInCents)}</span>
+		<span class="amount">{shown}</span>
 		{#if note}<span class="note">{note}</span>{/if}
 	</span>
 {/snippet}
 
 {#if href}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-	<a {href} {title} aria-label={`${label} ${formatCurrency(amountInCents)}`} class="tile {tone}"
-		>{@render content()}</a
-	>
+	<a {href} {title} aria-label={`${label} ${shown}`} class="tile {tone}">{@render content()}</a>
 {:else}
 	<div {title} class="tile {tone}">{@render content()}</div>
 {/if}
