@@ -5,7 +5,6 @@
 	import BanknoteIcon from '$lib/components/icons/BanknoteIcon.svelte';
 	import BarChartIcon from '$lib/components/icons/BarChartIcon.svelte';
 	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
-	import ListIcon from '$lib/components/icons/ListIcon.svelte';
 	import { resolve } from '$app/paths';
 	import AccountDialog from '$lib/components/AccountDialog.svelte';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
@@ -81,16 +80,14 @@
 
 <h2>Accounts</h2>
 
-{#snippet countIcon()}<ListIcon />{/snippet}
 {#snippet walletsIcon()}<BanknoteIcon />{/snippet}
 {#snippet depotsIcon()}<BarChartIcon />{/snippet}
 {#snippet totalIcon()}<LandmarkIcon />{/snippet}
 
 <StatRow>
-	<StatTile label="Accounts" value={String(accounts.length)} icon={countIcon} tone="secondary" />
+	<StatTile label="Total" amountInCents={walletTotal + depotTotal} icon={totalIcon} />
 	<StatTile label="Wallets" amountInCents={walletTotal} icon={walletsIcon} tone="secondary" />
 	<StatTile label="Depots" amountInCents={depotTotal} icon={depotsIcon} tone="secondary" />
-	<StatTile label="Total" amountInCents={walletTotal + depotTotal} icon={totalIcon} />
 </StatRow>
 
 <article>

@@ -120,7 +120,12 @@
 {#snippet averageIcon()}<CalendarIcon />{/snippet}
 
 <StatRow>
-	<StatTile label="Incomes" value={String(incomes.length)} icon={countIcon} tone="secondary" />
+	<StatTile
+		label="Income sources"
+		value={String(incomes.length)}
+		icon={countIcon}
+		tone="secondary"
+	/>
 	<StatTile
 		label="Next month"
 		amountInCents={dueSoonInCents}

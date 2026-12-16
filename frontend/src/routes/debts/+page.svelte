@@ -85,18 +85,18 @@
 
 <StatRow>
 	<StatTile
-		label="Owed to me"
+		label="Credit"
 		amountInCents={totals.owedToMeInCents}
 		icon={owedToMeIcon}
 		tone="green"
 	/>
-	<StatTile label="I owe" amountInCents={totals.owedByMeInCents} icon={owedByMeIcon} tone="red" />
+	<StatTile label="Debt" amountInCents={totals.owedByMeInCents} icon={owedByMeIcon} tone="red" />
 	<StatTile
 		label="Net"
 		amountInCents={totals.netInCents}
 		icon={netIcon}
 		tone={totals.netInCents > 0 ? 'green' : totals.netInCents < 0 ? 'red' : 'primary'}
-		title="Owed to me minus what I owe: what the debts add to the total wealth"
+		title="Credit minus debt: what the debts add to the total wealth"
 	/>
 </StatRow>
 
