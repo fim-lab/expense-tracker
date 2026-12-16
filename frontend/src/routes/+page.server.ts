@@ -33,6 +33,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		total: 0
 	};
 	const debts = (await apiFetch('/debts')) || [];
+	const pensions = await apiFetch('/pensions');
 
 	return {
 		transactions: recent.transactions,
@@ -40,6 +41,8 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		wallets,
 		depots,
 		budgets,
-		debts
+		debts,
+		pensionTotalInCents: (pensions?.totalBalanceInCents ?? 0) as number,
+		hasPensions: (pensions?.pensions?.length ?? 0) > 0
 	};
 };

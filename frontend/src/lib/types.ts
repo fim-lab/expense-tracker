@@ -240,3 +240,34 @@ export interface Stock {
 	newTicker?: string;
 	newPriceEuros?: number;
 }
+
+/** A retirement account known only by its last reported balance. */
+export interface Pension {
+	id: number;
+	userId: number;
+	name: string;
+	/** Last known balance, as of balanceDate. */
+	balanceInCents: number;
+	/** ISO timestamp pinned to 12:00 UTC. */
+	balanceDate: string;
+	/** 0 when nothing is paid in. */
+	monthlyContributionInCents: number;
+	/** Expected annual growth, 500 = 5 %. */
+	expectedGrowthBasisPoints: number;
+}
+
+/** A pension with its estimate at retirement; null without a retirement year. */
+export interface PensionDTO extends Pension {
+	projectedValueInCents: number | null;
+	monthlyIncomeInCents: number | null;
+}
+
+export interface PensionOverview {
+	pensions: PensionDTO[];
+	retirementYear: number | null;
+	/** Share of the value withdrawn per year, 400 = 4 %. */
+	withdrawalRateBasisPoints: number;
+	totalBalanceInCents: number;
+	totalProjectedValueInCents: number | null;
+	totalMonthlyIncomeInCents: number | null;
+}

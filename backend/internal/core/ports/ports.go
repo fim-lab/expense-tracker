@@ -125,6 +125,16 @@ type DebtService interface {
 	DeleteDebt(userID int, id int) error
 }
 
+type PensionService interface {
+	CreatePension(userID int, p domain.Pension) (domain.Pension, error)
+	GetPension(userID int, id int) (domain.Pension, error)
+	// GetPensionOverview returns the user's pensions, ordered by name, with
+	// their estimates at the user's retirement year and the totals.
+	GetPensionOverview(userID int) (domain.PensionOverview, error)
+	UpdatePension(userID int, p domain.Pension) (domain.Pension, error)
+	DeletePension(userID int, id int) error
+}
+
 type ImportService interface {
 	ImportData(userID int, data domain.FullImportData) error
 	ImportTestData(userID int) error
@@ -276,6 +286,15 @@ type DebtRepository interface {
 	CountDebtsByWalletID(walletID int) (int, error)
 }
 
+type PensionRepository interface {
+	SavePension(p domain.Pension) (int, error)
+	GetPensionByID(id int) (domain.Pension, error)
+	FindPensionsByUser(userID int) ([]domain.Pension, error)
+	UpdatePension(p domain.Pension) error
+	DeletePension(id int) error
+	DeleteAllByUser(userID int) error
+}
+
 type Repositories interface {
 	UserRepository() UserRepository
 	SessionRepository() SessionRepository
@@ -288,5 +307,6 @@ type Repositories interface {
 	BillRepository() BillRepository
 	IncomeRepository() IncomeRepository
 	DebtRepository() DebtRepository
+	PensionRepository() PensionRepository
 	StockRepository() StockRepository
 }
