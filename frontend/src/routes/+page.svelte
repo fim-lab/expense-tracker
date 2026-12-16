@@ -4,12 +4,12 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import BudgetCard from '$lib/components/BudgetCard.svelte';
-	import BudgetGroupCard from '$lib/components/BudgetGroupCard.svelte';
 	import TransactionCard from '$lib/components/TransactionCard.svelte';
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
 	import WealthGroupCard from '$lib/components/WealthGroupCard.svelte';
 	import { debtTotals } from '$lib/debts';
-	import type { Budget, BudgetGroup, Debt, Depot, Wallet } from '$lib/types';
+	import { buildBudgetTree } from '$lib/budgets';
+	import type { Budget, Debt, Depot, Wallet } from '$lib/types';
 
 	const hasWallets = $derived(page.data?.wallets?.length > 0);
 	const hasDepots = $derived(page.data?.depots?.length > 0);
@@ -20,38 +20,11 @@
 	// to pay back.
 	const debtNetInCents = $derived(debtTotals(debts).netInCents);
 
-	const budgetGroups: BudgetGroup[] = $derived(page.data?.budgetGroups ?? []);
 	const visibleBudgets = $derived((page.data?.budgets ?? []).filter((b: Budget) => b.visible));
 	const hasBudgets = $derived(visibleBudgets.length > 0);
-
-	type BudgetListItem =
-		| { kind: 'budget'; budget: Budget }
-		| { kind: 'group'; group: BudgetGroup; budgets: Budget[] };
-
-	const budgetListItems = $derived.by(() => {
-		const items: BudgetListItem[] = [];
-		const groupItemByGroupId: Record<
-			number,
-			{ kind: 'group'; group: BudgetGroup; budgets: Budget[] }
-		> = {};
-		for (const budget of visibleBudgets) {
-			const group = budget.groupId
-				? budgetGroups.find((g: BudgetGroup) => g.id === budget.groupId)
-				: undefined;
-			if (!group) {
-				items.push({ kind: 'budget', budget });
-				continue;
-			}
-			let entry = groupItemByGroupId[group.id];
-			if (!entry) {
-				entry = { kind: 'group', group, budgets: [] };
-				groupItemByGroupId[group.id] = entry;
-				items.push(entry);
-			}
-			entry.budgets.push(budget);
-		}
-		return items;
-	});
+	// Top-level budgets first; each one expands to its sub-budgets. A visible
+	// budget under a hidden parent is shown at the top level.
+	const budgetTree = $derived(buildBudgetTree(visibleBudgets));
 
 	const totalWealth = $derived(
 		(page.data?.wallets ?? []).reduce((sum: number, w: Wallet) => sum + w.balanceCents, 0) +
@@ -135,12 +108,8 @@
 			<div class="collapsible" class:collapsed={!widgetsOpen}>
 				<article>
 					{#if hasBudgets}
-						{#each budgetListItems as item (item.kind === 'group' ? `group-${item.group.id}` : `budget-${item.budget.id}`)}
-							{#if item.kind === 'group'}
-								<BudgetGroupCard group={item.group} budgets={item.budgets} />
-							{:else}
-								<BudgetCard budget={item.budget} />
-							{/if}
+						{#each budgetTree as node (node.budget.id)}
+							<BudgetCard {node} />
 						{/each}
 					{/if}
 				</article>
