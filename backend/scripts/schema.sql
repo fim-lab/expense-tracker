@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS depots (
     wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
     budget_id INT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
+    -- planned monthly savings rate and expected annual growth (500 = 5%);
+    -- they only feed the retirement estimate
+    monthly_contribution_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (monthly_contribution_in_cents >= 0),
+    expected_growth_basis_points INT NOT NULL DEFAULT 0 CHECK (expected_growth_basis_points BETWEEN -5000 AND 5000),
     UNIQUE(user_id, name)
 );
 

@@ -6,13 +6,20 @@ type Depot struct {
 	UserID   int    `json:"userId"`
 	WalletID int    `json:"walletId"`
 	BudgetID int    `json:"budgetId"`
+	// MonthlyContributionInCents is the planned monthly savings rate, 0 for
+	// none. Like the growth it only feeds the retirement estimate.
+	MonthlyContributionInCents int `json:"monthlyContributionInCents"`
+	// ExpectedGrowthBasisPoints is the expected annual growth, 500 = 5%.
+	ExpectedGrowthBasisPoints int `json:"expectedGrowthBasisPoints"`
 }
 
 type DepotDTO struct {
-	ID                  int    `json:"id"`
-	Name                string `json:"name"`
-	WalletID            int    `json:"walletId"`
-	BudgetID            int    `json:"budgetId"`
-	InvestedInCents     int    `json:"investedInCents"`
-	CurrentValueInCents int    `json:"currentValueInCents"`
+	ID                         int    `json:"id"`
+	Name                       string `json:"name"`
+	WalletID                   int    `json:"walletId"`
+	BudgetID                   int    `json:"budgetId"`
+	InvestedInCents            int    `json:"investedInCents"`
+	CurrentValueInCents        int    `json:"currentValueInCents"`
+	MonthlyContributionInCents int    `json:"monthlyContributionInCents"`
+	ExpectedGrowthBasisPoints  int    `json:"expectedGrowthBasisPoints"`
 }

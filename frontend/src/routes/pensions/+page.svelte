@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
-	import { formatCurrency } from '$lib/utils';
+	import { formatCurrency, formatPercent as percent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
 	import type { Pension, PensionDTO, PensionOverview } from '$lib/types';
 
@@ -11,9 +11,6 @@
 	const overview: PensionOverview = $derived(data.overview);
 	const pensions: PensionDTO[] = $derived(overview.pensions);
 	const retirementYear = $derived(overview.retirementYear);
-
-	const percent = (basisPoints: number) =>
-		(basisPoints / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' %';
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
 	const incomeExplanation = $derived(

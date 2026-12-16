@@ -23,6 +23,10 @@ export function updateParams(updates: Partial<TransactionSearchCriteria>, resetP
 	goto(`?${params.toString()}`, { keepFocus: true, replaceState: true, noScroll: true });
 }
 
+/** Basis points as a German percentage: 550 → "5,5 %". */
+export const formatPercent = (basisPoints: number) =>
+	(basisPoints / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' %';
+
 export const formatCurrency = (cents: number) => {
 	return (cents / 100).toLocaleString('de-DE', {
 		style: 'currency',

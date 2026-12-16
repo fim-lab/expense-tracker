@@ -53,7 +53,7 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 	overview := domain.PensionOverview{
 		Pensions:                  make([]domain.PensionDTO, 0, len(pensions)),
 		RetirementYear:            user.RetirementYear,
-		WithdrawalRateBasisPoints: domain.PensionWithdrawalRateBasisPoints,
+		WithdrawalRateBasisPoints: domain.WithdrawalRateBasisPoints,
 	}
 	totalProjected := 0
 	for _, p := range pensions {
@@ -61,7 +61,7 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		overview.TotalBalanceInCents += p.BalanceInCents
 		if user.RetirementYear != nil {
 			projected := p.ProjectedValueInCents(domain.RetirementDate(*user.RetirementYear))
-			income := domain.MonthlyPensionIncomeInCents(projected)
+			income := domain.MonthlyWithdrawalInCents(projected)
 			dto.ProjectedValueInCents = &projected
 			dto.MonthlyIncomeInCents = &income
 			totalProjected += projected
@@ -69,7 +69,7 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		overview.Pensions = append(overview.Pensions, dto)
 	}
 	if user.RetirementYear != nil {
-		totalIncome := domain.MonthlyPensionIncomeInCents(totalProjected)
+		totalIncome := domain.MonthlyWithdrawalInCents(totalProjected)
 		overview.TotalProjectedValueInCents = &totalProjected
 		overview.TotalMonthlyIncomeInCents = &totalIncome
 	}

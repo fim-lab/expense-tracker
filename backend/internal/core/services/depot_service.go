@@ -38,6 +38,10 @@ func (s *depotService) CreateDepot(userID int, d domain.Depot) error {
 		return domain.ErrBudgetNotFound
 	}
 
+	if err := domain.ValidateGrowthPlan(d.MonthlyContributionInCents, d.ExpectedGrowthBasisPoints); err != nil {
+		return err
+	}
+
 	return s.depotRepo.SaveDepot(d)
 }
 
@@ -64,12 +68,14 @@ func (s *depotService) GetDepots(userID int) ([]domain.DepotDTO, error) {
 		}
 		positions := buildPortfolio(trades).positions(depot.ID)
 		dtos = append(dtos, domain.DepotDTO{
-			ID:                  depot.ID,
-			Name:                depot.Name,
-			WalletID:            depot.WalletID,
-			BudgetID:            depot.BudgetID,
-			InvestedInCents:     investedInCents(trades),
-			CurrentValueInCents: currentValueInCents(positions, priceByStockID),
+			ID:                         depot.ID,
+			Name:                       depot.Name,
+			WalletID:                   depot.WalletID,
+			BudgetID:                   depot.BudgetID,
+			InvestedInCents:            investedInCents(trades),
+			CurrentValueInCents:        currentValueInCents(positions, priceByStockID),
+			MonthlyContributionInCents: depot.MonthlyContributionInCents,
+			ExpectedGrowthBasisPoints:  depot.ExpectedGrowthBasisPoints,
 		})
 	}
 
@@ -110,6 +116,10 @@ func (s *depotService) UpdateDepot(userID int, d domain.Depot) error {
 	budget, err := s.budgetRepo.GetBudgetByID(d.BudgetID)
 	if err != nil || budget.UserID != userID {
 		return domain.ErrBudgetNotFound
+	}
+
+	if err := domain.ValidateGrowthPlan(d.MonthlyContributionInCents, d.ExpectedGrowthBasisPoints); err != nil {
+		return err
 	}
 
 	d.UserID = userID

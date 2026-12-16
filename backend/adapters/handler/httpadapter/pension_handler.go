@@ -27,8 +27,8 @@ func writePensionError(w http.ResponseWriter, err error, fallback string) {
 	case errors.Is(err, domain.ErrMissingPensionName),
 		errors.Is(err, domain.ErrInvalidPensionBalance),
 		errors.Is(err, domain.ErrMissingPensionBalanceDate),
-		errors.Is(err, domain.ErrInvalidPensionContribution),
-		errors.Is(err, domain.ErrInvalidPensionGrowth):
+		errors.Is(err, domain.ErrInvalidMonthlyContribution),
+		errors.Is(err, domain.ErrInvalidExpectedGrowth):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
 		http.Error(w, fallback, http.StatusInternalServerError)

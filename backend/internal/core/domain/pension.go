@@ -1,20 +1,6 @@
 package domain
 
-import (
-	"math"
-	"time"
-)
-
-// PensionWithdrawalRateBasisPoints is the share of a pension's value at
-// retirement that can be withdrawn each year (the "4% rule"). It is a global
-// heuristic, not a per-pension setting.
-const PensionWithdrawalRateBasisPoints = 400
-
-// Bounds for the expected annual growth, in basis points (-50% to +50%).
-const (
-	MinPensionGrowthBasisPoints = -5000
-	MaxPensionGrowthBasisPoints = 5000
-)
+import "time"
 
 // A Pension is a retirement account the user only knows the value of from
 // time to time: BalanceInCents is the last known balance, as of BalanceDate.
@@ -52,55 +38,13 @@ func (p Pension) Validate() error {
 	if p.BalanceDate.IsZero() {
 		return ErrMissingPensionBalanceDate
 	}
-	if p.MonthlyContributionInCents < 0 {
-		return ErrInvalidPensionContribution
-	}
-	if p.ExpectedGrowthBasisPoints < MinPensionGrowthBasisPoints || p.ExpectedGrowthBasisPoints > MaxPensionGrowthBasisPoints {
-		return ErrInvalidPensionGrowth
-	}
-	return nil
+	return ValidateGrowthPlan(p.MonthlyContributionInCents, p.ExpectedGrowthBasisPoints)
 }
 
-// RetirementDate is the day a pension stops growing and receiving
-// contributions: 1 January of the retirement year.
-func RetirementDate(retirementYear int) time.Time {
-	return CalendarDate(retirementYear, time.January, 1)
-}
-
-// ProjectedValueInCents estimates the pension's value at retirementDate. It
-// is deliberately simple: every whole year from the balance date, the year's
-// twelve contributions are added and then the whole value grows once by the
-// expected rate; the months of a last, incomplete year only add their
-// contributions, without growth. A retirement date before the balance date
-// returns the balance unchanged.
+// ProjectedValueInCents estimates the pension's value at retirementDate,
+// starting from the last known balance (see ProjectValueInCents).
 func (p Pension) ProjectedValueInCents(retirementDate time.Time) int {
-	months := wholeMonthsBetween(p.BalanceDate, retirementDate)
-	growth := 1 + float64(p.ExpectedGrowthBasisPoints)/10000
-	contribution := float64(p.MonthlyContributionInCents)
-
-	value := float64(p.BalanceInCents)
-	for range months / 12 {
-		value = (value + 12*contribution) * growth
-	}
-	value += float64(months%12) * contribution
-	return int(math.Round(value))
-}
-
-// MonthlyPensionIncomeInCents is what a value at retirement pays out per
-// month under the withdrawal rate.
-func MonthlyPensionIncomeInCents(valueInCents int) int {
-	return int(math.Round(float64(valueInCents) * PensionWithdrawalRateBasisPoints / 10000 / 12))
-}
-
-// wholeMonthsBetween counts the complete months from 'from' to 'to', 0 when
-// 'to' is not after 'from'.
-func wholeMonthsBetween(from, to time.Time) int {
-	from, to = from.UTC(), to.UTC()
-	months := (to.Year()-from.Year())*12 + int(to.Month()) - int(from.Month())
-	if to.Day() < from.Day() {
-		months--
-	}
-	return max(months, 0)
+	return ProjectValueInCents(p.BalanceInCents, p.BalanceDate, retirementDate, p.MonthlyContributionInCents, p.ExpectedGrowthBasisPoints)
 }
 
 // PensionDTO is a pension with its estimate at retirement. Both estimates are

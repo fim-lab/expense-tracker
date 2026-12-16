@@ -49,7 +49,7 @@ func main() {
 	depotService := services.NewDepotService(repos.DepotRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.TradeRepository(), stockService)
 	transactionService := services.NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository())
 	tradeService := services.NewTradeService(repos.TradeRepository(), depotService, transactionService, stockService)
-	portfolioService := services.NewPortfolioService(repos.TradeRepository(), depotService, stockService)
+	portfolioService := services.NewPortfolioService(repos.TradeRepository(), depotService, stockService, repos.UserRepository())
 	billService := services.NewBillService(repos.BillRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
 	incomeService := services.NewIncomeService(repos.IncomeRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
 	debtService := services.NewDebtService(repos.DebtRepository(), repos.WalletRepository())

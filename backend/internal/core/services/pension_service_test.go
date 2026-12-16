@@ -64,7 +64,7 @@ func TestPensionProjection(t *testing.T) {
 		if got != 1_360_800 {
 			t.Errorf("projected = %d, want 1360800", got)
 		}
-		if income := domain.MonthlyPensionIncomeInCents(got); income != 4_536 {
+		if income := domain.MonthlyWithdrawalInCents(got); income != 4_536 {
 			t.Errorf("monthly income = %d, want 4536 (4%% / 12)", income)
 		}
 	})
@@ -132,9 +132,9 @@ func TestPensionService(t *testing.T) {
 			"no name":               {func(p *domain.Pension) { p.Name = " " }, domain.ErrMissingPensionName},
 			"negative balance":      {func(p *domain.Pension) { p.BalanceInCents = -1 }, domain.ErrInvalidPensionBalance},
 			"no balance date":       {func(p *domain.Pension) { p.BalanceDate = time.Time{} }, domain.ErrMissingPensionBalanceDate},
-			"negative contribution": {func(p *domain.Pension) { p.MonthlyContributionInCents = -1 }, domain.ErrInvalidPensionContribution},
-			"growth too high":       {func(p *domain.Pension) { p.ExpectedGrowthBasisPoints = 5001 }, domain.ErrInvalidPensionGrowth},
-			"growth too low":        {func(p *domain.Pension) { p.ExpectedGrowthBasisPoints = -5001 }, domain.ErrInvalidPensionGrowth},
+			"negative contribution": {func(p *domain.Pension) { p.MonthlyContributionInCents = -1 }, domain.ErrInvalidMonthlyContribution},
+			"growth too high":       {func(p *domain.Pension) { p.ExpectedGrowthBasisPoints = 5001 }, domain.ErrInvalidExpectedGrowth},
+			"growth too low":        {func(p *domain.Pension) { p.ExpectedGrowthBasisPoints = -5001 }, domain.ErrInvalidExpectedGrowth},
 		}
 		for name, c := range cases {
 			p := examplePension()

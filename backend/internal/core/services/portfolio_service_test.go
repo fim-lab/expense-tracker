@@ -196,7 +196,7 @@ func newStaleFixture(t *testing.T) staleFixture {
 
 	return staleFixture{
 		repos:        repos,
-		portfolioSvc: NewPortfolioService(repos.TradeRepository(), depotSvc, stockSvc),
+		portfolioSvc: NewPortfolioService(repos.TradeRepository(), depotSvc, stockSvc, repos.UserRepository()),
 		tradeSvc:     NewTradeService(repos.TradeRepository(), depotSvc, txSvc, stockSvc),
 		fetcher:      fetcher,
 	}

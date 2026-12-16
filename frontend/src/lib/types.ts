@@ -113,6 +113,10 @@ export interface Depot {
 	name: string;
 	investedInCents?: number;
 	currentValueInCents?: number;
+	/** Planned monthly savings rate, 0 for none; only feeds the retirement estimate. */
+	monthlyContributionInCents?: number;
+	/** Expected annual growth, 500 = 5 %. */
+	expectedGrowthBasisPoints?: number;
 	isEditing?: boolean;
 	newName?: string;
 	newWalletId?: number;
@@ -227,6 +231,17 @@ export interface Portfolio {
 	realizedGainInCents: number;
 	currentValueInCents?: number;
 	unrealizedGainInCents?: number;
+	/** Null while the user has no retirement year. */
+	retirement?: RetirementEstimate | null;
+}
+
+/** What savings are expected to be worth at retirement, and what that pays monthly. */
+export interface RetirementEstimate {
+	retirementYear: number;
+	projectedValueInCents: number;
+	monthlyIncomeInCents: number;
+	/** 400 = 4 % per year. */
+	withdrawalRateBasisPoints: number;
 }
 
 export interface Stock {

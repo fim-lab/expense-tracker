@@ -50,6 +50,6 @@ var (
 	ErrMissingPensionName         = errors.New("pension name is required")
 	ErrInvalidPensionBalance      = errors.New("balance cannot be negative")
 	ErrMissingPensionBalanceDate  = errors.New("the date of the balance is required")
-	ErrInvalidPensionContribution = errors.New("monthly contribution cannot be negative")
-	ErrInvalidPensionGrowth       = errors.New("expected growth must be between -50% and 50%")
+	ErrInvalidMonthlyContribution = errors.New("monthly contribution cannot be negative")
+	ErrInvalidExpectedGrowth      = errors.New("expected growth must be between -50% and 50%")
 )

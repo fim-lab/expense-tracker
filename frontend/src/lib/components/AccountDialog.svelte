@@ -23,6 +23,8 @@
 	let name = $state('');
 	let walletId = $state(0);
 	let budgetId = $state(0);
+	let contribution: number | null = $state(null);
+	let growth: number | null = $state(null);
 	let errorMessage = $state('');
 	let saving = $state(false);
 
@@ -44,6 +46,10 @@
 		name = account ? (account.type === 'WALLET' ? account.wallet.name : account.depot.name) : '';
 		walletId = editedDepot?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		budgetId = editedDepot?.budgetId ?? 0;
+		contribution = editedDepot?.monthlyContributionInCents
+			? editedDepot.monthlyContributionInCents / 100
+			: null;
+		growth = editedDepot ? (editedDepot.expectedGrowthBasisPoints ?? 0) / 100 : null;
 		errorMessage = '';
 		saving = false;
 	}
@@ -82,7 +88,28 @@
 			return;
 		}
 
-		const payload = type === 'WALLET' ? { name: trimmed } : { name: trimmed, walletId, budgetId };
+		// An emptied number input binds to null (or an empty string in some browsers).
+		const contributionInCents = Math.round(Number(contribution || 0) * 100);
+		const growthBasisPoints = Math.round(Number(growth || 0) * 100);
+		if (type === 'DEPOT' && contributionInCents < 0) {
+			errorMessage = 'The monthly contribution cannot be negative.';
+			return;
+		}
+		if (type === 'DEPOT' && (growthBasisPoints < -5000 || growthBasisPoints > 5000)) {
+			errorMessage = 'The expected growth must be between -50 % and 50 %.';
+			return;
+		}
+
+		const payload =
+			type === 'WALLET'
+				? { name: trimmed }
+				: {
+						name: trimmed,
+						walletId,
+						budgetId,
+						monthlyContributionInCents: contributionInCents,
+						expectedGrowthBasisPoints: growthBasisPoints
+					};
 
 		saving = true;
 		try {
@@ -188,6 +215,30 @@
 						</select>
 					</label>
 				</div>
+				<div class="grid">
+					<label>
+						Monthly contribution (EUR)
+						<input
+							type="number"
+							bind:value={contribution}
+							step="0.01"
+							min="0"
+							placeholder="Optional"
+						/>
+					</label>
+					<label>
+						Expected annual growth (%)
+						<input
+							type="number"
+							bind:value={growth}
+							step="0.01"
+							min="-50"
+							max="50"
+							placeholder="0"
+						/>
+					</label>
+				</div>
+				<small class="hint">Only used for the estimate at retirement shown on the depot.</small>
 			{/if}
 
 			{#if errorMessage}
@@ -216,6 +267,13 @@
 </dialog>
 
 <style>
+	.hint {
+		display: block;
+		margin-top: -0.5rem;
+		margin-bottom: var(--pico-spacing);
+		color: var(--pico-muted-color);
+	}
+
 	fieldset small {
 		display: block;
 		color: var(--pico-muted-color);

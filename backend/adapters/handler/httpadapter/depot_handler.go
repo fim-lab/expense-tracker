@@ -2,6 +2,7 @@ package httpadapter
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -60,6 +61,16 @@ func (h *DepotHandler) GetDepot(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(depot)
 }
 
+// writeDepotError answers an invalid retirement plan with 400; everything
+// else stays a 500, as before.
+func writeDepotError(w http.ResponseWriter, err error, fallback string) {
+	if errors.Is(err, domain.ErrInvalidMonthlyContribution) || errors.Is(err, domain.ErrInvalidExpectedGrowth) {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Error(w, fallback, http.StatusInternalServerError)
+}
+
 func (h *DepotHandler) CreateDepot(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value("userID").(int)
 	if !ok {
@@ -81,7 +92,7 @@ func (h *DepotHandler) CreateDepot(w http.ResponseWriter, r *http.Request) {
 	err = h.service.CreateDepot(userID, depot)
 	if err != nil {
 		log.Printf("Error creating depot: %v", err)
-		http.Error(w, "Error creating depot", http.StatusInternalServerError)
+		writeDepotError(w, err, "Error creating depot")
 		return
 	}
 
@@ -123,7 +134,7 @@ func (h *DepotHandler) UpdateDepot(w http.ResponseWriter, r *http.Request) {
 	err = h.service.UpdateDepot(userID, depot)
 	if err != nil {
 		log.Printf("Error updating depot: %v", err)
-		http.Error(w, "Error updating depot", http.StatusInternalServerError)
+		writeDepotError(w, err, "Error updating depot")
 		return
 	}
 
