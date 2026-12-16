@@ -118,6 +118,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 
 	// Routes
 	r.Get("/users/me", userHandler.GetUser)
+	r.Patch("/users/me", userHandler.UpdateUser)
 
 	r.Get("/budgets", budgetHandler.GetBudgets)
 	r.Get("/budgets/{id}", budgetHandler.GetBudget)

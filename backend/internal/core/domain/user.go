@@ -4,4 +4,13 @@ type User struct {
 	ID           int    `json:"id"`
 	Username     string `json:"username"`
 	PasswordHash string `json:"-"`
+	// RetirementYear is the year the user plans to retire, nil when not set.
+	RetirementYear *int `json:"retirementYear"`
 }
+
+// Bounds for a plausible retirement year; past years are allowed for users
+// who are already retired.
+const (
+	MinRetirementYear = 1950
+	MaxRetirementYear = 2150
+)

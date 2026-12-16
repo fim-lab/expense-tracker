@@ -53,3 +53,21 @@ func (r *UserRepository) GetUserByID(userID int) (domain.User, error) {
 	}
 	return domain.User{}, domain.ErrUserNotFound
 }
+
+func (r *UserRepository) UpdateRetirementYear(userID int, year *int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	for username, user := range r.repo.users {
+		if user.ID == userID {
+			// Copy, so the caller's pointer is not shared with the stored user.
+			if year != nil {
+				y := *year
+				year = &y
+			}
+			user.RetirementYear = year
+			r.repo.users[username] = user
+			return nil
+		}
+	}
+	return domain.ErrUserNotFound
+}

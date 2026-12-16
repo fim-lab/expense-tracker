@@ -71,6 +71,9 @@ export interface Wallet {
 
 export interface User {
 	id: number;
+	username: string;
+	/** Year the user plans to retire, null when not set. */
+	retirementYear: number | null;
 }
 
 export interface Budget {

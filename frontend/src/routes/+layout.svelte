@@ -7,8 +7,11 @@
 	import LogoutIcon from '$lib/components/icons/LogoutIcon.svelte';
 	import MenuIcon from '$lib/components/icons/MenuIcon.svelte';
 	import CloseIcon from '$lib/components/icons/CloseIcon.svelte';
+	import SettingsIcon from '$lib/components/icons/SettingsIcon.svelte';
+	import SettingsDialog from '$lib/components/SettingsDialog.svelte';
 	import { onMount } from 'svelte';
 	import { enableDateWheel } from '$lib/dateWheel';
+	import { storedLanguage } from '$lib/language';
 
 	const links = [
 		{ href: '/', label: 'Dashboard', exact: true },
@@ -73,6 +76,12 @@
 	// Mouse wheel over a focused date field steps its day (see dateWheel.ts).
 	onMount(enableDateWheel);
 
+	onMount(() => {
+		document.documentElement.lang = storedLanguage();
+	});
+
+	let settingsOpen = $state(false);
+
 	let { children } = $props();
 </script>
 
@@ -120,6 +129,16 @@
 					<li>
 						<button
 							class="icon-btn"
+							onclick={() => (settingsOpen = true)}
+							aria-label="Settings"
+							title="Settings"
+						>
+							<SettingsIcon />
+						</button>
+					</li>
+					<li>
+						<button
+							class="icon-btn"
 							onclick={toggleTheme}
 							aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
 							title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -142,6 +161,8 @@
 
 		<main class="container content">{@render children()}</main>
 	</div>
+
+	<SettingsDialog bind:open={settingsOpen} />
 {:else}
 	<main class="container">{@render children()}</main>
 {/if}

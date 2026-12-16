@@ -11,11 +11,6 @@
 				{#if data.showImport}
 					<li><a href={resolve('/settings/import')}>Import</a></li>
 				{/if}
-				<li>
-					<a href={resolve('/settings/delete-data')} style="color: var(--pico-color-red-600);"
-						>Delete Data</a
-					>
-				</li>
 			</ul>
 		</nav>
 	</aside>

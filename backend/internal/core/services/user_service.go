@@ -43,3 +43,10 @@ func (s *userService) Authenticate(username, password string) (domain.User, erro
 func (s *userService) GetUserByID(userID int) (domain.User, error) {
 	return s.repo.GetUserByID(userID)
 }
+
+func (s *userService) SetRetirementYear(userID int, year *int) error {
+	if year != nil && (*year < domain.MinRetirementYear || *year > domain.MaxRetirementYear) {
+		return domain.ErrInvalidRetirementYear
+	}
+	return s.repo.UpdateRetirementYear(userID, year)
+}
