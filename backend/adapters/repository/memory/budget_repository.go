@@ -94,6 +94,9 @@ func (r *BudgetRepository) UpdateBudget(b domain.Budget) error {
 	existingBudget.Name = b.Name
 	existingBudget.LimitCents = b.LimitCents
 	existingBudget.GroupID = b.GroupID
+	existingBudget.ParentID = b.ParentID
+	existingBudget.Color = b.Color
+	existingBudget.Icon = b.Icon
 	r.repo.budgets[b.ID] = existingBudget
 	return nil
 }

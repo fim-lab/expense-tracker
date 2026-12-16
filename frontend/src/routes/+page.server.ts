@@ -28,7 +28,6 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 
 	const depots = (await apiFetch('/depots')) || [];
 	const budgets = (await apiFetch('/budgets')) || [];
-	const budgetGroups = (await apiFetch('/budget-groups')) || [];
 	const recent = (await apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`)) ?? {
 		transactions: [],
 		total: 0
@@ -41,7 +40,6 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		wallets,
 		depots,
 		budgets,
-		budgetGroups,
 		debts
 	};
 };

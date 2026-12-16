@@ -6,7 +6,7 @@ import (
 
 	"github.com/fim-lab/expense-tracker/adapters/repository/memory"
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
-	_ "github.com/fim-lab/expense-tracker/internal/core/ports"
+	"github.com/fim-lab/expense-tracker/internal/core/ports"
 )
 
 func TestCreateBudget(t *testing.T) {
@@ -372,6 +372,124 @@ func TestSetBudgetVisibility(t *testing.T) {
 		err := svc.SetBudgetVisibility(999, testBudget.ID, false)
 		if err != domain.ErrUnauthorized {
 			t.Errorf("Expected ErrUnauthorized, got %v", err)
+		}
+	})
+}
+
+func TestBudgetTree(t *testing.T) {
+	const userID = 1
+
+	setup := func(t *testing.T) (ports.BudgetService, func(name string) domain.Budget) {
+		t.Helper()
+		repos := memory.NewCleanRepositories()
+		svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
+		byName := func(name string) domain.Budget {
+			budgets, _ := svc.GetBudgets(userID)
+			for _, b := range budgets {
+				if b.Name == name {
+					return b
+				}
+			}
+			t.Fatalf("budget %q not found", name)
+			return domain.Budget{}
+		}
+		return svc, byName
+	}
+
+	t.Run("Defaults color and icon", func(t *testing.T) {
+		svc, byName := setup(t)
+		if err := svc.CreateBudget(userID, domain.Budget{Name: "Food", LimitCents: 100}); err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		b := byName("Food")
+		if b.Color != domain.DefaultBudgetColor || b.Icon != domain.DefaultBudgetIcon {
+			t.Errorf("expected default color and icon, got %q / %q", b.Color, b.Icon)
+		}
+	})
+
+	t.Run("Rejects invalid color and icon", func(t *testing.T) {
+		svc, _ := setup(t)
+		if err := svc.CreateBudget(userID, domain.Budget{Name: "A", LimitCents: 100, Color: "red"}); err != domain.ErrInvalidBudgetColor {
+			t.Errorf("expected ErrInvalidBudgetColor, got %v", err)
+		}
+		if err := svc.CreateBudget(userID, domain.Budget{Name: "A", LimitCents: 100, Icon: "<svg>"}); err != domain.ErrInvalidBudgetIcon {
+			t.Errorf("expected ErrInvalidBudgetIcon, got %v", err)
+		}
+	})
+
+	t.Run("Stores parent, color and icon", func(t *testing.T) {
+		svc, byName := setup(t)
+		svc.CreateBudget(userID, domain.Budget{Name: "Fixed", LimitCents: 100})
+		parent := byName("Fixed")
+		err := svc.CreateBudget(userID, domain.Budget{Name: "Phone", LimitCents: 50, ParentID: &parent.ID, Color: "#22c55e", Icon: "phone"})
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		child := byName("Phone")
+		if child.ParentID == nil || *child.ParentID != parent.ID || child.Color != "#22c55e" || child.Icon != "phone" {
+			t.Errorf("unexpected child %+v", child)
+		}
+
+		child.Color = "#000000"
+		child.ParentID = nil
+		if err := svc.UpdateBudget(userID, child); err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		updated := byName("Phone")
+		if updated.ParentID != nil || updated.Color != "#000000" {
+			t.Errorf("update not stored: %+v", updated)
+		}
+	})
+
+	t.Run("Rejects cycles", func(t *testing.T) {
+		svc, byName := setup(t)
+		svc.CreateBudget(userID, domain.Budget{Name: "A", LimitCents: 100})
+		a := byName("A")
+		svc.CreateBudget(userID, domain.Budget{Name: "B", LimitCents: 100, ParentID: &a.ID})
+		b := byName("B")
+		svc.CreateBudget(userID, domain.Budget{Name: "C", LimitCents: 100, ParentID: &b.ID})
+		c := byName("C")
+
+		a.ParentID = &a.ID
+		if err := svc.UpdateBudget(userID, a); err != domain.ErrInvalidBudgetParent {
+			t.Errorf("self parent: expected ErrInvalidBudgetParent, got %v", err)
+		}
+		a.ParentID = &c.ID
+		if err := svc.UpdateBudget(userID, a); err != domain.ErrInvalidBudgetParent {
+			t.Errorf("grandchild parent: expected ErrInvalidBudgetParent, got %v", err)
+		}
+	})
+
+	t.Run("Rejects another user's parent", func(t *testing.T) {
+		svc, _ := setup(t)
+		svc.CreateBudget(2, domain.Budget{Name: "Foreign", LimitCents: 100})
+		foreign, _ := svc.GetBudgets(2)
+		err := svc.CreateBudget(userID, domain.Budget{Name: "Mine", LimitCents: 100, ParentID: &foreign[0].ID})
+		if err != domain.ErrBudgetNotFound {
+			t.Errorf("expected ErrBudgetNotFound, got %v", err)
+		}
+	})
+
+	t.Run("A parent cannot be deleted", func(t *testing.T) {
+		svc, byName := setup(t)
+		svc.CreateBudget(userID, domain.Budget{Name: "Parent", LimitCents: 100})
+		parent := byName("Parent")
+		svc.CreateBudget(userID, domain.Budget{Name: "Child", LimitCents: 100, ParentID: &parent.ID})
+
+		if byName("Parent").CanDelete {
+			t.Errorf("expected CanDelete false for a parent")
+		}
+		if !byName("Child").CanDelete {
+			t.Errorf("expected CanDelete true for an empty leaf")
+		}
+		if err := svc.DeleteBudget(userID, parent.ID); err != domain.ErrHasChildBudgets {
+			t.Errorf("expected ErrHasChildBudgets, got %v", err)
+		}
+		if err := svc.DeleteBudget(userID, byName("Child").ID); err != nil {
+			t.Fatalf("expected no error deleting the child, got %v", err)
+		}
+		if err := svc.DeleteBudget(userID, parent.ID); err != nil {
+			t.Errorf("expected parent deletable once childless, got %v", err)
 		}
 	})
 }

@@ -14,9 +14,8 @@ func NewUserRepository(db *sql.DB) *UserRepository {
 }
 
 func (r *UserRepository) GetUserByUsername(username string) (domain.User, error) {
-	var u domain.User
-	query := `SELECT id, username, password_hash FROM users WHERE username = $1`
-	err := r.db.QueryRow(query, username).Scan(&u.ID, &u.Username, &u.PasswordHash)
+	query := `SELECT ` + userColumns + ` FROM users WHERE username = $1`
+	u, err := scanUser(r.db.QueryRow(query, username))
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return domain.User{}, domain.ErrUserNotFound
@@ -34,14 +33,36 @@ func (r *UserRepository) SaveUser(u domain.User) error {
 }
 
 func (r *UserRepository) GetUserByID(userID int) (domain.User, error) {
-	var u domain.User
-	query := `SELECT id, username, password_hash FROM users WHERE id = $1`
-	err := r.db.QueryRow(query, userID).Scan(&u.ID, &u.Username, &u.PasswordHash)
+	query := `SELECT ` + userColumns + ` FROM users WHERE id = $1`
+	u, err := scanUser(r.db.QueryRow(query, userID))
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return domain.User{}, domain.ErrUserNotFound
 		}
 		return domain.User{}, err
 	}
+	return u, nil
+}
+
+func (r *UserRepository) UpdateRetirementYear(userID int, year *int) error {
+	res, err := r.db.Exec(`UPDATE users SET retirement_year = $2 WHERE id = $1`, userID, nullableInt(year))
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return domain.ErrUserNotFound
+	}
+	return nil
+}
+
+const userColumns = "id, username, password_hash, retirement_year"
+
+func scanUser(row rowScanner) (domain.User, error) {
+	var u domain.User
+	var retirementYear sql.NullInt64
+	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &retirementYear); err != nil {
+		return domain.User{}, err
+	}
+	u.RetirementYear = intFromNullable(retirementYear)
 	return u, nil
 }

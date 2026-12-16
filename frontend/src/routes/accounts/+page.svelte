@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import AccountDialog from '$lib/components/AccountDialog.svelte';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
+	import RefreshIcon from '$lib/components/icons/RefreshIcon.svelte';
 	import { formatCurrency } from '$lib/utils';
 	import type { Account, Depot } from '$lib/types';
 
@@ -44,6 +45,28 @@
 		message = `${isNew ? 'Added' : 'Saved'} "${name}".`;
 	}
 
+	let recalculating = $state(false);
+	let errorMessage = $state('');
+
+	// Repair tool: rebuilds every wallet balance from its transactions and debts.
+	async function recalculateBalances() {
+		if (!confirm('Recalculate all wallet balances from the transactions and debts?')) return;
+		message = '';
+		errorMessage = '';
+		recalculating = true;
+		try {
+			const res = await fetch('/api/wallets/recalculate', { method: 'POST' });
+			if (!res.ok) {
+				errorMessage = `Could not recalculate the balances: ${await res.text()}`;
+				return;
+			}
+			await invalidateAll();
+			message = 'Recalculated all wallet balances.';
+		} finally {
+			recalculating = false;
+		}
+	}
+
 	async function handleDeleted(name: string) {
 		await invalidateAll();
 		message = `Deleted "${name}".`;
@@ -61,11 +84,27 @@
 			· Depots <strong>{formatCurrency(depotTotal)}</strong>
 			· Total <strong>{formatCurrency(walletTotal + depotTotal)}</strong>
 		</span>
-		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add account</button>
+		<div class="toolbar-actions">
+			<button
+				type="button"
+				class="recalc-btn"
+				disabled={recalculating}
+				aria-busy={recalculating}
+				title="Recalculate wallet balances from the transactions"
+				aria-label="Recalculate wallet balances"
+				onclick={recalculateBalances}
+			>
+				<RefreshIcon />
+			</button>
+			<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add account</button>
+		</div>
 	</header>
 
 	{#if message}
 		<p class="message" role="status">{message}</p>
+	{/if}
+	{#if errorMessage}
+		<p class="error-message" role="alert">{errorMessage}</p>
 	{/if}
 
 	{#if accounts.length > 0}
@@ -146,6 +185,29 @@
 		color: var(--pico-muted-color);
 	}
 
+	.toolbar-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.recalc-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2rem;
+		height: 2rem;
+		margin: 0;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: var(--pico-muted-color);
+	}
+
+	.recalc-btn:hover:not(:disabled) {
+		color: var(--pico-primary);
+	}
+
 	.add-btn {
 		width: auto;
 		margin: 0;
@@ -154,6 +216,10 @@
 
 	.message {
 		color: var(--pico-ins-color);
+	}
+
+	.error-message {
+		color: var(--pico-del-color);
 	}
 
 	.tiles {

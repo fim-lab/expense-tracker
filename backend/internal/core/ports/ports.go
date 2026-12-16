@@ -1,6 +1,8 @@
 package ports
 
 import (
+	"time"
+
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 )
 
@@ -28,6 +30,9 @@ type BudgetService interface {
 	CreateBudgetTransfer(userID, fromBudgetID, toBudgetID, amount int) error
 	SetBudgetVisibility(userID, id int, visible bool) error
 	RecalculateBudgetBalances(userID int) ([]domain.Budget, error)
+	// GetBudgetInsights covers the budget and all its sub-budgets; months is
+	// how many months, the current one included, the monthly breakdown has.
+	GetBudgetInsights(userID, id int, now time.Time, months int) (domain.BudgetInsights, error)
 }
 
 type BudgetGroupService interface {
@@ -50,6 +55,8 @@ type WalletService interface {
 type UserService interface {
 	Authenticate(username, password string) (domain.User, error)
 	GetUserByID(userID int) (domain.User, error)
+	// SetRetirementYear stores the user's planned retirement year; nil clears it.
+	SetRetirementYear(userID int, year *int) error
 }
 
 type SessionService interface {
@@ -139,6 +146,7 @@ type UserRepository interface {
 	GetUserByUsername(username string) (domain.User, error)
 	GetUserByID(userID int) (domain.User, error)
 	SaveUser(u domain.User) error
+	UpdateRetirementYear(userID int, year *int) error
 }
 
 type SessionRepository interface {

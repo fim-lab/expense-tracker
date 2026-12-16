@@ -46,3 +46,43 @@ func TestAuthentication(t *testing.T) {
 		}
 	})
 }
+
+func TestSetRetirementYear(t *testing.T) {
+	repos := memory.NewCleanRepositories()
+	svc := NewUserService(repos.UserRepository())
+	repos.UserRepository().SaveUser(domain.User{ID: 7, Username: "bob", PasswordHash: "x"})
+
+	t.Run("Stores and clears the year", func(t *testing.T) {
+		year := 2055
+		if err := svc.SetRetirementYear(7, &year); err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		year = 1 // the stored value must not follow the caller's variable
+		u, _ := svc.GetUserByID(7)
+		if u.RetirementYear == nil || *u.RetirementYear != 2055 {
+			t.Errorf("expected 2055, got %v", u.RetirementYear)
+		}
+		if err := svc.SetRetirementYear(7, nil); err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		u, _ = svc.GetUserByID(7)
+		if u.RetirementYear != nil {
+			t.Errorf("expected the year cleared, got %d", *u.RetirementYear)
+		}
+	})
+
+	t.Run("Rejects implausible years", func(t *testing.T) {
+		for _, y := range []int{1949, 2151} {
+			if err := svc.SetRetirementYear(7, &y); err != domain.ErrInvalidRetirementYear {
+				t.Errorf("%d: expected ErrInvalidRetirementYear, got %v", y, err)
+			}
+		}
+	})
+
+	t.Run("Unknown user", func(t *testing.T) {
+		year := 2060
+		if err := svc.SetRetirementYear(99, &year); err != domain.ErrUserNotFound {
+			t.Errorf("expected ErrUserNotFound, got %v", err)
+		}
+	})
+}

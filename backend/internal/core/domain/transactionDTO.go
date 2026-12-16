@@ -18,10 +18,25 @@ type TransactionSearchCriteria struct {
 	FromDate   *time.Time
 	UntilDate  *time.Time
 	BudgetID   *int
-	WalletID   *int
-	Type       *TransactionType
-	Page       int
-	PageSize   int
+	// BudgetIDs, when set, replaces BudgetID: the service fills it with the
+	// budget and all its sub-budgets.
+	BudgetIDs []int
+	WalletID  *int
+	Type      *TransactionType
+	Page      int
+	PageSize  int
+}
+
+// BudgetFilter is the set of budget ids a transaction must be booked on, or
+// nil for no budget filter.
+func (c TransactionSearchCriteria) BudgetFilter() []int {
+	if len(c.BudgetIDs) > 0 {
+		return c.BudgetIDs
+	}
+	if c.BudgetID != nil {
+		return []int{*c.BudgetID}
+	}
+	return nil
 }
 
 type PaginatedTransactions struct {

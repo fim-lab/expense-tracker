@@ -35,6 +35,22 @@ export interface TransactionDTO {
 	isPending: boolean;
 }
 
+/** GET /api/budgets/{id}/insights: the budget and all its sub-budgets. */
+export interface BudgetInsights {
+	budgetId: number;
+	transactionCount: number;
+	/** Sum of all expenses, positive. */
+	totalSpentInCents: number;
+	averagePerMonthInCents: number;
+	/** "2026-03": month of the oldest transaction, null when there is none. */
+	firstMonth: string | null;
+	/** Monthly limit of the budget plus its sub-budgets. */
+	limitCents: number;
+	/** Oldest first, the current month last. */
+	months: { month: string; spentInCents: number }[];
+	recent: TransactionDTO[];
+}
+
 export interface PaginatedTransactions {
 	transactions: TransactionDTO[];
 	total: number;
@@ -55,6 +71,9 @@ export interface Wallet {
 
 export interface User {
 	id: number;
+	username: string;
+	/** Year the user plans to retire, null when not set. */
+	retirementYear: number | null;
 }
 
 export interface Budget {
@@ -65,6 +84,12 @@ export interface Budget {
 	balanceCents: number;
 	canDelete: boolean;
 	groupId?: number | null;
+	/** Budgets form a tree; null for a top-level budget. */
+	parentId?: number | null;
+	/** "#rrggbb" */
+	color: string;
+	/** Key into BUDGET_ICONS (lib/budgetIcons.ts). */
+	icon: string;
 	visible: boolean;
 	isEditing?: boolean;
 	newName?: string;

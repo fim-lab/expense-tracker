@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
@@ -163,11 +164,8 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 			continue
 		}
 
-		if criteria.BudgetID != nil {
-			if t.BudgetID == nil {
-				continue
-			}
-			if *t.BudgetID != *criteria.BudgetID {
+		if ids := criteria.BudgetFilter(); ids != nil {
+			if t.BudgetID == nil || !slices.Contains(ids, *t.BudgetID) {
 				continue
 			}
 		}
@@ -252,11 +250,8 @@ func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria d
 			continue
 		}
 
-		if criteria.BudgetID != nil {
-			if t.BudgetID == nil {
-				continue
-			}
-			if *t.BudgetID != *criteria.BudgetID {
+		if ids := criteria.BudgetFilter(); ids != nil {
+			if t.BudgetID == nil || !slices.Contains(ids, *t.BudgetID) {
 				continue
 			}
 		}
@@ -301,11 +296,8 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 			continue
 		}
 
-		if criteria.BudgetID != nil {
-			if t.BudgetID == nil {
-				continue
-			}
-			if *t.BudgetID != *criteria.BudgetID {
+		if ids := criteria.BudgetFilter(); ids != nil {
+			if t.BudgetID == nil || !slices.Contains(ids, *t.BudgetID) {
 				continue
 			}
 		}

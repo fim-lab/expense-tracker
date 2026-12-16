@@ -21,15 +21,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		return res.json();
 	};
 
-	const wallets = (await authedApiFetch('/wallets')) ?? [];
-	const depots = (await authedApiFetch('/depots')) ?? [];
-	const budgets = (await authedApiFetch('/budgets')) ?? [];
 	const stocks: Stock[] = (await authedApiFetch('/portfolio/owned-stocks')) ?? [];
 
-	return {
-		wallets,
-		depots,
-		budgets,
-		stocks
-	};
+	return { stocks };
 };
