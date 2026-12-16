@@ -6,10 +6,20 @@
 	import BudgetCard from '$lib/components/BudgetCard.svelte';
 	import TransactionCard from '$lib/components/TransactionCard.svelte';
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
-	import WealthGroupCard from '$lib/components/WealthGroupCard.svelte';
+	import DebtCard from '$lib/components/DebtCard.svelte';
+	import DepotCard from '$lib/components/DepotCard.svelte';
+	import PensionCard from '$lib/components/PensionCard.svelte';
+	import StatTile from '$lib/components/StatTile.svelte';
+	import WalletCard from '$lib/components/WalletCard.svelte';
+	import BanknoteIcon from '$lib/components/icons/BanknoteIcon.svelte';
+	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
+	import TrendDownIcon from '$lib/components/icons/TrendDownIcon.svelte';
+	import TrendUpIcon from '$lib/components/icons/TrendUpIcon.svelte';
+	import WalletIcon from '$lib/components/icons/WalletIcon.svelte';
 	import { debtTotals } from '$lib/debts';
 	import { buildBudgetTree } from '$lib/budgets';
-	import type { Budget, Debt, Depot, Wallet } from '$lib/types';
+	import { addMonths, dueBeforeInCents, formatDay, localToday } from '$lib/recurrence';
+	import type { Bill, Budget, Debt, Depot, Income, Wallet } from '$lib/types';
 
 	const hasWallets = $derived(page.data?.wallets?.length > 0);
 	const hasDepots = $derived(page.data?.depots?.length > 0);
@@ -29,14 +39,27 @@
 	// budget under a hidden parent is shown at the top level.
 	const budgetTree = $derived(buildBudgetTree(visibleBudgets));
 
-	const totalWealth = $derived(
-		(page.data?.wallets ?? []).reduce((sum: number, w: Wallet) => sum + w.balanceCents, 0) +
-			(page.data?.depots ?? []).reduce(
-				(sum: number, d: Depot) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0),
-				0
-			) +
-			debtNetInCents +
-			pensionTotalInCents
+	const cashInCents = $derived(
+		(page.data?.wallets ?? []).reduce((sum: number, w: Wallet) => sum + w.balanceCents, 0)
+	);
+	const depotsInCents = $derived(
+		(page.data?.depots ?? []).reduce(
+			(sum: number, d: Depot) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0),
+			0
+		)
+	);
+	const accountsInCents = $derived(cashInCents + depotsInCents);
+	const totalWealth = $derived(accountsInCents + debtNetInCents + pensionTotalInCents);
+
+	// Rolling month, overdue items included: the same figures as on the
+	// Income and Bills pages.
+	const monthFromToday = addMonths(localToday(), 1);
+	const dueUntil = `until ${formatDay(monthFromToday, 'numeric')}, overdue included`;
+	const incomingInCents = $derived(
+		dueBeforeInCents((page.data?.incomes ?? []) as Income[], monthFromToday)
+	);
+	const outgoingInCents = $derived(
+		dueBeforeInCents((page.data?.bills ?? []) as Bill[], monthFromToday)
 	);
 
 	async function deleteTransaction(id: number) {
@@ -78,6 +101,7 @@
 	});
 
 	let widgetsOpen = $state(false);
+	let accountsOpen = $state(false);
 
 	let dialogOpen = $state(false);
 	let editedId: number | null = $state(null);
@@ -88,19 +112,84 @@
 	}
 </script>
 
+{#snippet wealthIcon()}<LandmarkIcon />{/snippet}
+{#snippet accountsIcon()}<WalletIcon />{/snippet}
+{#snippet cashIcon()}<BanknoteIcon />{/snippet}
+{#snippet incomingIcon()}<TrendUpIcon />{/snippet}
+{#snippet outgoingIcon()}<TrendDownIcon />{/snippet}
+
+<section class="stats">
+	<StatTile
+		label="Wealth"
+		amountInCents={totalWealth}
+		icon={wealthIcon}
+		title="Accounts, open debts and pensions"
+	/>
+	<StatTile
+		label="Accounts"
+		amountInCents={accountsInCents}
+		icon={accountsIcon}
+		tone="secondary"
+		href={resolve('/accounts')}
+		title="Wallets and depots"
+	/>
+	<StatTile
+		label="Cash"
+		amountInCents={cashInCents}
+		icon={cashIcon}
+		tone="secondary"
+		href={resolve('/accounts')}
+		title="All wallets"
+	/>
+	<StatTile
+		label="Incoming"
+		amountInCents={incomingInCents}
+		icon={incomingIcon}
+		tone="green"
+		note="next month"
+		href={resolve('/income')}
+		title={`Income due ${dueUntil}`}
+	/>
+	<StatTile
+		label="Outgoing"
+		amountInCents={outgoingInCents}
+		icon={outgoingIcon}
+		tone="red"
+		note="next month"
+		href={resolve('/bills')}
+		title={`Bills due ${dueUntil}`}
+	/>
+</section>
+
 <div class="grid">
 	<aside>
 		{#if hasWallets || hasDepots || hasDebts || hasPensions}
-			<WealthGroupCard
-				totalWealthCents={totalWealth}
-				wallets={page.data.wallets}
-				depots={page.data.depots}
-				{hasDebts}
-				{debtNetInCents}
-				{hasPensions}
-				{pensionTotalInCents}
-				{walletName}
-			/>
+			<button
+				type="button"
+				class="mobile-toggle"
+				aria-expanded={accountsOpen}
+				onclick={() => (accountsOpen = !accountsOpen)}
+			>
+				<span class="caret">{accountsOpen ? '▾' : '▸'}</span> Accounts
+			</button>
+			<div class="collapsible" class:collapsed={!accountsOpen}>
+				{#each page.data.wallets as wallet (wallet.id)}
+					<WalletCard {wallet} />
+				{/each}
+				{#each page.data.depots as depot (depot.id)}
+					<DepotCard
+						{depot}
+						href={resolve('/depots/[id]', { id: String(depot.id) })}
+						subtitle={walletName(depot.walletId)}
+					/>
+				{/each}
+				{#if hasDebts}
+					<DebtCard amountInCents={debtNetInCents} />
+				{/if}
+				{#if hasPensions}
+					<PensionCard amountInCents={pensionTotalInCents} />
+				{/if}
+			</div>
 		{/if}
 		{#if hasBudgets || hasWallets || hasDepots || hasDebts}
 			<button
@@ -149,6 +238,13 @@
 />
 
 <style>
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		gap: 0.75rem;
+		margin-bottom: var(--pico-block-spacing-vertical);
+	}
+
 	.all-link {
 		font-size: 0.875rem;
 	}
@@ -178,6 +274,16 @@
 
 		.collapsible.collapsed {
 			display: none;
+		}
+
+		.stats {
+			grid-template-columns: 1fr 1fr;
+			gap: 0.5rem;
+		}
+
+		/* Wealth on its own line, the other four in pairs below it. */
+		.stats > :global(:first-child) {
+			grid-column: 1 / -1;
 		}
 	}
 </style>
