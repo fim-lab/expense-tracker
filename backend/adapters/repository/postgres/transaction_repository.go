@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 )
@@ -265,10 +266,14 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		args = append(args, *criteria.UntilDate)
 		argID++
 	}
-	if criteria.BudgetID != nil {
-		whereClause += fmt.Sprintf(" AND t.budget_id = $%d", argID)
-		args = append(args, *criteria.BudgetID)
-		argID++
+	if ids := criteria.BudgetFilter(); ids != nil {
+		placeholders := make([]string, len(ids))
+		for i, id := range ids {
+			placeholders[i] = fmt.Sprintf("$%d", argID)
+			args = append(args, id)
+			argID++
+		}
+		whereClause += " AND t.budget_id IN (" + strings.Join(placeholders, ", ") + ")"
 	}
 	if criteria.WalletID != nil {
 		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)
@@ -337,10 +342,14 @@ func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria d
 		args = append(args, *criteria.UntilDate)
 		argID++
 	}
-	if criteria.BudgetID != nil {
-		whereClause += fmt.Sprintf(" AND t.budget_id = $%d", argID)
-		args = append(args, *criteria.BudgetID)
-		argID++
+	if ids := criteria.BudgetFilter(); ids != nil {
+		placeholders := make([]string, len(ids))
+		for i, id := range ids {
+			placeholders[i] = fmt.Sprintf("$%d", argID)
+			args = append(args, id)
+			argID++
+		}
+		whereClause += " AND t.budget_id IN (" + strings.Join(placeholders, ", ") + ")"
 	}
 	if criteria.WalletID != nil {
 		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)
@@ -381,10 +390,14 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 		args = append(args, *criteria.UntilDate)
 		argID++
 	}
-	if criteria.BudgetID != nil {
-		whereClause += fmt.Sprintf(" AND t.budget_id = $%d", argID)
-		args = append(args, *criteria.BudgetID)
-		argID++
+	if ids := criteria.BudgetFilter(); ids != nil {
+		placeholders := make([]string, len(ids))
+		for i, id := range ids {
+			placeholders[i] = fmt.Sprintf("$%d", argID)
+			args = append(args, id)
+			argID++
+		}
+		whereClause += " AND t.budget_id IN (" + strings.Join(placeholders, ", ") + ")"
 	}
 	if criteria.WalletID != nil {
 		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)

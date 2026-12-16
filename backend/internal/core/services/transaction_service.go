@@ -107,6 +107,16 @@ func (s *transactionService) Search(userID int, criteria domain.TransactionSearc
 		criteria.PageSize = 100
 	}
 
+	// Filtering on a budget includes its sub-budgets, as its figures on the
+	// budgets page do.
+	if criteria.BudgetID != nil && len(criteria.BudgetIDs) == 0 {
+		budgets, err := s.budgetRepo.FindBudgetsByUser(userID)
+		if err != nil {
+			return nil, err
+		}
+		criteria.BudgetIDs = budgetSubtreeIDs(budgets, *criteria.BudgetID)
+	}
+
 	transactions, err := s.transactionRepo.SearchTransactions(userID, criteria)
 	if err != nil {
 		return nil, err

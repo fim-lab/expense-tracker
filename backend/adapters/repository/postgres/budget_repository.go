@@ -17,38 +17,40 @@ func NewBudgetRepository(db *sql.DB) *BudgetRepository {
 }
 
 func (r *BudgetRepository) SaveBudget(b domain.Budget) error {
-	query := `INSERT INTO budgets (user_id, name, limit_cents, group_id)
-	          VALUES ($1, $2, $3, $4)`
-	_, err := r.db.Exec(query, b.UserID, b.Name, b.LimitCents, nullableInt(b.GroupID))
+	if b.Color == "" {
+		b.Color = domain.DefaultBudgetColor
+	}
+	if b.Icon == "" {
+		b.Icon = domain.DefaultBudgetIcon
+	}
+	query := `INSERT INTO budgets (user_id, name, limit_cents, group_id, parent_id, color, icon)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7)`
+	_, err := r.db.Exec(query, b.UserID, b.Name, b.LimitCents, nullableInt(b.GroupID), nullableInt(b.ParentID), b.Color, b.Icon)
 	return err
 }
 
 func (r *BudgetRepository) UpdateBudget(b domain.Budget) error {
 	query := `
 		UPDATE budgets
-		SET name = $2, limit_cents = $3, group_id = $4
+		SET name = $2, limit_cents = $3, group_id = $4, parent_id = $5, color = $6, icon = $7
 	    WHERE id = $1`
-	_, err := r.db.Exec(query, b.ID, b.Name, b.LimitCents, nullableInt(b.GroupID))
+	_, err := r.db.Exec(query, b.ID, b.Name, b.LimitCents, nullableInt(b.GroupID), nullableInt(b.ParentID), b.Color, b.Icon)
 	return err
 }
 
 func (r *BudgetRepository) GetBudgetByID(id int) (domain.Budget, error) {
-	var b domain.Budget
-	var groupID sql.NullInt64
-	err := r.db.QueryRow("SELECT id, user_id, name, limit_cents, balance_cents, group_id, visible FROM budgets WHERE id = $1", id).
-		Scan(&b.ID, &b.UserID, &b.Name, &b.LimitCents, &b.BalanceCents, &groupID, &b.Visible)
+	b, err := scanBudget(r.db.QueryRow("SELECT "+budgetColumns+" FROM budgets WHERE id = $1", id))
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return domain.Budget{}, domain.ErrMissingBudget
 		}
 		return domain.Budget{}, err
 	}
-	b.GroupID = intFromNullable(groupID)
 	return b, nil
 }
 
 func (r *BudgetRepository) FindBudgetsByUser(userID int) ([]domain.Budget, error) {
-	rows, err := r.db.Query("SELECT id, user_id, name, limit_cents, balance_cents, group_id, visible FROM budgets WHERE user_id = $1 ORDER BY id ASC", userID)
+	rows, err := r.db.Query("SELECT "+budgetColumns+" FROM budgets WHERE user_id = $1 ORDER BY id ASC", userID)
 	if err != nil {
 		return nil, err
 	}
@@ -56,12 +58,10 @@ func (r *BudgetRepository) FindBudgetsByUser(userID int) ([]domain.Budget, error
 
 	var res []domain.Budget
 	for rows.Next() {
-		var b domain.Budget
-		var groupID sql.NullInt64
-		if err := rows.Scan(&b.ID, &b.UserID, &b.Name, &b.LimitCents, &b.BalanceCents, &groupID, &b.Visible); err != nil {
+		b, err := scanBudget(rows)
+		if err != nil {
 			return nil, err
 		}
-		b.GroupID = intFromNullable(groupID)
 		res = append(res, b)
 	}
 	return res, nil
@@ -85,7 +85,7 @@ func (r *BudgetRepository) RecalculateBudgetBalances(userID int) ([]domain.Budge
 			GROUP BY b2.id
 		) sub
 		WHERE b.id = sub.budget_id
-		RETURNING b.id, b.user_id, b.name, b.limit_cents, b.balance_cents, b.group_id, b.visible
+		RETURNING b.id, b.user_id, b.name, b.limit_cents, b.balance_cents, b.group_id, b.parent_id, b.color, b.icon, b.visible
 	`
 	rows, err := r.db.Query(query, userID)
 	if err != nil {
@@ -95,12 +95,10 @@ func (r *BudgetRepository) RecalculateBudgetBalances(userID int) ([]domain.Budge
 
 	var res []domain.Budget
 	for rows.Next() {
-		var b domain.Budget
-		var groupID sql.NullInt64
-		if err := rows.Scan(&b.ID, &b.UserID, &b.Name, &b.LimitCents, &b.BalanceCents, &groupID, &b.Visible); err != nil {
+		b, err := scanBudget(rows)
+		if err != nil {
 			return nil, err
 		}
-		b.GroupID = intFromNullable(groupID)
 		res = append(res, b)
 	}
 	if err := rows.Err(); err != nil {
@@ -145,6 +143,24 @@ func (r *BudgetRepository) DeleteBudget(id int) error {
 func (r *BudgetRepository) DeleteAllByUser(userID int) error {
 	_, err := r.db.Exec("DELETE FROM budgets WHERE user_id = $1", userID)
 	return err
+}
+
+const budgetColumns = "id, user_id, name, limit_cents, balance_cents, group_id, parent_id, color, icon, visible"
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// scanBudget reads one row in budgetColumns order.
+func scanBudget(row rowScanner) (domain.Budget, error) {
+	var b domain.Budget
+	var groupID, parentID sql.NullInt64
+	if err := row.Scan(&b.ID, &b.UserID, &b.Name, &b.LimitCents, &b.BalanceCents, &groupID, &parentID, &b.Color, &b.Icon, &b.Visible); err != nil {
+		return domain.Budget{}, err
+	}
+	b.GroupID = intFromNullable(groupID)
+	b.ParentID = intFromNullable(parentID)
+	return b, nil
 }
 
 func nullableInt(v *int) sql.NullInt64 {

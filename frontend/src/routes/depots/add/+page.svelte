@@ -32,7 +32,7 @@
 		});
 
 		if (res.ok) {
-			goto(resolve('/settings/wallets'));
+			goto(resolve('/accounts'));
 		} else {
 			alert('Failed to save depot');
 			isSubmitting = false;

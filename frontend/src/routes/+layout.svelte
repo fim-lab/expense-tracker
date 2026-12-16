@@ -12,9 +12,10 @@
 
 	const links = [
 		{ href: '/', label: 'Dashboard', exact: true },
+		{ href: '/transactions', label: 'Transactions', exact: true },
 		// Depots are opened from their tile on Accounts.
 		{ href: '/accounts', label: 'Accounts', exact: false, also: ['/depots'] },
-		{ href: '/transactions', label: 'Transactions', exact: true },
+		{ href: '/budgets', label: 'Budgets', exact: false },
 		{ href: '/income', label: 'Income', exact: false },
 		{ href: '/bills', label: 'Bills', exact: false },
 		{ href: '/wallets/transfer', label: 'Transfer', exact: true },

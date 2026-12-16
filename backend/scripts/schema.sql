@@ -25,6 +25,11 @@ CREATE TABLE IF NOT EXISTS budgets (
     limit_cents BIGINT NOT NULL,
     balance_cents BIGINT NOT NULL DEFAULT 0,
     group_id INT REFERENCES budget_groups(id) ON DELETE SET NULL,
+    -- Budgets form a tree; the service refuses deleting a parent, SET NULL only
+    -- keeps a bulk delete (DeleteAllByUser) from tripping over the order.
+    parent_id INT REFERENCES budgets(id) ON DELETE SET NULL,
+    color TEXT NOT NULL DEFAULT '#64748b',
+    icon TEXT NOT NULL DEFAULT 'tag',
     visible BOOLEAN NOT NULL DEFAULT TRUE,
     UNIQUE(user_id, name)
 );
@@ -146,6 +151,7 @@ CREATE INDEX IF NOT EXISTS idx_transactions_budget_id ON transactions(budget_id)
 CREATE INDEX IF NOT EXISTS idx_budgets_user_id ON budgets(user_id);
 CREATE INDEX IF NOT EXISTS idx_budget_groups_user_id ON budget_groups(user_id);
 CREATE INDEX IF NOT EXISTS idx_budgets_group_id ON budgets(group_id);
+CREATE INDEX IF NOT EXISTS idx_budgets_parent_id ON budgets(parent_id);
 CREATE INDEX IF NOT EXISTS idx_wallets_user_id ON wallets(user_id);
 CREATE INDEX IF NOT EXISTS idx_depots_user_id ON depots(user_id);
 CREATE INDEX IF NOT EXISTS idx_trades_depot_id ON trades(depot_id);

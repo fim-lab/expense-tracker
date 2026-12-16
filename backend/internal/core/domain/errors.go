@@ -41,4 +41,8 @@ var (
 	ErrDebtNotFound         = errors.New("debt not found or unauthorized")
 	ErrInvalidDebtDirection = errors.New("debt direction must be OWED_TO_ME or OWED_BY_ME")
 	ErrUsedByDebt           = errors.New("cannot delete: still used by an open debt")
+	ErrInvalidBudgetParent  = errors.New("a budget cannot be its own parent or the child of one of its children")
+	ErrHasChildBudgets      = errors.New("cannot delete: still has child budgets")
+	ErrInvalidBudgetColor   = errors.New("color must be a hex value like #1a2b3c")
+	ErrInvalidBudgetIcon    = errors.New("icon is not valid")
 )

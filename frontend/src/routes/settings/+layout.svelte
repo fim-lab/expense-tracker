@@ -7,12 +7,10 @@
 	<aside class="container">
 		<nav>
 			<ul>
-				<li><a href={resolve('/settings/budgets')}>Budgets</a></li>
-				<li><a href={resolve('/settings/wallets')}>Wallets & Depots</a></li>
+				<li><a href={resolve('/settings/stocks')}>Stocks</a></li>
 				{#if data.showImport}
 					<li><a href={resolve('/settings/import')}>Import</a></li>
 				{/if}
-				<li><a href={resolve('/settings/appearance')}>Appearance</a></li>
 				<li>
 					<a href={resolve('/settings/delete-data')} style="color: var(--pico-color-red-600);"
 						>Delete Data</a

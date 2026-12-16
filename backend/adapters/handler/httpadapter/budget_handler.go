@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 	"github.com/fim-lab/expense-tracker/internal/core/ports"
@@ -60,7 +61,13 @@ func (h *BudgetHandler) CreateBudget(w http.ResponseWriter, r *http.Request) {
 	err = h.service.CreateBudget(userID, budget)
 	if err != nil {
 		log.Printf("Error creating budget: %v", err)
-		http.Error(w, "Error creating budget", http.StatusInternalServerError)
+		switch err {
+		case domain.ErrMissingBudget, domain.ErrInvalidAmount, domain.ErrBudgetNotFound,
+			domain.ErrInvalidBudgetParent, domain.ErrInvalidBudgetColor, domain.ErrInvalidBudgetIcon:
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		default:
+			http.Error(w, "Error creating budget", http.StatusInternalServerError)
+		}
 		return
 	}
 
@@ -126,7 +133,7 @@ func (h *BudgetHandler) DeleteBudget(w http.ResponseWriter, r *http.Request) {
 	err = h.service.DeleteBudget(userID, id)
 	if err != nil {
 		log.Printf("Error deleting budget: %v", err)
-		if errors.Is(err, domain.ErrNotEmpty) || errors.Is(err, domain.ErrUsedByIncome) {
+		if errors.Is(err, domain.ErrNotEmpty) || errors.Is(err, domain.ErrUsedByIncome) || errors.Is(err, domain.ErrHasChildBudgets) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -266,7 +273,8 @@ func (h *BudgetHandler) UpdateBudget(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("Error updating budget %d for user %d: %v", id, userID, err)
 		switch err {
-		case domain.ErrBudgetNotFound, domain.ErrMissingBudget, domain.ErrInvalidAmount:
+		case domain.ErrBudgetNotFound, domain.ErrMissingBudget, domain.ErrMissingDescription, domain.ErrInvalidAmount,
+			domain.ErrInvalidBudgetParent, domain.ErrInvalidBudgetColor, domain.ErrInvalidBudgetIcon:
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		case domain.ErrUnauthorized:
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -277,4 +285,37 @@ func (h *BudgetHandler) UpdateBudget(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// GetBudgetInsights serves the detail panel of the budgets page: counts and
+// totals over the budget and its sub-budgets plus the last six months.
+func (h *BudgetHandler) GetBudgetInsights(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("userID").(int)
+	if !ok {
+		http.Error(w, "Unauthorized: Invalid user ID session", http.StatusUnauthorized)
+		return
+	}
+
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Id is not valid", http.StatusBadRequest)
+		return
+	}
+
+	insights, err := h.service.GetBudgetInsights(userID, id, time.Now(), 6)
+	if err != nil {
+		log.Printf("Error fetching insights for budget %d for user %d: %v", id, userID, err)
+		switch err {
+		case domain.ErrBudgetNotFound, domain.ErrMissingBudget:
+			http.Error(w, err.Error(), http.StatusNotFound)
+		case domain.ErrUnauthorized:
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		default:
+			http.Error(w, "Could not fetch budget insights", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(insights)
 }
