@@ -12,7 +12,7 @@ func TestImportTransactions(t *testing.T) {
 	repos := memory.NewCleanRepositories()
 	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository())
 	stockSvc := NewStockService(repos.StockRepository(), repos.TradeRepository(), nil)
-	importSvc := NewImportService(repos.UserRepository(), repos.BudgetRepository(), repos.BudgetGroupRepository(), repos.WalletRepository(), repos.DepotRepository(), repos.TransactionRepository(), repos.TradeRepository(), repos.BillRepository(), repos.IncomeRepository(), stockSvc)
+	importSvc := NewImportService(repos.UserRepository(), repos.BudgetRepository(), repos.BudgetGroupRepository(), repos.WalletRepository(), repos.DepotRepository(), repos.TransactionRepository(), repos.TradeRepository(), repos.BillRepository(), repos.IncomeRepository(), repos.DebtRepository(), stockSvc)
 
 	userID := 1
 	repos.UserRepository().SaveUser(domain.User{ID: userID, Username: "test"})
@@ -106,6 +106,7 @@ func TestImportTransactions_TradesAndSpecialCases(t *testing.T) {
 		f.repos.TradeRepository(),
 		f.repos.BillRepository(),
 		f.repos.IncomeRepository(),
+		f.repos.DebtRepository(),
 		f.stockSvc,
 	)
 	if err := f.repos.UserRepository().SaveUser(domain.User{ID: f.userID, Username: "test"}); err != nil {
@@ -170,32 +171,28 @@ func TestImportTransactions_TradesAndSpecialCases(t *testing.T) {
 	if err != nil {
 		t.Fatalf("could not read transactions: %v", err)
 	}
-	if len(dtos) != 3 {
-		t.Fatalf("expected 3 transactions, got %d", len(dtos))
+	if len(dtos) != 2 {
+		t.Fatalf("expected 2 transactions (the debt is imported as a debt), got %d", len(dtos))
 	}
-
-	var shareID int
 	for _, dto := range dtos {
 		if dto.Description == "Share" {
-			shareID = dto.ID
-			if dto.BudgetName != "" {
-				t.Errorf("expected 'Übertrag' to import with no budget, got %q", dto.BudgetName)
-			}
+			t.Errorf("expected the Share debt not to be imported as a transaction")
 		}
 		if dto.AmountInCents <= 0 {
 			t.Errorf("expected imported amounts to always be positive, got %d for %q", dto.AmountInCents, dto.Description)
 		}
 	}
-	if shareID == 0 {
-		t.Fatalf("could not find the Share transaction")
-	}
 
-	share, err := f.txSvc.GetTransactionByID(f.userID, shareID)
+	debts, err := f.repos.DebtRepository().FindDebtsByUser(f.userID)
 	if err != nil {
-		t.Fatalf("could not read the Share transaction: %v", err)
+		t.Fatalf("could not read debts: %v", err)
 	}
-	if share.IsDebt == nil || !*share.IsDebt {
-		t.Errorf("expected the Share transaction to keep isDebt=true")
+	if len(debts) != 1 {
+		t.Fatalf("expected 1 debt, got %d", len(debts))
+	}
+	share := debts[0]
+	if share.Description != "Share" || share.AmountInCents != 1030 || share.Direction != domain.DebtOwedToMe || share.WalletID != f.walletID {
+		t.Errorf("expected the lent Share to import as a 10.30 debt owed to the user on the main wallet, got %+v", share)
 	}
 }
 
@@ -211,6 +208,7 @@ func TestDeleteAllUserDataRemovesTrades(t *testing.T) {
 		f.repos.TradeRepository(),
 		f.repos.BillRepository(),
 		f.repos.IncomeRepository(),
+		f.repos.DebtRepository(),
 		f.stockSvc,
 	)
 	if err := f.repos.UserRepository().SaveUser(domain.User{ID: f.userID, Username: "test"}); err != nil {

@@ -11,14 +11,15 @@
 		wallets,
 		depots,
 		hasDebts,
-		debtSumInCents,
+		debtNetInCents,
 		walletName
 	}: {
 		totalWealthCents: number;
 		wallets: Wallet[];
 		depots: Depot[];
 		hasDebts: boolean;
-		debtSumInCents: number;
+		/** Owed to the user minus owed by the user. */
+		debtNetInCents: number;
 		walletName: (walletId: number) => string;
 	} = $props();
 
@@ -45,7 +46,7 @@
 			<DepotCard {depot} href="/depots/{depot.id}" subtitle={walletName(depot.walletId)} />
 		{/each}
 		{#if hasDebts}
-			<DebtCard amountInCents={debtSumInCents} />
+			<DebtCard amountInCents={debtNetInCents} />
 		{/if}
 	</div>
 {/if}

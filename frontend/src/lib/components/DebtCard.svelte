@@ -2,18 +2,14 @@
 	import { formatCurrency } from '$lib/utils';
 	import { resolve } from '$app/paths';
 
-	let { amountInCents } = $props();
-
-	// Opens the Transactions page filtered to this debt.
-	const href = $derived(`${resolve('/transactions')}?debt=${'true'}`);
+	/** The net of the open debts: owed to the user minus owed by the user. */
+	let { amountInCents }: { amountInCents: number } = $props();
 </script>
 
-<!-- The path goes through resolve(); the rule rejects an appended query string. -->
-<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a {href} class="card">
+<a href={resolve('/debts')} class="card">
 	<div class="card-info">
 		<p class="card-title">
-			Debt
+			Debts
 			<span class="card-amount">{formatCurrency(amountInCents)}</span>
 		</p>
 	</div>

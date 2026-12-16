@@ -126,7 +126,7 @@ func (h *WalletHandler) DeleteWallet(w http.ResponseWriter, r *http.Request) {
 	err = h.service.DeleteWallet(userID, id)
 	if err != nil {
 		log.Printf("Error deleting wallet: %v", err)
-		if errors.Is(err, domain.ErrNotEmpty) || errors.Is(err, domain.ErrUsedByIncome) {
+		if errors.Is(err, domain.ErrNotEmpty) || errors.Is(err, domain.ErrUsedByIncome) || errors.Is(err, domain.ErrUsedByDebt) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}

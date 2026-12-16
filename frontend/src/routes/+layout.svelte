@@ -7,21 +7,29 @@
 	import LogoutIcon from '$lib/components/icons/LogoutIcon.svelte';
 	import MenuIcon from '$lib/components/icons/MenuIcon.svelte';
 	import CloseIcon from '$lib/components/icons/CloseIcon.svelte';
+	import { onMount } from 'svelte';
+	import { enableDateWheel } from '$lib/dateWheel';
 
 	const links = [
 		{ href: '/', label: 'Dashboard', exact: true },
-		{ href: '/accounts', label: 'Accounts', exact: false },
+		// Depots are opened from their tile on Accounts.
+		{ href: '/accounts', label: 'Accounts', exact: false, also: ['/depots'] },
 		{ href: '/transactions', label: 'Transactions', exact: true },
 		{ href: '/income', label: 'Income', exact: false },
 		{ href: '/bills', label: 'Bills', exact: false },
 		{ href: '/wallets/transfer', label: 'Transfer', exact: true },
-		{ href: '/depots', label: 'Depots', exact: false },
+		{ href: '/debts', label: 'Debts', exact: false },
 		{ href: '/settings', label: 'Settings', exact: false }
 	] as const;
 
-	function isActive(href: string, exact: boolean): boolean {
-		const path = page.url.pathname;
+	function matches(path: string, href: string, exact: boolean): boolean {
 		return exact ? path === href : path === href || path.startsWith(href + '/');
+	}
+
+	function isActive(link: (typeof links)[number]): boolean {
+		const path = page.url.pathname;
+		const also: readonly string[] = 'also' in link ? link.also : [];
+		return [link.href, ...also].some((href) => matches(path, href, link.exact));
 	}
 
 	async function handleLogout() {
@@ -61,6 +69,9 @@
 		if (event.key === 'Escape') menuOpen = false;
 	}
 
+	// Mouse wheel over a focused date field steps its day (see dateWheel.ts).
+	onMount(enableDateWheel);
+
 	let { children } = $props();
 </script>
 
@@ -98,10 +109,7 @@
 				<ul class="nav-links">
 					{#each links as link (link.href)}
 						<li>
-							<a
-								href={resolve(link.href)}
-								aria-current={isActive(link.href, link.exact) ? 'page' : undefined}
-							>
+							<a href={resolve(link.href)} aria-current={isActive(link) ? 'page' : undefined}>
 								{link.label}
 							</a>
 						</li>

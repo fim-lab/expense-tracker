@@ -55,6 +55,7 @@ type importService struct {
 	tradeRepo       ports.TradeRepository
 	billRepo        ports.BillRepository
 	incomeRepo      ports.IncomeRepository
+	debtRepo        ports.DebtRepository
 	stockService    ports.StockService
 }
 
@@ -68,6 +69,7 @@ func NewImportService(
 	tradeRepo ports.TradeRepository,
 	billRepo ports.BillRepository,
 	incomeRepo ports.IncomeRepository,
+	debtRepo ports.DebtRepository,
 	stockService ports.StockService,
 ) ports.ImportService {
 	return &importService{
@@ -80,6 +82,7 @@ func NewImportService(
 		tradeRepo:       tradeRepo,
 		billRepo:        billRepo,
 		incomeRepo:      incomeRepo,
+		debtRepo:        debtRepo,
 		stockService:    stockService,
 	}
 }
@@ -95,6 +98,10 @@ func (s *importService) DeleteAllUserData(userID int) error {
 
 	if err := s.incomeRepo.DeleteAllByUser(userID); err != nil {
 		return fmt.Errorf("failed to delete incomes: %w", err)
+	}
+
+	if err := s.debtRepo.DeleteAllByUser(userID); err != nil {
+		return fmt.Errorf("failed to delete debts: %w", err)
 	}
 
 	if err := s.tradeRepo.DeleteAllByUser(userID); err != nil {
@@ -288,7 +295,29 @@ func (s *importService) ImportData(userID int, data domain.FullImportData) error
 			amount = -amount
 		}
 
-		isDebt := importTx.IsDebt
+		if importTx.IsDebt {
+			// A lent amount left the wallet (expense), a borrowed one came in.
+			direction := domain.DebtOwedByMe
+			if txType == domain.Expense {
+				direction = domain.DebtOwedToMe
+			}
+			debt := domain.Debt{
+				UserID:        userID,
+				Description:   importTx.Description,
+				WalletID:      walletID,
+				AmountInCents: amount,
+				Direction:     direction,
+			}
+			debt.Normalize()
+			if err := debt.Validate(); err != nil {
+				return fmt.Errorf("invalid debt %q: %w", importTx.Description, err)
+			}
+			if _, err := s.debtRepo.SaveDebt(debt); err != nil {
+				return fmt.Errorf("failed to save debt: %w", err)
+			}
+			continue
+		}
+
 		isPending := importTx.IsPending
 		t := domain.Transaction{
 			UserID:        userID,
@@ -297,7 +326,6 @@ func (s *importService) ImportData(userID int, data domain.FullImportData) error
 			AmountInCents: amount,
 			Type:          txType,
 			IsPending:     &isPending,
-			IsDebt:        &isDebt,
 			WalletID:      walletID,
 		}
 

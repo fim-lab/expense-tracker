@@ -43,7 +43,7 @@ func main() {
 	sessionService := services.NewSessionService(repos.SessionRepository())
 	budgetService := services.NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
 	budgetGroupService := services.NewBudgetGroupService(repos.BudgetGroupRepository())
-	walletService := services.NewWalletService(repos.WalletRepository(), repos.TransactionRepository(), repos.IncomeRepository())
+	walletService := services.NewWalletService(repos.WalletRepository(), repos.TransactionRepository(), repos.IncomeRepository(), repos.DebtRepository())
 	priceFetcher := stockprice.NewHTTPPriceFetcher(os.Getenv("STOCK_PRICE_URL_TEMPLATE"))
 	stockService := services.NewStockService(repos.StockRepository(), repos.TradeRepository(), priceFetcher)
 	depotService := services.NewDepotService(repos.DepotRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.TradeRepository(), stockService)
@@ -52,6 +52,7 @@ func main() {
 	portfolioService := services.NewPortfolioService(repos.TradeRepository(), depotService, stockService)
 	billService := services.NewBillService(repos.BillRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
 	incomeService := services.NewIncomeService(repos.IncomeRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
+	debtService := services.NewDebtService(repos.DebtRepository(), repos.WalletRepository())
 	importService := services.NewImportService(
 		repos.UserRepository(),
 		repos.BudgetRepository(),
@@ -62,6 +63,7 @@ func main() {
 		repos.TradeRepository(),
 		repos.BillRepository(),
 		repos.IncomeRepository(),
+		repos.DebtRepository(),
 		stockService,
 	)
 
@@ -71,7 +73,7 @@ func main() {
 
 	// Mount routers
 	router.Mount("/auth", authRouter(&userService, &sessionService))
-	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &importService, &stockService))
+	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &debtService, &importService, &stockService))
 
 	log.Printf("Start Server on port %s in %s mode", DefaultPort, env)
 	if err := http.ListenAndServe(":"+DefaultPort, router); err != nil {
@@ -88,7 +90,7 @@ func authRouter(userService *ports.UserService, sessionService *ports.SessionSer
 	return r
 }
 
-func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, importService *ports.ImportService, stockService *ports.StockService) http.Handler {
+func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, debtService *ports.DebtService, importService *ports.ImportService, stockService *ports.StockService) http.Handler {
 	r := chi.NewRouter()
 
 	// Middleware
@@ -111,6 +113,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	userHandler := httpadapter.NewUserHandler(userService)
 	billHandler := httpadapter.NewBillHandler(*billService)
 	incomeHandler := httpadapter.NewIncomeHandler(*incomeService)
+	debtHandler := httpadapter.NewDebtHandler(*debtService)
 	stockHandler := httpadapter.NewStockHandler(*stockService)
 
 	// Routes
@@ -177,6 +180,12 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Delete("/incomes/{id}", incomeHandler.DeleteIncome)
 	r.Post("/incomes/{id}/earn", incomeHandler.EarnIncome)
 	r.Post("/incomes/{id}/skip", incomeHandler.SkipIncome)
+
+	r.Get("/debts", debtHandler.GetDebts)
+	r.Get("/debts/{id}", debtHandler.GetDebt)
+	r.Post("/debts", debtHandler.CreateDebt)
+	r.Put("/debts/{id}", debtHandler.UpdateDebt)
+	r.Delete("/debts/{id}", debtHandler.DeleteDebt)
 
 	r.Get("/stocks", stockHandler.GetStocks)
 	r.Post("/stocks", stockHandler.CreateStock)

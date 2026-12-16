@@ -133,7 +133,6 @@ func (s *incomeService) EarnIncome(userID int, id int) (domain.RecurringIncome, 
 	for _, share := range income.Shares {
 		budgetID := share.BudgetID
 		isPending := false
-		isDebt := false
 		transactions = append(transactions, domain.Transaction{
 			Date:          date,
 			BudgetID:      &budgetID,
@@ -142,7 +141,6 @@ func (s *incomeService) EarnIncome(userID int, id int) (domain.RecurringIncome, 
 			AmountInCents: share.AmountInCents,
 			Type:          domain.Income,
 			IsPending:     &isPending,
-			IsDebt:        &isDebt,
 		})
 	}
 	transactionIDs, err := s.transactionService.CreateTransactions(userID, transactions)

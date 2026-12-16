@@ -11,10 +11,11 @@ type walletService struct {
 	walletRepo      ports.WalletRepository
 	transactionRepo ports.TransactionRepository
 	incomeRepo      ports.IncomeRepository
+	debtRepo        ports.DebtRepository
 }
 
-func NewWalletService(walletRepo ports.WalletRepository, transactionRepo ports.TransactionRepository, incomeRepo ports.IncomeRepository) ports.WalletService {
-	return &walletService{walletRepo: walletRepo, transactionRepo: transactionRepo, incomeRepo: incomeRepo}
+func NewWalletService(walletRepo ports.WalletRepository, transactionRepo ports.TransactionRepository, incomeRepo ports.IncomeRepository, debtRepo ports.DebtRepository) ports.WalletService {
+	return &walletService{walletRepo: walletRepo, transactionRepo: transactionRepo, incomeRepo: incomeRepo, debtRepo: debtRepo}
 }
 
 func (s *walletService) CreateWallet(userID int, b domain.Wallet) error {
@@ -127,12 +128,19 @@ func (s *walletService) DeleteWallet(userID int, id int) error {
 	if incomeCount > 0 {
 		return domain.ErrUsedByIncome
 	}
+	debtCount, err := s.debtRepo.CountDebtsByWalletID(id)
+	if err != nil {
+		return err
+	}
+	if debtCount > 0 {
+		return domain.ErrUsedByDebt
+	}
 
 	return s.walletRepo.DeleteWallet(id)
 }
 
 // canDelete mirrors DeleteWallet: a wallet can only go when it is empty, has no
-// transactions and no recurring income uses it.
+// transactions and no recurring income or open debt uses it.
 func (s *walletService) canDelete(wallet domain.Wallet) (bool, error) {
 	if wallet.BalanceCents != 0 {
 		return false, nil
@@ -142,6 +150,10 @@ func (s *walletService) canDelete(wallet domain.Wallet) (bool, error) {
 		return false, err
 	}
 	count, err = s.incomeRepo.CountIncomesByWalletID(wallet.ID)
+	if err != nil || count > 0 {
+		return false, err
+	}
+	count, err = s.debtRepo.CountDebtsByWalletID(wallet.ID)
 	if err != nil || count > 0 {
 		return false, err
 	}

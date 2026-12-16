@@ -33,10 +33,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		transactions: [],
 		total: 0
 	};
-	const debtSummary = (await apiFetch('/transactions/search?debt=true&pageSize=1')) ?? {
-		total: 0,
-		sumInCents: 0
-	};
+	const debts = (await apiFetch('/debts')) || [];
 
 	return {
 		transactions: recent.transactions,
@@ -45,7 +42,6 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		depots,
 		budgets,
 		budgetGroups,
-		debtTotal: debtSummary.total,
-		debtSumInCents: debtSummary.sumInCents * -1 // -1, because if you lend someone money (expense/negative), that does effectively mean, you own more money than is in your pocket (so add it/positive)
+		debts
 	};
 };

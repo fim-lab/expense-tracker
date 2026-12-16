@@ -7,7 +7,6 @@ export interface TransactionSearchCriteria {
 	budget_id?: number;
 	wallet_id?: number;
 	type?: TransactionType;
-	debt?: boolean;
 	page?: number;
 	pageSize?: number;
 }
@@ -22,7 +21,6 @@ export interface Transaction {
 	amountInCents: number;
 	type: TransactionType;
 	isPending: boolean;
-	isDebt?: boolean | null;
 	tags?: string[];
 }
 
@@ -35,7 +33,6 @@ export interface TransactionDTO {
 	budgetName: string;
 	walletName: string;
 	isPending: boolean;
-	isDebt: boolean;
 }
 
 export interface PaginatedTransactions {
@@ -134,6 +131,20 @@ export interface Income extends Recurring {
 	description: string;
 	walletId: number;
 	shares: IncomeShare[];
+}
+
+/** OWED_TO_ME: money lent, it left the wallet. OWED_BY_ME: money borrowed, it came in. */
+export type DebtDirection = 'OWED_TO_ME' | 'OWED_BY_ME';
+
+export interface Debt {
+	id: number;
+	userId: number;
+	description: string;
+	walletId: number;
+	amountInCents: number;
+	direction: DebtDirection;
+	/** Optional; a calendar date pinned to 12:00 UTC. */
+	dueDate: string | null;
 }
 
 export type TradeType = 'BUY' | 'SELL';

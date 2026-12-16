@@ -128,12 +128,6 @@ func (h *TransactionHandler) SearchTransactions(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	if debtStr := query.Get("debt"); debtStr != "" {
-		if debt, err := strconv.ParseBool(debtStr); err == nil {
-			criteria.IsDebt = &debt
-		}
-	}
-
 	result, err := h.service.Search(userID, criteria)
 	if err != nil {
 		http.Error(w, "Failed to search transactions", http.StatusInternalServerError)
@@ -146,18 +140,12 @@ func (h *TransactionHandler) SearchTransactions(w http.ResponseWriter, r *http.R
 
 func (h *TransactionHandler) CreateTransaction(w http.ResponseWriter, r *http.Request) {
 	userID := r.Context().Value("userID").(int)
-	var req struct {
-		domain.Transaction
-		ShareInCents *int `json:"shareInCents,omitempty"`
-	}
-
-	err := json.NewDecoder(r.Body).Decode(&req)
+	var transaction domain.Transaction
+	err := json.NewDecoder(r.Body).Decode(&transaction)
 	if err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
-
-	transaction := req.Transaction
 	transaction.UserID = userID
 
 	_, err = h.service.CreateTransaction(userID, transaction)
@@ -168,13 +156,6 @@ func (h *TransactionHandler) CreateTransaction(w http.ResponseWriter, r *http.Re
 		}
 		http.Error(w, "Error creating transaction", http.StatusInternalServerError)
 		return
-	}
-
-	if req.ShareInCents != nil {
-		if err := h.service.AddToShareDebt(userID, *req.ShareInCents); err != nil {
-			http.Error(w, "Transaction saved, but failed to update Share debt: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
 	}
 
 	w.WriteHeader(http.StatusCreated)
