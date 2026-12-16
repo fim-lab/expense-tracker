@@ -27,9 +27,6 @@
 	let amount: number | null = $state(null);
 	let budgetId = $state(0);
 	let walletId = $state(0);
-	let isDebt = $state(false);
-	let isShared = $state(false);
-	let shareAmount: number | null = $state(null);
 	let errorMessage = $state('');
 	let loading = $state(false);
 	let saving = $state(false);
@@ -55,9 +52,6 @@
 		amount = tx ? tx.amountInCents / 100 : null;
 		budgetId = tx?.budgetId ?? 0;
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
-		isDebt = tx?.isDebt ?? false;
-		isShared = false;
-		shareAmount = null;
 	}
 
 	async function reset() {
@@ -95,17 +89,11 @@
 		open = false;
 	}
 
-	function toggleShared() {
-		// Splitting an expense means the other person owes their part back.
-		if (isShared && shareAmount === null && amount) shareAmount = -amount;
-	}
-
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		errorMessage = '';
 
 		const amountInCents = Math.round((amount ?? 0) * 100);
-		const shareInCents = isShared ? Math.round((shareAmount ?? 0) * 100) : null;
 
 		if (amountInCents <= 0) {
 			errorMessage = 'Amount must be greater than zero.';
@@ -115,12 +103,8 @@
 			errorMessage = 'Please select an account.';
 			return;
 		}
-		if (!isDebt && !budgetId) {
+		if (!budgetId) {
 			errorMessage = 'Please select a budget.';
-			return;
-		}
-		if (isShared && shareInCents === 0) {
-			errorMessage = 'Share cannot be zero.';
 			return;
 		}
 
@@ -129,13 +113,11 @@
 			description: description.trim(),
 			amountInCents,
 			walletId,
-			budgetId: isDebt ? null : budgetId,
+			budgetId,
 			type
 		};
-		// Debt, pending and tags are kept by the backend when left out of an update.
-		const payload = isNew
-			? { ...common, isPending: false, isDebt, tags: [], shareInCents }
-			: common;
+		// Pending and tags are kept by the backend when left out of an update.
+		const payload = isNew ? { ...common, isPending: false, tags: [] } : common;
 
 		saving = true;
 		try {
@@ -191,8 +173,8 @@
 				<div class="grid">
 					<label>
 						Budget
-						<select bind:value={budgetId} disabled={isDebt} required={!isDebt}>
-							<option value={0} disabled>{isDebt ? 'None (debt)' : 'Select budget'}</option>
+						<select bind:value={budgetId} required>
+							<option value={0} disabled>Select budget</option>
 							{#each budgetOptions as budget (budget.id)}
 								<option value={budget.id}>{budget.name}</option>
 							{/each}
@@ -207,39 +189,6 @@
 							{/each}
 						</select>
 					</label>
-				</div>
-
-				<div class="toggle-row">
-					<label title={isNew ? undefined : 'Cannot be changed after saving'}>
-						<input type="checkbox" bind:checked={isDebt} disabled={!isNew} />
-						Debt
-					</label>
-					{#if isNew}
-						<label>
-							<input type="checkbox" bind:checked={isShared} onchange={toggleShared} />
-							Shared
-						</label>
-						{#if isShared}
-							<div class="share-input">
-								<input
-									type="number"
-									step="0.01"
-									bind:value={shareAmount}
-									aria-label="Share (EUR)"
-									placeholder="Share (EUR)"
-								/>
-								<button
-									type="button"
-									class="secondary outline"
-									title="Switch sign"
-									aria-label="Switch sign"
-									onclick={() => (shareAmount = -(shareAmount ?? 0))}
-								>
-									±
-								</button>
-							</div>
-						{/if}
-					{/if}
 				</div>
 			</fieldset>
 
@@ -262,37 +211,6 @@
 		margin: 0;
 		padding: 0;
 		border: none;
-	}
-
-	.toggle-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1.5rem;
-		min-height: 2.75rem;
-	}
-
-	.toggle-row label {
-		margin: 0;
-		white-space: nowrap;
-	}
-
-	.share-input {
-		display: flex;
-		gap: 0.5rem;
-		flex: 1 1 10rem;
-		max-width: 14rem;
-	}
-
-	.share-input input,
-	.share-input button {
-		margin: 0;
-	}
-
-	.share-input button {
-		flex-shrink: 0;
-		width: 2.5rem;
-		padding: 0;
 	}
 
 	footer {

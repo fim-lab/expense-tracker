@@ -416,7 +416,7 @@ func TestIncomeService_BudgetAndWalletInUseCannotBeDeleted(t *testing.T) {
 	f := newIncomeFixture(t, day(2026, time.December, 15))
 	created := f.mustCreate(t, f.salary(1))
 	budgetSvc := NewBudgetService(f.repos.BudgetRepository(), f.repos.TransactionRepository(), f.repos.IncomeRepository())
-	walletSvc := NewWalletService(f.repos.WalletRepository(), f.repos.TransactionRepository(), f.repos.IncomeRepository())
+	walletSvc := NewWalletService(f.repos.WalletRepository(), f.repos.TransactionRepository(), f.repos.IncomeRepository(), f.repos.DebtRepository())
 
 	if err := budgetSvc.DeleteBudget(f.userID, f.carID); err != domain.ErrUsedByIncome {
 		t.Errorf("budget: expected ErrUsedByIncome, got %v", err)
@@ -455,6 +455,7 @@ func TestDeleteAllUserDataRemovesIncomes(t *testing.T) {
 		f.repos.TradeRepository(),
 		f.repos.BillRepository(),
 		f.repos.IncomeRepository(),
+		f.repos.DebtRepository(),
 		NewStockService(f.repos.StockRepository(), f.repos.TradeRepository(), nil),
 	)
 	if err := importSvc.DeleteAllUserData(f.userID); err != nil {

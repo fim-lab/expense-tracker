@@ -88,6 +88,9 @@ func (r *WalletRepository) RecalculateWalletBalances(userID int) ([]domain.Walle
 		}
 		sums[t.WalletID] += amount
 	}
+	for _, d := range r.repo.debts {
+		sums[d.WalletID] += d.WalletEffectInCents()
+	}
 
 	var res []domain.Wallet
 	for id, w := range r.repo.wallets {

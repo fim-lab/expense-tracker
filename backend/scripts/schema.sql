@@ -47,7 +47,6 @@ CREATE TABLE IF NOT EXISTS transactions (
     amount_in_cents BIGINT NOT NULL,
     type TEXT NOT NULL,
     is_pending BOOLEAN NOT NULL DEFAULT FALSE,
-    is_debt BOOLEAN DEFAULT FALSE,
     tags JSONB,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -126,6 +125,21 @@ CREATE TABLE IF NOT EXISTS income_shares (
     UNIQUE (income_id, budget_id)
 );
 
+-- Money lent (OWED_TO_ME) or borrowed (OWED_BY_ME) through a wallet. A debt
+-- is not a transaction, but it is part of the wallet's balance: the
+-- repository adjusts wallets.balance_cents on every insert, update and delete.
+-- A wallet with open debts cannot be deleted.
+CREATE TABLE IF NOT EXISTS debts (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE RESTRICT,
+    amount_in_cents BIGINT NOT NULL CHECK (amount_in_cents > 0),
+    direction TEXT NOT NULL CHECK (direction IN ('OWED_TO_ME', 'OWED_BY_ME')),
+    due_date DATE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_wallet_id ON transactions(wallet_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_budget_id ON transactions(budget_id);
@@ -139,3 +153,5 @@ CREATE INDEX IF NOT EXISTS idx_trades_stock_id ON trades(stock_id);
 CREATE INDEX IF NOT EXISTS idx_bills_user_id ON bills(user_id);
 CREATE INDEX IF NOT EXISTS idx_incomes_user_id ON incomes(user_id);
 CREATE INDEX IF NOT EXISTS idx_income_shares_budget_id ON income_shares(budget_id);
+CREATE INDEX IF NOT EXISTS idx_debts_user_id ON debts(user_id);
+CREATE INDEX IF NOT EXISTS idx_debts_wallet_id ON debts(wallet_id);

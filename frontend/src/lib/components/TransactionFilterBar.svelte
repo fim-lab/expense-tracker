@@ -16,9 +16,8 @@
 	const budgetId = $derived(params.get('budget_id') ?? '');
 	const walletId = $derived(params.get('wallet_id') ?? '');
 	const type = $derived(params.get('type') ?? '');
-	const debtOnly = $derived(params.get('debt') === 'true');
 
-	const FILTER_KEYS = ['q', 'from', 'until', 'budget_id', 'wallet_id', 'type', 'debt'];
+	const FILTER_KEYS = ['q', 'from', 'until', 'budget_id', 'wallet_id', 'type'];
 	const activeCount = $derived(FILTER_KEYS.filter((k) => params.get(k)).length);
 
 	const ranges = quickRanges();
@@ -102,8 +101,7 @@
 			until: undefined,
 			budget_id: undefined,
 			wallet_id: undefined,
-			type: undefined,
-			debt: undefined
+			type: undefined
 		});
 	}
 
@@ -217,15 +215,6 @@
 			<option value="EXPENSE">Expense</option>
 		</select>
 
-		<label class="debt">
-			<input
-				type="checkbox"
-				checked={debtOnly}
-				onchange={(e) => updateParams({ debt: e.currentTarget.checked ? true : undefined })}
-			/>
-			Debt only
-		</label>
-
 		{#if activeCount > 0}
 			<button type="button" class="clear secondary outline" onclick={clearFilters}>Clear</button>
 		{/if}
@@ -309,19 +298,6 @@
 	.range-menu ul button:hover {
 		background: var(--pico-secondary-background);
 		color: var(--pico-secondary-inverse);
-	}
-
-	.debt {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-		flex: 0 0 auto;
-		margin: 0;
-		white-space: nowrap;
-	}
-
-	.debt input {
-		margin: 0;
 	}
 
 	.clear {

@@ -114,7 +114,6 @@ func (s *billService) PayBill(userID int, id int) (domain.Bill, error) {
 
 	budgetID := bill.BudgetID
 	isPending := false
-	isDebt := false
 	today := s.now()
 	transaction := domain.Transaction{
 		Date:          domain.CalendarDate(today.Year(), today.Month(), today.Day()),
@@ -124,7 +123,6 @@ func (s *billService) PayBill(userID int, id int) (domain.Bill, error) {
 		AmountInCents: bill.AmountInCents,
 		Type:          domain.Expense,
 		IsPending:     &isPending,
-		IsDebt:        &isDebt,
 	}
 	transactionID, err := s.transactionService.CreateTransaction(userID, transaction)
 	if err != nil {

@@ -38,4 +38,7 @@ var (
 	ErrUsedByIncome         = errors.New("cannot delete: still used by a recurring income")
 	ErrMissingTicker        = errors.New("stock has no ticker set")
 	ErrPriceFetchFailed     = errors.New("could not fetch the current stock price")
+	ErrDebtNotFound         = errors.New("debt not found or unauthorized")
+	ErrInvalidDebtDirection = errors.New("debt direction must be OWED_TO_ME or OWED_BY_ME")
+	ErrUsedByDebt           = errors.New("cannot delete: still used by an open debt")
 )

@@ -2,15 +2,11 @@ package services
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 	"github.com/fim-lab/expense-tracker/internal/core/ports"
 )
-
-// this is hardcoded for now, definitely only viable in a single-user-setup. But good enough for now
-const shareTransactionDescription = "Shared"
 
 type transactionService struct {
 	transactionRepo ports.TransactionRepository
@@ -43,14 +39,9 @@ func (s *transactionService) CreateTransactions(userID int, ts []domain.Transact
 }
 
 // prepareNew applies the rules every new transaction goes through: it belongs
-// to the user, a debt has no budget, the wallet and budget are the user's and
-// the amount is positive.
+// to the user, the wallet and budget are the user's and the amount is positive.
 func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domain.Transaction, error) {
 	t.UserID = userID
-
-	if t.IsDebt != nil && *t.IsDebt {
-		t.BudgetID = nil
-	}
 
 	if err := s.checkWalletAndBudgetOwnership(userID, t); err != nil {
 		return domain.Transaction{}, err
@@ -150,17 +141,11 @@ func (s *transactionService) UpdateTransaction(userID int, t domain.Transaction)
 		return domain.ErrUnauthorized
 	}
 	t.UserID = userID
-	if t.IsDebt == nil {
-		t.IsDebt = existing.IsDebt
-	}
 	if t.IsPending == nil {
 		t.IsPending = existing.IsPending
 	}
 	if t.Tags == nil {
 		t.Tags = existing.Tags
-	}
-	if t.IsDebt != nil && *t.IsDebt {
-		t.BudgetID = nil
 	}
 	if err := s.checkWalletAndBudgetOwnership(userID, t); err != nil {
 		return err
@@ -191,57 +176,6 @@ func (s *transactionService) DeleteTransaction(userID int, id int) error {
 		return domain.ErrUnauthorized
 	}
 	return s.transactionRepo.DeleteTransaction(id)
-}
-
-func (s *transactionService) AddToShareDebt(userID int, deltaInCents int) error {
-	if deltaInCents == 0 {
-		return domain.ErrInvalidAmount
-	}
-
-	term := shareTransactionDescription
-	results, err := s.transactionRepo.SearchTransactions(userID, domain.TransactionSearchCriteria{
-		SearchTerm: &term,
-		Page:       1,
-		PageSize:   50,
-	})
-	if err != nil {
-		return err
-	}
-
-	matchID := 0
-	for _, r := range results {
-		if strings.EqualFold(r.Description, shareTransactionDescription) {
-			if matchID != 0 {
-				return domain.ErrTransactionNotFound
-			}
-			matchID = r.ID
-		}
-	}
-	if matchID == 0 {
-		return domain.ErrTransactionNotFound
-	}
-
-	existing, err := s.transactionRepo.GetTransactionByID(matchID)
-	if err != nil || existing.UserID != userID {
-		return domain.ErrUnauthorized
-	}
-
-	net := existing.AmountInCents
-	if existing.Type == domain.Expense {
-		net = -net
-	}
-	net += deltaInCents
-
-	if net <= 0 {
-		existing.Type = domain.Expense
-		existing.AmountInCents = -net
-	} else {
-		existing.Type = domain.Income
-		existing.AmountInCents = net
-	}
-	existing.Date = time.Now()
-
-	return s.UpdateTransaction(userID, existing)
 }
 
 func (s *transactionService) GetTransactionByID(userID int, id int) (domain.Transaction, error) {

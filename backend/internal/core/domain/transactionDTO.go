@@ -11,19 +11,17 @@ type TransactionDTO struct {
 	BudgetName    string          `json:"budgetName"`
 	WalletName    string          `json:"walletName"`
 	IsPending     bool            `json:"isPending"`
-	IsDebt        bool            `json:"isDebt"`
 }
 
 type TransactionSearchCriteria struct {
-	SearchTerm    *string
-	FromDate      *time.Time
-	UntilDate     *time.Time
-	BudgetID      *int
-	WalletID      *int
-	Type          *TransactionType
-	IsDebt        *bool
-	Page          int
-	PageSize      int
+	SearchTerm *string
+	FromDate   *time.Time
+	UntilDate  *time.Time
+	BudgetID   *int
+	WalletID   *int
+	Type       *TransactionType
+	Page       int
+	PageSize   int
 }
 
 type PaginatedTransactions struct {
@@ -43,7 +41,8 @@ type ImportTransaction struct {
 	AmountInCents int       `json:"amountInCents"`
 	Type          string    `json:"type"`
 	IsPending     bool      `json:"isPending"`
-	IsDebt        bool      `json:"isDebt"`
+	// IsDebt imports the transaction as a Debt instead.
+	IsDebt bool `json:"isDebt"`
 }
 
 type ImportBudget struct {

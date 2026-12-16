@@ -16,7 +16,6 @@ type TransactionService interface {
 	UpdateTransaction(userID int, t domain.Transaction) error
 	DeleteTransaction(userID int, id int) error
 	GetTransactionByID(userID int, id int) (domain.Transaction, error)
-	AddToShareDebt(userID int, amountInCents int) error
 }
 
 type BudgetService interface {
@@ -105,6 +104,18 @@ type IncomeService interface {
 	EarnIncome(userID int, id int) (domain.RecurringIncome, error)
 	// SkipIncome moves the income to its next due date without booking anything.
 	SkipIncome(userID int, id int) (domain.RecurringIncome, error)
+}
+
+type DebtService interface {
+	CreateDebt(userID int, d domain.Debt) (domain.Debt, error)
+	GetDebt(userID int, id int) (domain.Debt, error)
+	// GetDebts returns the user's debts, those with a due date first, soonest
+	// first.
+	GetDebts(userID int) ([]domain.Debt, error)
+	UpdateDebt(userID int, d domain.Debt) (domain.Debt, error)
+	// DeleteDebt settles the debt: its amount goes back to, or out of, its
+	// wallet.
+	DeleteDebt(userID int, id int) error
 }
 
 type ImportService interface {
@@ -244,6 +255,19 @@ type IncomeRepository interface {
 	CountIncomesByWalletID(walletID int) (int, error)
 }
 
+// DebtRepository stores debts and keeps wallet balances in step: saving,
+// updating and deleting a debt apply, swap and undo its WalletEffectInCents on
+// its wallet in the same write.
+type DebtRepository interface {
+	SaveDebt(d domain.Debt) (int, error)
+	GetDebtByID(id int) (domain.Debt, error)
+	FindDebtsByUser(userID int) ([]domain.Debt, error)
+	UpdateDebt(d domain.Debt) error
+	DeleteDebt(id int) error
+	DeleteAllByUser(userID int) error
+	CountDebtsByWalletID(walletID int) (int, error)
+}
+
 type Repositories interface {
 	UserRepository() UserRepository
 	SessionRepository() SessionRepository
@@ -255,5 +279,6 @@ type Repositories interface {
 	TradeRepository() TradeRepository
 	BillRepository() BillRepository
 	IncomeRepository() IncomeRepository
+	DebtRepository() DebtRepository
 	StockRepository() StockRepository
 }

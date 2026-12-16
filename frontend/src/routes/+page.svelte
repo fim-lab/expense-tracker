@@ -8,11 +8,17 @@
 	import TransactionCard from '$lib/components/TransactionCard.svelte';
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
 	import WealthGroupCard from '$lib/components/WealthGroupCard.svelte';
-	import type { Budget, BudgetGroup, Depot, Wallet } from '$lib/types';
+	import { debtTotals } from '$lib/debts';
+	import type { Budget, BudgetGroup, Debt, Depot, Wallet } from '$lib/types';
 
 	const hasWallets = $derived(page.data?.wallets?.length > 0);
 	const hasDepots = $derived(page.data?.depots?.length > 0);
-	const hasDebts = $derived((page.data?.debtTotal ?? 0) > 0);
+	const debts: Debt[] = $derived(page.data?.debts ?? []);
+	const hasDebts = $derived(debts.length > 0);
+	// Wallet balances already hold the money a debt moved; adding the net of
+	// the open debts counts what is still to come back, minus what is still
+	// to pay back.
+	const debtNetInCents = $derived(debtTotals(debts).netInCents);
 
 	const budgetGroups: BudgetGroup[] = $derived(page.data?.budgetGroups ?? []);
 	const visibleBudgets = $derived((page.data?.budgets ?? []).filter((b: Budget) => b.visible));
@@ -53,7 +59,7 @@
 				(sum: number, d: Depot) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0),
 				0
 			) +
-			(page.data?.debtSumInCents ?? 0)
+			debtNetInCents
 	);
 
 	async function deleteTransaction(id: number) {
@@ -113,7 +119,7 @@
 				wallets={page.data.wallets}
 				depots={page.data.depots}
 				{hasDebts}
-				debtSumInCents={page.data.debtSumInCents}
+				{debtNetInCents}
 				{walletName}
 			/>
 		{/if}

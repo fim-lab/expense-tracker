@@ -15,6 +15,7 @@
 		{ href: '/income', label: 'Income', exact: false },
 		{ href: '/bills', label: 'Bills', exact: false },
 		{ href: '/wallets/transfer', label: 'Transfer', exact: true },
+		{ href: '/debts', label: 'Debts', exact: false },
 		{ href: '/depots', label: 'Depots', exact: false },
 		{ href: '/settings', label: 'Settings', exact: false }
 	] as const;

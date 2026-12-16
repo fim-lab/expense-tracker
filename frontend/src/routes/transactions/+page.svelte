@@ -137,7 +137,6 @@
 							<td class="col-description" title={tx.description}>
 								{tx.description}
 								{#if tx.isPending}<small class="badge">pending</small>{/if}
-								{#if tx.isDebt}<small class="badge">debt</small>{/if}
 							</td>
 							<td class="col-budget" title={tx.budgetName}>{tx.budgetName}</td>
 							<td class="col-account" title={tx.walletName}>{tx.walletName}</td>

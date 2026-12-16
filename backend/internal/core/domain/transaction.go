@@ -19,6 +19,5 @@ type Transaction struct {
 	AmountInCents int             `json:"amountInCents"`
 	Type          TransactionType `json:"type"`
 	IsPending     *bool           `json:"isPending,omitempty"`
-	IsDebt        *bool           `json:"isDebt,omitempty"`
 	Tags          []string        `json:"tags,omitempty"`
 }
