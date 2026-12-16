@@ -4,7 +4,7 @@
 	import { DEFAULT_BUDGET_COLOR } from '$lib/budgetIcons';
 	import type { BudgetNode } from '$lib/budgets';
 	import BudgetIcon from '$lib/components/BudgetIcon.svelte';
-	import BudgetCard from '$lib/components/BudgetCard.svelte';
+	import BudgetRow from '$lib/components/BudgetRow.svelte';
 
 	let { node }: { node: BudgetNode } = $props();
 
@@ -36,7 +36,7 @@
 
 <div class="budget">
 	<div class="card" style:--budget-color={budget.color || DEFAULT_BUDGET_COLOR}>
-		<BudgetIcon icon={budget.icon} color={budget.color} size={1.75} />
+		<BudgetIcon icon={budget.icon} color={budget.color} size={1.5} />
 		<div class="card-info">
 			<p class="card-title">
 				<!-- The path goes through resolve(); the rule rejects an appended query string. -->
@@ -81,7 +81,7 @@
 	{#if hasChildren && expanded}
 		<div class="children">
 			{#each node.children as child (child.budget.id)}
-				<BudgetCard node={child} />
+				<BudgetRow node={child} />
 			{/each}
 		</div>
 	{/if}
@@ -93,12 +93,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
-		padding: 0.5rem 0.75rem;
-		margin-bottom: 0.5rem;
-		background: var(--pico-card-background-color);
-		border-radius: var(--pico-border-radius);
-		box-shadow: var(--pico-card-box-shadow);
-		border-left: 4px solid var(--budget-color);
+		padding: 0.4375rem 0;
 		/* The part of the bar above the limit: the budget color, darker on a
 		   light surface and lighter on a dark one. */
 		--over-color: color-mix(in srgb, var(--budget-color) 60%, #000);
@@ -119,8 +114,9 @@
 		justify-content: space-between;
 		gap: 0.5rem;
 		margin-bottom: 0.3rem;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 		font-weight: 600;
+		line-height: 1.25;
 	}
 
 	/* The whole card is the link's target; the toggle sits above it. */
@@ -149,9 +145,10 @@
 
 	.card-amount {
 		flex-shrink: 0;
+		color: var(--pico-muted-color);
 		font-weight: normal;
-		font-size: 0.8125rem;
-		font-family: ui-monospace, SFMono-Regular, monospace;
+		font-size: 0.75rem;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.card-amount.negative {
@@ -209,8 +206,8 @@
 	}
 
 	.children {
-		margin: -0.125rem 0 0.5rem 0.75rem;
-		padding-left: 0.5rem;
+		margin: 0 0 0.25rem 0.75rem;
+		padding-left: 0.75rem;
 		border-left: 1px solid var(--pico-muted-border-color);
 	}
 </style>
