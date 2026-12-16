@@ -239,6 +239,7 @@
 
 	.tile-gain {
 		font-size: 0.5em;
+		font-weight: 600;
 		color: var(--pico-muted-color);
 		white-space: nowrap;
 	}
