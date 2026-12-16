@@ -69,13 +69,7 @@
 			...bills.map((b) => ({ key: `b${b.id}`, kind: 'bill' as const, item: b })),
 			...incomes.map((i) => ({ key: `i${i.id}`, kind: 'income' as const, item: i }))
 		]
-			.map((e) => ({
-				...e,
-				day: dueDayOf(e.item),
-				meta: [e.kind === 'income' ? 'Income' : 'Bill', walletName(e.item.walletId)]
-					.filter(Boolean)
-					.join(', ')
-			}))
+			.map((e) => ({ ...e, day: dueDayOf(e.item) }))
 			.filter((e) => e.day < monthFromToday)
 			.sort((a, b) => a.day.localeCompare(b.day) || a.key.localeCompare(b.key))
 	);
@@ -183,6 +177,22 @@
 
 <div class="panels">
 	<div class="column wide">
+		<div class="budgets">
+			<DashboardPanel title="Budgets" links={[{ href: resolve('/budgets'), label: 'Details' }]}>
+				{#if budgetTree.length > 0}
+					<div class="budget-grid">
+						{#each budgetTree as node (node.budget.id)}
+							<BudgetRow {node} />
+						{/each}
+					</div>
+				{:else}
+					<p class="empty">
+						No budgets to show. <a href={resolve('/budgets')}>Set one up</a>.
+					</p>
+				{/if}
+			</DashboardPanel>
+		</div>
+
 		<div class="transactions">
 			<DashboardPanel
 				title="Recent transactions"
@@ -204,45 +214,6 @@
 					<button type="button" class="secondary outline small" onclick={importTestData}
 						>Import test data</button
 					>
-				{/if}
-			</DashboardPanel>
-		</div>
-
-		<div class="coming-up">
-			<DashboardPanel
-				title="Coming up"
-				links={[
-					{ href: resolve('/income'), label: 'Income' },
-					{ href: resolve('/bills'), label: 'Bills' }
-				]}
-			>
-				{#if comingUp.length > 0}
-					<ul class="list">
-						{#each comingUp.slice(0, COMING_UP) as entry (entry.key)}
-							{@const overdue = entry.day < today}
-							<li class="due" class:income={entry.kind === 'income'}>
-								<time class="date" class:overdue datetime={entry.day}>
-									{formatDay(entry.day, 'numeric')}
-								</time>
-								<span class="due-text">
-									<span class="due-name">{entry.item.description}</span>
-									<span class="due-meta"
-										>{entry.meta}{#if overdue}, <span class="overdue">overdue</span>{/if}</span
-									>
-								</span>
-								<span class="due-amount"
-									>{entry.kind === 'income' ? '+' : '−'}{formatCurrency(
-										entry.item.amountInCents
-									)}</span
-								>
-							</li>
-						{/each}
-					</ul>
-					{#if comingUp.length > COMING_UP}
-						<p class="more">{comingUp.length - COMING_UP} more due this month</p>
-					{/if}
-				{:else}
-					<p class="empty">Nothing due until {formatDay(monthFromToday, 'numeric')}.</p>
 				{/if}
 			</DashboardPanel>
 		</div>
@@ -299,16 +270,42 @@
 			</DashboardPanel>
 		</div>
 
-		<div class="budgets">
-			<DashboardPanel title="Budgets" links={[{ href: resolve('/budgets'), label: 'Details' }]}>
-				{#if budgetTree.length > 0}
-					{#each budgetTree as node (node.budget.id)}
-						<BudgetRow {node} />
-					{/each}
+		<div class="coming-up">
+			<DashboardPanel
+				title="Coming up"
+				links={[
+					{ href: resolve('/income'), label: 'Income' },
+					{ href: resolve('/bills'), label: 'Bills' }
+				]}
+			>
+				{#if comingUp.length > 0}
+					<ul class="list">
+						{#each comingUp.slice(0, COMING_UP) as entry (entry.key)}
+							{@const overdue = entry.day < today}
+							<li class="due" class:income={entry.kind === 'income'}>
+								<time
+									class="date"
+									class:overdue
+									datetime={entry.day}
+									title={overdue ? 'Overdue' : undefined}
+									>{formatDay(entry.day, '2-digit')}{#if overdue}<span class="visually-hidden"
+											>, overdue</span
+										>{/if}</time
+								>
+								<span class="due-name">{entry.item.description}</span>
+								<span class="due-amount"
+									>{entry.kind === 'income' ? '+' : '−'}{formatCurrency(
+										entry.item.amountInCents
+									)}</span
+								>
+							</li>
+						{/each}
+					</ul>
+					{#if comingUp.length > COMING_UP}
+						<p class="more">{comingUp.length - COMING_UP} more due this month</p>
+					{/if}
 				{:else}
-					<p class="empty">
-						No budgets to show. <a href={resolve('/budgets')}>Set one up</a>.
-					</p>
+					<p class="empty">Nothing due until {formatDay(monthFromToday, 'numeric')}.</p>
 				{/if}
 			</DashboardPanel>
 		</div>
@@ -378,21 +375,19 @@
 
 	.date {
 		flex-shrink: 0;
-		width: 5.25rem;
 		color: var(--pico-muted-color);
 		font-size: 0.8125rem;
 		font-variant-numeric: tabular-nums;
 	}
 
-	.due-text {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		min-width: 0;
-		line-height: 1.3;
+	.date.overdue {
+		color: var(--pico-del-color);
+		font-weight: 600;
 	}
 
 	.due-name {
+		flex: 1;
+		min-width: 0;
 		overflow: hidden;
 		font-size: 0.875rem;
 		font-weight: 600;
@@ -400,13 +395,21 @@
 		white-space: nowrap;
 	}
 
-	.due-meta {
-		color: var(--pico-muted-color);
-		font-size: 0.75rem;
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
-	.overdue {
-		color: var(--pico-del-color);
+	/* Budgets get the wide column: side by side once there is room for two. */
+	.budget-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+		column-gap: 2rem;
+		align-items: start;
 	}
 
 	.due-amount {
@@ -422,7 +425,7 @@
 	}
 
 	/* One column: the columns dissolve so the panels can be reordered, the
-	   accounts first and the transactions right after them. */
+	   accounts first and the budgets right after them. */
 	@media (max-width: 900px) {
 		.panels {
 			display: flex;
@@ -439,11 +442,11 @@
 			order: 1;
 		}
 
-		.transactions {
+		.budgets {
 			order: 2;
 		}
 
-		.budgets {
+		.transactions {
 			order: 3;
 		}
 
