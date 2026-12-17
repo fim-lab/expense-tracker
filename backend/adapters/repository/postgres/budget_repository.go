@@ -23,18 +23,18 @@ func (r *BudgetRepository) SaveBudget(b domain.Budget) error {
 	if b.Icon == "" {
 		b.Icon = domain.DefaultBudgetIcon
 	}
-	query := `INSERT INTO budgets (user_id, name, limit_cents, group_id, parent_id, color, icon)
-	          VALUES ($1, $2, $3, $4, $5, $6, $7)`
-	_, err := r.db.Exec(query, b.UserID, b.Name, b.LimitCents, nullableInt(b.GroupID), nullableInt(b.ParentID), b.Color, b.Icon)
+	query := `INSERT INTO budgets (user_id, name, limit_cents, group_id, parent_id, color, icon, sort_order)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+	_, err := r.db.Exec(query, b.UserID, b.Name, b.LimitCents, nullableInt(b.GroupID), nullableInt(b.ParentID), b.Color, b.Icon, b.SortOrder)
 	return err
 }
 
 func (r *BudgetRepository) UpdateBudget(b domain.Budget) error {
 	query := `
 		UPDATE budgets
-		SET name = $2, limit_cents = $3, group_id = $4, parent_id = $5, color = $6, icon = $7
+		SET name = $2, limit_cents = $3, group_id = $4, parent_id = $5, color = $6, icon = $7, sort_order = $8
 	    WHERE id = $1`
-	_, err := r.db.Exec(query, b.ID, b.Name, b.LimitCents, nullableInt(b.GroupID), nullableInt(b.ParentID), b.Color, b.Icon)
+	_, err := r.db.Exec(query, b.ID, b.Name, b.LimitCents, nullableInt(b.GroupID), nullableInt(b.ParentID), b.Color, b.Icon, b.SortOrder)
 	return err
 }
 
@@ -72,6 +72,21 @@ func (r *BudgetRepository) SetBudgetVisibility(id int, visible bool) error {
 	return err
 }
 
+// SetBudgetOrder writes all positions in one SQL transaction.
+func (r *BudgetRepository) SetBudgetOrder(ids []int) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return fmt.Errorf("could not start transaction: %w", err)
+	}
+	defer tx.Rollback()
+	for i, id := range ids {
+		if _, err := tx.Exec("UPDATE budgets SET sort_order = $1 WHERE id = $2", i, id); err != nil {
+			return fmt.Errorf("failed to set the order of budget %d: %w", id, err)
+		}
+	}
+	return tx.Commit()
+}
+
 func (r *BudgetRepository) RecalculateBudgetBalances(userID int) ([]domain.Budget, error) {
 	query := `
 		UPDATE budgets b
@@ -85,7 +100,7 @@ func (r *BudgetRepository) RecalculateBudgetBalances(userID int) ([]domain.Budge
 			GROUP BY b2.id
 		) sub
 		WHERE b.id = sub.budget_id
-		RETURNING b.id, b.user_id, b.name, b.limit_cents, b.balance_cents, b.group_id, b.parent_id, b.color, b.icon, b.visible
+		RETURNING b.id, b.user_id, b.name, b.limit_cents, b.balance_cents, b.group_id, b.parent_id, b.color, b.icon, b.visible, b.sort_order
 	`
 	rows, err := r.db.Query(query, userID)
 	if err != nil {
@@ -145,7 +160,7 @@ func (r *BudgetRepository) DeleteAllByUser(userID int) error {
 	return err
 }
 
-const budgetColumns = "id, user_id, name, limit_cents, balance_cents, group_id, parent_id, color, icon, visible"
+const budgetColumns = "id, user_id, name, limit_cents, balance_cents, group_id, parent_id, color, icon, visible, sort_order"
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -155,7 +170,7 @@ type rowScanner interface {
 func scanBudget(row rowScanner) (domain.Budget, error) {
 	var b domain.Budget
 	var groupID, parentID sql.NullInt64
-	if err := row.Scan(&b.ID, &b.UserID, &b.Name, &b.LimitCents, &b.BalanceCents, &groupID, &parentID, &b.Color, &b.Icon, &b.Visible); err != nil {
+	if err := row.Scan(&b.ID, &b.UserID, &b.Name, &b.LimitCents, &b.BalanceCents, &groupID, &parentID, &b.Color, &b.Icon, &b.Visible, &b.SortOrder); err != nil {
 		return domain.Budget{}, err
 	}
 	b.GroupID = intFromNullable(groupID)

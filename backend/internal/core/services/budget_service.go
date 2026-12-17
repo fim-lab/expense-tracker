@@ -34,6 +34,12 @@ func (s *budgetService) CreateBudget(userID int, b domain.Budget) error {
 		return err
 	}
 
+	order, err := s.nextSortOrder(userID, b.ParentID)
+	if err != nil {
+		return err
+	}
+	b.SortOrder = order
+
 	return s.budgetRepo.SaveBudget(b)
 }
 
@@ -150,7 +156,59 @@ func (s *budgetService) UpdateBudget(userID int, budget domain.Budget) error {
 		return err
 	}
 
+	// The order is changed only by ReorderBudgets; a budget moved under
+	// another parent goes to the end of its new siblings.
+	budget.SortOrder = existingBudget.SortOrder
+	if !sameParent(existingBudget.ParentID, budget.ParentID) {
+		if budget.SortOrder, err = s.nextSortOrder(userID, budget.ParentID); err != nil {
+			return err
+		}
+	}
+
 	return s.budgetRepo.UpdateBudget(budget)
+}
+
+func (s *budgetService) ReorderBudgets(userID int, budgetIDs []int) error {
+	ids := domain.UniqueIDs(budgetIDs)
+	if len(ids) == 0 {
+		return nil
+	}
+	var parentID *int
+	for i, id := range ids {
+		b, err := s.budgetRepo.GetBudgetByID(id)
+		if err != nil || b.UserID != userID {
+			return domain.ErrBudgetNotFound
+		}
+		if i == 0 {
+			parentID = b.ParentID
+		} else if !sameParent(parentID, b.ParentID) {
+			return domain.ErrInvalidBudgetOrder
+		}
+	}
+	return s.budgetRepo.SetBudgetOrder(ids)
+}
+
+// nextSortOrder is one past the highest SortOrder among the budgets under
+// parentID, so a new child goes last.
+func (s *budgetService) nextSortOrder(userID int, parentID *int) (int, error) {
+	budgets, err := s.budgetRepo.FindBudgetsByUser(userID)
+	if err != nil {
+		return 0, err
+	}
+	next := 0
+	for _, b := range budgets {
+		if sameParent(b.ParentID, parentID) && b.SortOrder >= next {
+			next = b.SortOrder + 1
+		}
+	}
+	return next, nil
+}
+
+func sameParent(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 
 func (s *budgetService) SetBudgetVisibility(userID, id int, visible bool) error {

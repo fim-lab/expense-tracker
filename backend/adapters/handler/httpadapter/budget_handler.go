@@ -144,6 +144,33 @@ func (h *BudgetHandler) DeleteBudget(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ReorderBudgets takes {"budgetIds": [...]}: sibling budgets in their new order.
+func (h *BudgetHandler) ReorderBudgets(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("userID").(int)
+	if !ok {
+		http.Error(w, "Unauthorized: Invalid user ID session", http.StatusUnauthorized)
+		return
+	}
+	var req struct {
+		BudgetIDs []int `json:"budgetIds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if err := h.service.ReorderBudgets(userID, req.BudgetIDs); err != nil {
+		log.Printf("Error reordering budgets for user %d: %v", userID, err)
+		switch err {
+		case domain.ErrBudgetNotFound, domain.ErrInvalidBudgetOrder:
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		default:
+			http.Error(w, "Could not reorder budgets", http.StatusInternalServerError)
+		}
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *BudgetHandler) SetBudgetVisibility(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value("userID").(int)
 	if !ok {

@@ -110,6 +110,8 @@ export interface Budget {
 	/** Key into BUDGET_ICONS (lib/budgetIcons.ts). */
 	icon: string;
 	visible: boolean;
+	/** Position among the budgets with the same parent; ties sort by name. */
+	sortOrder?: number;
 	isEditing?: boolean;
 	newName?: string;
 	newLimitEuros?: number;

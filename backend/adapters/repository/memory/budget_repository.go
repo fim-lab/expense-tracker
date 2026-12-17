@@ -97,6 +97,7 @@ func (r *BudgetRepository) UpdateBudget(b domain.Budget) error {
 	existingBudget.ParentID = b.ParentID
 	existingBudget.Color = b.Color
 	existingBudget.Icon = b.Icon
+	existingBudget.SortOrder = b.SortOrder
 	r.repo.budgets[b.ID] = existingBudget
 	return nil
 }
@@ -142,4 +143,16 @@ func (r *BudgetRepository) RecalculateBudgetBalances(userID int) ([]domain.Budge
 		return res[i].ID < res[j].ID
 	})
 	return res, nil
+}
+
+func (r *BudgetRepository) SetBudgetOrder(ids []int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	for i, id := range ids {
+		if b, ok := r.repo.budgets[id]; ok {
+			b.SortOrder = i
+			r.repo.budgets[id] = b
+		}
+	}
+	return nil
 }

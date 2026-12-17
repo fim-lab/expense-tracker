@@ -19,6 +19,9 @@ type Budget struct {
 	// Icon is the key of an icon in the frontend's icon set.
 	Icon    string `json:"icon"`
 	Visible bool   `json:"visible"`
+	// SortOrder places the budget among its siblings (same ParentID), lowest
+	// first; equal values fall back to the name.
+	SortOrder int `json:"sortOrder"`
 }
 
 const (
