@@ -1,20 +1,29 @@
-import { error } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import type { Budget, Wallet } from '$lib/types';
 
 export const load: PageServerLoad = async ({ fetch, cookies }) => {
-	const API_URL = '/api';
 	const cookieHeader = cookies
 		.getAll()
 		.map((c) => `${c.name}=${c.value}`)
 		.join('; ');
 
-	const walletsRes = await fetch(`${API_URL}/wallets`, { headers: { Cookie: cookieHeader } });
-	const budgetsRes = await fetch(`${API_URL}/budgets`, { headers: { Cookie: cookieHeader } });
+	const authedApiFetch = async (path: string) => {
+		const res = await fetch(`/api${path}`, { headers: { Cookie: cookieHeader } });
+		if (res.status === 401) {
+			throw redirect(302, '/login');
+		}
+		if (!res.ok) return null;
+		return res.json();
+	};
 
-	if (walletsRes.status === 401 || budgetsRes.status === 401) throw error(401, 'Unauthorized');
+	const [wallets, budgets] = await Promise.all([
+		authedApiFetch('/wallets'),
+		authedApiFetch('/budgets')
+	]);
 
 	return {
-		wallets: walletsRes.ok ? await walletsRes.json() : [],
-		budgets: budgetsRes.ok ? await budgetsRes.json() : []
+		wallets: (wallets ?? []) as Wallet[],
+		budgets: (budgets ?? []) as Budget[]
 	};
 };
