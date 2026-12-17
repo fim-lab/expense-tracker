@@ -36,6 +36,29 @@ func TestParseSearchQuery_Matches(t *testing.T) {
 		}
 	})
 
+	t.Run("NOT after a term without AND is an implicit AND NOT", func(t *testing.T) {
+		q := ParseSearchQuery("bike NOT holiday")
+		if !q.Matches("Bike Chain") {
+			t.Errorf("expected match on 'Bike Chain'")
+		}
+		if q.Matches("Holiday with a bike") {
+			t.Errorf("expected no match on 'Holiday with a bike'")
+		}
+		if q.Matches("Holiday Hotel") {
+			t.Errorf("expected no match on 'Holiday Hotel'")
+		}
+	})
+
+	t.Run("several implicit NOTs all apply", func(t *testing.T) {
+		q := ParseSearchQuery("bike NOT holiday NOT chain")
+		if !q.Matches("Bike Shop") {
+			t.Errorf("expected match on 'Bike Shop'")
+		}
+		if q.Matches("Bike Chain") {
+			t.Errorf("expected no match on 'Bike Chain'")
+		}
+	})
+
 	t.Run("OR matches either term", func(t *testing.T) {
 		q := ParseSearchQuery("bike OR holiday")
 		if !q.Matches("Bike Chain") {

@@ -97,14 +97,24 @@ func (p *searchQueryParser) parseOr() *SearchQueryNode {
 	}
 }
 
+// parseAnd also treats a NOT directly after a term as an implicit AND, so
+// "bike NOT holiday" means "bike AND NOT holiday" instead of silently
+// dropping everything after "bike".
 func (p *searchQueryParser) parseAnd() *SearchQueryNode {
 	node := p.parseNot()
 	for {
 		t := p.peek()
-		if t == nil || t.kind != searchQueryTokenAnd {
+		if t == nil {
 			return node
 		}
-		p.advance()
+		switch t.kind {
+		case searchQueryTokenAnd:
+			p.advance()
+		case searchQueryTokenNot:
+			// implicit AND: leave the NOT for parseNot
+		default:
+			return node
+		}
 		node = &SearchQueryNode{op: searchQueryAnd, children: []*SearchQueryNode{node, p.parseNot()}}
 	}
 }
