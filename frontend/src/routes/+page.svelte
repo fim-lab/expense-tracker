@@ -3,28 +3,36 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import BudgetCard from '$lib/components/BudgetCard.svelte';
-	import TransactionCard from '$lib/components/TransactionCard.svelte';
+	import AccountRow from '$lib/components/AccountRow.svelte';
+	import BudgetRow from '$lib/components/BudgetRow.svelte';
+	import DashboardPanel from '$lib/components/DashboardPanel.svelte';
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
-	import DebtCard from '$lib/components/DebtCard.svelte';
-	import DepotCard from '$lib/components/DepotCard.svelte';
-	import PensionCard from '$lib/components/PensionCard.svelte';
+	import TransactionRow from '$lib/components/TransactionRow.svelte';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
-	import WalletCard from '$lib/components/WalletCard.svelte';
 	import BanknoteIcon from '$lib/components/icons/BanknoteIcon.svelte';
+	import BarChartIcon from '$lib/components/icons/BarChartIcon.svelte';
+	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
 	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
+	import ScaleIcon from '$lib/components/icons/ScaleIcon.svelte';
 	import TrendDownIcon from '$lib/components/icons/TrendDownIcon.svelte';
 	import TrendUpIcon from '$lib/components/icons/TrendUpIcon.svelte';
 	import WalletIcon from '$lib/components/icons/WalletIcon.svelte';
 	import { debtTotals } from '$lib/debts';
 	import { buildBudgetTree } from '$lib/budgets';
-	import { addMonths, dueBeforeInCents, formatDay, localToday } from '$lib/recurrence';
-	import type { Bill, Budget, Debt, Depot, Income, Wallet } from '$lib/types';
+	import { formatCurrency } from '$lib/utils';
+	import { addMonths, dueBeforeInCents, dueDayOf, formatDay, localToday } from '$lib/recurrence';
+	import type { Bill, Budget, Debt, Depot, Income, Tag, TransactionDTO, Wallet } from '$lib/types';
 
-	const hasWallets = $derived(page.data?.wallets?.length > 0);
-	const hasDepots = $derived(page.data?.depots?.length > 0);
+	const wallets: Wallet[] = $derived(page.data?.wallets ?? []);
+	const tags: Tag[] = $derived(page.data?.tags ?? []);
+	const depots: Depot[] = $derived(page.data?.depots ?? []);
+	const budgets: Budget[] = $derived(page.data?.budgets ?? []);
+	const transactions: TransactionDTO[] = $derived(page.data?.transactions ?? []);
 	const debts: Debt[] = $derived(page.data?.debts ?? []);
+	const incomes: Income[] = $derived(page.data?.incomes ?? []);
+	const bills: Bill[] = $derived(page.data?.bills ?? []);
+
 	const hasDebts = $derived(debts.length > 0);
 	// Wallet balances already hold the money a debt moved; adding the net of
 	// the open debts counts what is still to come back, minus what is still
@@ -33,35 +41,45 @@
 	// Pensions count with their last known balance.
 	const hasPensions: boolean = $derived(page.data?.hasPensions ?? false);
 	const pensionTotalInCents: number = $derived(page.data?.pensionTotalInCents ?? 0);
+	const hasAccounts = $derived(wallets.length > 0 || depots.length > 0 || hasDebts || hasPensions);
 
-	const visibleBudgets = $derived((page.data?.budgets ?? []).filter((b: Budget) => b.visible));
-	const hasBudgets = $derived(visibleBudgets.length > 0);
+	const visibleBudgets = $derived(budgets.filter((b) => b.visible));
 	// Top-level budgets first; each one expands to its sub-budgets. A visible
 	// budget under a hidden parent is shown at the top level.
 	const budgetTree = $derived(buildBudgetTree(visibleBudgets));
 
-	const cashInCents = $derived(
-		(page.data?.wallets ?? []).reduce((sum: number, w: Wallet) => sum + w.balanceCents, 0)
-	);
+	const cashInCents = $derived(wallets.reduce((sum, w) => sum + w.balanceCents, 0));
 	const depotsInCents = $derived(
-		(page.data?.depots ?? []).reduce(
-			(sum: number, d: Depot) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0),
-			0
-		)
+		depots.reduce((sum, d) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0), 0)
 	);
 	const accountsInCents = $derived(cashInCents + depotsInCents);
 	const totalWealth = $derived(accountsInCents + debtNetInCents + pensionTotalInCents);
 
 	// Rolling month, overdue items included: the same figures as on the
 	// Income and Bills pages.
-	const monthFromToday = addMonths(localToday(), 1);
+	const today = localToday();
+	const monthFromToday = addMonths(today, 1);
 	const dueUntil = `until ${formatDay(monthFromToday, 'numeric')}, overdue included`;
-	const incomingInCents = $derived(
-		dueBeforeInCents((page.data?.incomes ?? []) as Income[], monthFromToday)
+	const incomingInCents = $derived(dueBeforeInCents(incomes, monthFromToday));
+	const outgoingInCents = $derived(dueBeforeInCents(bills, monthFromToday));
+
+	// The next due date of every bill and income in that month, soonest first.
+	const COMING_UP = 6;
+	const comingUp = $derived(
+		[
+			...bills.map((b) => ({ key: `b${b.id}`, kind: 'bill' as const, item: b })),
+			...incomes.map((i) => ({ key: `i${i.id}`, kind: 'income' as const, item: i }))
+		]
+			.map((e) => ({ ...e, day: dueDayOf(e.item) }))
+			.filter((e) => e.day < monthFromToday)
+			.sort((a, b) => a.day.localeCompare(b.day) || a.key.localeCompare(b.key))
 	);
-	const outgoingInCents = $derived(
-		dueBeforeInCents((page.data?.bills ?? []) as Bill[], monthFromToday)
-	);
+
+	const budgetColors = $derived(new Map(budgets.map((b) => [b.name, b.color])));
+
+	function walletName(walletId: number) {
+		return wallets.find((w) => w.id === walletId)?.name ?? '';
+	}
 
 	async function deleteTransaction(id: number) {
 		if (!confirm('Are you sure you want to delete this transaction?')) return;
@@ -89,20 +107,13 @@
 		}
 	}
 
-	function walletName(walletId: number) {
-		return page.data.wallets?.find((w: Wallet) => w.id === walletId)?.name ?? '';
-	}
-
 	onMount(() => {
-		if (hasDepots) {
+		if (depots.length > 0) {
 			fetch('/api/portfolio/refresh-stale-prices', { method: 'POST' }).catch((err) => {
 				console.error('Failed to refresh stale stock prices', err);
 			});
 		}
 	});
-
-	let widgetsOpen = $state(false);
-	let accountsOpen = $state(false);
 
 	let dialogOpen = $state(false);
 	let editedId: number | null = $state(null);
@@ -118,6 +129,9 @@
 {#snippet cashIcon()}<BanknoteIcon />{/snippet}
 {#snippet incomingIcon()}<TrendUpIcon />{/snippet}
 {#snippet outgoingIcon()}<TrendDownIcon />{/snippet}
+{#snippet depotIcon()}<BarChartIcon />{/snippet}
+{#snippet debtIcon()}<ScaleIcon />{/snippet}
+{#snippet pensionIcon()}<HourglassIcon />{/snippet}
 
 <StatRow>
 	<StatTile
@@ -162,77 +176,144 @@
 	/>
 </StatRow>
 
-<div class="grid">
-	<aside>
-		{#if hasWallets || hasDepots || hasDebts || hasPensions}
-			<button
-				type="button"
-				class="mobile-toggle"
-				aria-expanded={accountsOpen}
-				onclick={() => (accountsOpen = !accountsOpen)}
-			>
-				<span class="caret">{accountsOpen ? '▾' : '▸'}</span> Accounts
-			</button>
-			<div class="collapsible" class:collapsed={!accountsOpen}>
-				{#each page.data.wallets as wallet (wallet.id)}
-					<WalletCard {wallet} />
-				{/each}
-				{#each page.data.depots as depot (depot.id)}
-					<DepotCard
-						{depot}
-						href={resolve('/depots/[id]', { id: String(depot.id) })}
-						subtitle={walletName(depot.walletId)}
-					/>
-				{/each}
-				{#if hasDebts}
-					<DebtCard amountInCents={debtNetInCents} />
-				{/if}
-				{#if hasPensions}
-					<PensionCard amountInCents={pensionTotalInCents} />
-				{/if}
-			</div>
-		{/if}
-		{#if hasBudgets || hasWallets || hasDepots || hasDebts}
-			<button
-				type="button"
-				class="mobile-toggle"
-				aria-expanded={widgetsOpen}
-				onclick={() => (widgetsOpen = !widgetsOpen)}
-			>
-				<span class="caret">{widgetsOpen ? '▾' : '▸'}</span> Budgets
-			</button>
-			<div class="collapsible" class:collapsed={!widgetsOpen}>
-				<article>
-					{#if hasBudgets}
+<div class="panels">
+	<div class="column wide">
+		<div class="budgets">
+			<DashboardPanel title="Budgets" links={[{ href: resolve('/budgets'), label: 'Details' }]}>
+				{#if budgetTree.length > 0}
+					<div class="budget-grid">
 						{#each budgetTree as node (node.budget.id)}
-							<BudgetCard {node} />
+							<BudgetRow {node} />
 						{/each}
-					{/if}
-				</article>
-			</div>
-		{/if}
-	</aside>
-
-	<article>
-		<div class="transaction-list">
-			{#if page.data.transactions?.length > 0}
-				{#each page.data.transactions as tx (tx.id)}
-					<TransactionCard
-						transaction={tx}
-						tags={page.data.tags ?? []}
-						onedit={editTransaction}
-						ondelete={deleteTransaction}
-					/>
-				{/each}
-			{:else}
-				<p>No transactions yet.</p>
-				<button onclick={importTestData}>Import Test Data</button>
-			{/if}
+					</div>
+				{:else}
+					<p class="empty">
+						No budgets to show. <a href={resolve('/budgets')}>Set one up</a>.
+					</p>
+				{/if}
+			</DashboardPanel>
 		</div>
-		{#if page.data.total > page.data.transactions?.length}
-			<a class="all-link" href={resolve('/transactions')}>All transactions →</a>
-		{/if}
-	</article>
+
+		<div class="transactions">
+			<DashboardPanel
+				title="Recent transactions"
+				links={[{ href: resolve('/transactions'), label: 'View all' }]}
+			>
+				{#if transactions.length > 0}
+					<ul class="list">
+						{#each transactions as tx (tx.id)}
+							<TransactionRow
+								transaction={tx}
+								budgetColor={budgetColors.get(tx.budgetName) ?? ''}
+								{tags}
+								onedit={editTransaction}
+								ondelete={deleteTransaction}
+							/>
+						{/each}
+					</ul>
+				{:else}
+					<p class="empty">No transactions yet.</p>
+					<button type="button" class="secondary outline small" onclick={importTestData}
+						>Import test data</button
+					>
+				{/if}
+			</DashboardPanel>
+		</div>
+	</div>
+
+	<div class="column narrow">
+		<div class="accounts">
+			<DashboardPanel title="Accounts" links={[{ href: resolve('/accounts'), label: 'Manage' }]}>
+				{#if hasAccounts}
+					{#each wallets as wallet (wallet.id)}
+						<AccountRow
+							name={wallet.name}
+							subtitle="Wallet"
+							color={wallet.color}
+							amountInCents={wallet.balanceCents}
+							icon={accountsIcon}
+							href={`${resolve('/transactions')}?wallet_id=${String(wallet.id)}`}
+						/>
+					{/each}
+					{#each depots as depot (depot.id)}
+						<AccountRow
+							name={depot.name}
+							subtitle={`Depot on ${walletName(depot.walletId)}`}
+							color={depot.color}
+							amountInCents={depot.currentValueInCents ?? depot.investedInCents ?? 0}
+							icon={depotIcon}
+							tone="secondary"
+							href={resolve('/depots/[id]', { id: String(depot.id) })}
+						/>
+					{/each}
+					{#if hasDebts}
+						<AccountRow
+							name="Debts"
+							subtitle="Net of the open debts"
+							amountInCents={debtNetInCents}
+							icon={debtIcon}
+							tone="secondary"
+							href={resolve('/debts')}
+						/>
+					{/if}
+					{#if hasPensions}
+						<AccountRow
+							name="Pensions"
+							subtitle="Last reported balances"
+							amountInCents={pensionTotalInCents}
+							icon={pensionIcon}
+							tone="green"
+							href={resolve('/pensions')}
+						/>
+					{/if}
+				{:else}
+					<p class="empty">
+						No accounts yet. <a href={resolve('/accounts')}>Add a wallet</a> to start.
+					</p>
+				{/if}
+			</DashboardPanel>
+		</div>
+
+		<div class="coming-up">
+			<DashboardPanel
+				title="Coming up"
+				links={[
+					{ href: resolve('/income'), label: 'Income' },
+					{ href: resolve('/bills'), label: 'Bills' }
+				]}
+			>
+				{#if comingUp.length > 0}
+					<ul class="list">
+						{#each comingUp.slice(0, COMING_UP) as entry (entry.key)}
+							{@const overdue = entry.day < today}
+							<li class="due" class:income={entry.kind === 'income'}>
+								<time
+									class="date"
+									class:overdue
+									datetime={entry.day}
+									title={overdue ? 'Overdue' : undefined}
+									>{formatDay(entry.day, '2-digit')}{#if overdue}<span class="visually-hidden"
+											>, overdue</span
+										>{/if}</time
+								>
+								<span class="due-name">{entry.item.description}</span>
+								<span class="due-amount"
+									>{entry.kind === 'income' ? '+' : '−'}{formatCurrency(
+										entry.item.amountInCents
+									)}</span
+								>
+							</li>
+						{/each}
+					</ul>
+					{#if comingUp.length > COMING_UP}
+						<p class="more">{comingUp.length - COMING_UP} more due this month</p>
+					{/if}
+				{:else}
+					<p class="empty">Nothing due until {formatDay(monthFromToday, 'numeric')}.</p>
+				{/if}
+			</DashboardPanel>
+		</div>
+	</div>
 </div>
 
 <TransactionDialog
@@ -240,40 +321,142 @@
 	transactionId={editedId}
 	budgets={page.data.budgets ?? []}
 	wallets={page.data.wallets ?? []}
-	tags={page.data.tags ?? []}
+	{tags}
 	onsaved={invalidateAll}
 />
 
 <style>
-	.all-link {
+	/* Two independent columns, so a long panel on one side never stretches
+	   the panel beside it. */
+	.panels {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+		gap: 1rem;
+		align-items: start;
+	}
+
+	.column {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+	}
+
+	.list {
+		margin: 0;
+		padding: 0;
+	}
+
+	.empty {
+		margin-bottom: 0.5rem;
+		color: var(--pico-muted-color);
 		font-size: 0.875rem;
 	}
 
-	.mobile-toggle {
-		display: none;
+	.small {
+		width: auto;
+		padding: 0.25rem 0.75rem;
+		font-size: 0.8125rem;
 	}
 
-	@media (max-width: 768px) {
-		.mobile-toggle {
+	.more {
+		margin: 0.5rem 0 0;
+		color: var(--pico-muted-color);
+		font-size: 0.75rem;
+	}
+
+	.due {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0.5rem 0;
+		list-style: none;
+	}
+
+	.due + .due {
+		border-top: 1px solid var(--pico-muted-border-color);
+	}
+
+	.date {
+		flex-shrink: 0;
+		color: var(--pico-muted-color);
+		font-size: 0.8125rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.date.overdue {
+		color: var(--pico-del-color);
+		font-weight: 600;
+	}
+
+	.due-name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		font-size: 0.875rem;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	/* Budgets get the wide column: side by side once there is room for two. */
+	.budget-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+		column-gap: 2rem;
+		align-items: start;
+	}
+
+	.due-amount {
+		flex-shrink: 0;
+		color: var(--pico-del-color);
+		font-size: 0.875rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.due.income .due-amount {
+		color: var(--pico-color-green-500);
+	}
+
+	/* One column: the columns dissolve so the panels can be reordered, the
+	   accounts first and the budgets right after them. */
+	@media (max-width: 900px) {
+		.panels {
 			display: flex;
-			align-items: center;
-			gap: 0.25rem;
-			width: auto;
-			margin: 0 0 0.5rem;
-			padding: 0;
-			background: none;
-			border: none;
-			color: inherit;
-			font-weight: 600;
-			cursor: pointer;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0.75rem;
 		}
 
-		.caret {
-			color: var(--pico-muted-color);
+		.column {
+			display: contents;
 		}
 
-		.collapsible.collapsed {
-			display: none;
+		.accounts {
+			order: 1;
+		}
+
+		.budgets {
+			order: 2;
+		}
+
+		.transactions {
+			order: 3;
+		}
+
+		.coming-up {
+			order: 4;
 		}
 	}
 </style>
