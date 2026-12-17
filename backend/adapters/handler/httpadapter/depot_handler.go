@@ -64,7 +64,7 @@ func (h *DepotHandler) GetDepot(w http.ResponseWriter, r *http.Request) {
 // writeDepotError answers an invalid retirement plan with 400; everything
 // else stays a 500, as before.
 func writeDepotError(w http.ResponseWriter, err error, fallback string) {
-	if errors.Is(err, domain.ErrInvalidMonthlyContribution) || errors.Is(err, domain.ErrInvalidExpectedGrowth) {
+	if errors.Is(err, domain.ErrInvalidMonthlyContribution) || errors.Is(err, domain.ErrInvalidExpectedGrowth) || errors.Is(err, domain.ErrInvalidAccountColor) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

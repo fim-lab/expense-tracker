@@ -17,23 +17,23 @@ func NewWalletRepository(db *sql.DB) *WalletRepository {
 }
 
 func (r *WalletRepository) SaveWallet(w domain.Wallet) error {
-	query := `INSERT INTO wallets (user_id, name) VALUES ($1, $2)`
-	_, err := r.db.Exec(query, w.UserID, w.Name)
+	query := `INSERT INTO wallets (user_id, name, color) VALUES ($1, $2, $3)`
+	_, err := r.db.Exec(query, w.UserID, w.Name, w.Color)
 	return err
 }
 
 func (r *WalletRepository) UpdateWallet(w domain.Wallet) error {
 	query := `
 		UPDATE wallets
-		SET name = $2
+		SET name = $2, color = $3
 	    WHERE id = $1`
-	_, err := r.db.Exec(query, w.ID, w.Name)
+	_, err := r.db.Exec(query, w.ID, w.Name, w.Color)
 	return err
 }
 func (r *WalletRepository) GetWalletByID(id int) (domain.Wallet, error) {
 	var w domain.Wallet
-	query := `SELECT id, user_id, name, balance_cents FROM wallets WHERE id = $1`
-	err := r.db.QueryRow(query, id).Scan(&w.ID, &w.UserID, &w.Name, &w.BalanceCents)
+	query := `SELECT id, user_id, name, balance_cents, color FROM wallets WHERE id = $1`
+	err := r.db.QueryRow(query, id).Scan(&w.ID, &w.UserID, &w.Name, &w.BalanceCents, &w.Color)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return domain.Wallet{}, domain.ErrWalletNotFound
@@ -44,7 +44,7 @@ func (r *WalletRepository) GetWalletByID(id int) (domain.Wallet, error) {
 }
 
 func (r *WalletRepository) FindWalletsByUser(userID int) ([]domain.Wallet, error) {
-	query := `SELECT id, user_id, name, balance_cents FROM wallets WHERE user_id = $1 ORDER BY id ASC`
+	query := `SELECT id, user_id, name, balance_cents, color FROM wallets WHERE user_id = $1 ORDER BY id ASC`
 	rows, err := r.db.Query(query, userID)
 	if err != nil {
 		return nil, err
@@ -54,7 +54,7 @@ func (r *WalletRepository) FindWalletsByUser(userID int) ([]domain.Wallet, error
 	var res []domain.Wallet
 	for rows.Next() {
 		var w domain.Wallet
-		if err := rows.Scan(&w.ID, &w.UserID, &w.Name, &w.BalanceCents); err != nil {
+		if err := rows.Scan(&w.ID, &w.UserID, &w.Name, &w.BalanceCents, &w.Color); err != nil {
 			return nil, err
 		}
 		res = append(res, w)
@@ -80,7 +80,7 @@ func (r *WalletRepository) RecalculateWalletBalances(userID int) ([]domain.Walle
 			WHERE w2.user_id = $1
 		) sub
 		WHERE w.id = sub.wallet_id
-		RETURNING w.id, w.user_id, w.name, w.balance_cents
+		RETURNING w.id, w.user_id, w.name, w.balance_cents, w.color
 	`
 	rows, err := r.db.Query(query, userID)
 	if err != nil {
@@ -91,7 +91,7 @@ func (r *WalletRepository) RecalculateWalletBalances(userID int) ([]domain.Walle
 	var res []domain.Wallet
 	for rows.Next() {
 		var w domain.Wallet
-		if err := rows.Scan(&w.ID, &w.UserID, &w.Name, &w.BalanceCents); err != nil {
+		if err := rows.Scan(&w.ID, &w.UserID, &w.Name, &w.BalanceCents, &w.Color); err != nil {
 			return nil, err
 		}
 		res = append(res, w)

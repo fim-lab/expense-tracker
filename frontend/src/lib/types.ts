@@ -82,6 +82,8 @@ export interface Wallet {
 	name: string;
 	balanceCents: number;
 	canDelete: boolean;
+	/** "#rrggbb", or "" for none. */
+	color?: string;
 	isEditing?: boolean;
 	newName?: string;
 }
@@ -136,6 +138,8 @@ export interface Depot {
 	expectedGrowthBasisPoints?: number;
 	/** Shown on the pensions page and counted in its totals. */
 	countsTowardsRetirement?: boolean;
+	/** "#rrggbb", or "" for none. */
+	color?: string;
 	isEditing?: boolean;
 	newName?: string;
 	newWalletId?: number;

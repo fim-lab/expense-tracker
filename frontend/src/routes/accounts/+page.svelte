@@ -121,7 +121,12 @@
 				{@const name = account.type === 'WALLET' ? account.wallet.name : account.depot.name}
 				{@const balance =
 					account.type === 'WALLET' ? account.wallet.balanceCents : depotBalance(account.depot)}
-				<li class="tile" class:depot={account.type === 'DEPOT'}>
+				{@const color = account.type === 'WALLET' ? account.wallet.color : account.depot.color}
+				<li
+					class="tile"
+					class:depot={account.type === 'DEPOT'}
+					style:--account-color={color || undefined}
+				>
 					<div class="tile-main">
 						<div class="tile-head">
 							<span class="tile-name" title={name}>{name}</span>
@@ -241,13 +246,22 @@
 		margin: 0;
 		background: var(--pico-card-sectioning-background-color);
 		border: 1px solid var(--pico-muted-border-color);
-		border-left: 4px solid var(--pico-primary);
+		border-left: 4px solid var(--account-color, var(--pico-primary));
 		border-radius: var(--pico-border-radius);
 		overflow: hidden;
 	}
 
+	/* The account's own color, if it has one, as a faint wash. */
+	.tile[style*='--account-color'] {
+		background: color-mix(
+			in srgb,
+			var(--account-color) 7%,
+			var(--pico-card-sectioning-background-color)
+		);
+	}
+
 	.tile.depot {
-		border-left-color: var(--pico-secondary);
+		border-left-color: var(--account-color, var(--pico-secondary));
 	}
 
 	.tile-main {

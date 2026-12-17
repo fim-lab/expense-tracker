@@ -21,11 +21,11 @@
 {#if href}
 	<!-- href is resolved by the caller. -->
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-	<a {href} class="card">
+	<a {href} class="card" style:--account-color={depot.color || undefined}>
 		{@render content()}
 	</a>
 {:else}
-	<div class="card">
+	<div class="card" style:--account-color={depot.color || undefined}>
 		{@render content()}
 	</div>
 {/if}
@@ -40,13 +40,18 @@
 		background: var(--pico-card-background-color);
 		border-radius: var(--pico-border-radius);
 		box-shadow: var(--pico-card-box-shadow);
-		border-left: 4px solid var(--pico-primary-inverse);
+		border-left: 4px solid var(--account-color, var(--pico-primary-inverse));
 		color: inherit;
 		text-decoration: none;
 
 		p {
 			color: inherit;
 		}
+	}
+
+	/* The account's own color, if it has one, as a faint wash. */
+	.card[style*='--account-color'] {
+		background: color-mix(in srgb, var(--account-color) 6%, var(--pico-card-background-color));
 	}
 
 	.card:hover,

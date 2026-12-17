@@ -10,7 +10,7 @@
 
 <!-- The path goes through resolve(); the rule rejects an appended query string. -->
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a {href} class="card">
+<a {href} class="card" style:--account-color={wallet.color || undefined}>
 	<div class="card-info">
 		<p class="card-title">
 			{wallet.name}
@@ -29,13 +29,18 @@
 		background: var(--pico-card-background-color);
 		border-radius: var(--pico-border-radius);
 		box-shadow: var(--pico-card-box-shadow);
-		border-left: 4px solid var(--pico-primary-inverse);
+		border-left: 4px solid var(--account-color, var(--pico-primary-inverse));
 		color: inherit;
 		text-decoration: none;
 
 		p {
 			color: inherit;
 		}
+	}
+
+	/* The account's own color, if it has one, as a faint wash. */
+	.card[style*='--account-color'] {
+		background: color-mix(in srgb, var(--account-color) 6%, var(--pico-card-background-color));
 	}
 
 	.card:hover,
