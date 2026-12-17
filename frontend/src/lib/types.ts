@@ -6,6 +6,7 @@ export interface TransactionSearchCriteria {
 	until?: string;
 	budget_id?: number;
 	wallet_id?: number;
+	tag_id?: number;
 	type?: TransactionType;
 	page?: number;
 	pageSize?: number;
@@ -21,7 +22,8 @@ export interface Transaction {
 	amountInCents: number;
 	type: TransactionType;
 	isPending: boolean;
-	tags?: string[];
+	/** Ids of the user's tags; left out of an update, the tags are kept. */
+	tagIds: number[];
 }
 
 export interface TransactionDTO {
@@ -33,6 +35,21 @@ export interface TransactionDTO {
 	budgetName: string;
 	walletName: string;
 	isPending: boolean;
+	tagIds: number[];
+}
+
+/** A coloured label for transactions. */
+export interface Tag {
+	id: number;
+	userId: number;
+	name: string;
+	/** "#rrggbb" */
+	color: string;
+}
+
+/** GET /api/tags: each tag with the number of transactions carrying it. */
+export interface TagDTO extends Tag {
+	transactionCount: number;
 }
 
 /** GET /api/budgets/{id}/insights: the budget and all its sub-budgets. */

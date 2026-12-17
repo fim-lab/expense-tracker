@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Budget, Transaction, TransactionType, Wallet } from '$lib/types';
+	import { resolve } from '$app/paths';
+	import TagChip from '$lib/components/TagChip.svelte';
+	import type { Budget, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -9,11 +11,13 @@
 		transactionId: number | null;
 		budgets: Budget[];
 		wallets: Wallet[];
+		/** All tags of the user, offered as chips to pick from. */
+		tags?: Tag[];
 		/** Called after a successful save, before the dialog closes. */
 		onsaved: (isNew: boolean) => Promise<void> | void;
 	}
 
-	let { open = $bindable(), transactionId, budgets, wallets, onsaved }: Props = $props();
+	let { open = $bindable(), transactionId, budgets, wallets, tags = [], onsaved }: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
@@ -27,6 +31,7 @@
 	let amount: number | null = $state(null);
 	let budgetId = $state(0);
 	let walletId = $state(0);
+	let tagIds: number[] = $state([]);
 	let errorMessage = $state('');
 	let loading = $state(false);
 	let saving = $state(false);
@@ -52,6 +57,11 @@
 		amount = tx ? tx.amountInCents / 100 : null;
 		budgetId = tx?.budgetId ?? 0;
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
+		tagIds = [...(tx?.tagIds ?? [])];
+	}
+
+	function toggleTag(id: number) {
+		tagIds = tagIds.includes(id) ? tagIds.filter((t) => t !== id) : [...tagIds, id];
 	}
 
 	async function reset() {
@@ -114,10 +124,12 @@
 			amountInCents,
 			walletId,
 			budgetId,
-			type
+			type,
+			// Ids of deleted tags are dropped by the backend anyway.
+			tagIds: tagIds.filter((id) => tags.some((t) => t.id === id))
 		};
-		// Pending and tags are kept by the backend when left out of an update.
-		const payload = isNew ? { ...common, isPending: false, tags: [] } : common;
+		// Pending is kept by the backend when left out of an update.
+		const payload = isNew ? { ...common, isPending: false } : common;
 
 		saving = true;
 		try {
@@ -190,6 +202,25 @@
 						</select>
 					</label>
 				</div>
+
+				<fieldset class="tags">
+					<legend>Tags</legend>
+					{#if tags.length > 0}
+						<div class="tag-chips">
+							{#each tags as tag (tag.id)}
+								<TagChip
+									{tag}
+									size="sm"
+									selected={tagIds.includes(tag.id)}
+									title={tagIds.includes(tag.id) ? `Remove ${tag.name}` : `Add ${tag.name}`}
+									onclick={() => toggleTag(tag.id)}
+								/>
+							{/each}
+						</div>
+					{:else}
+						<small>No tags yet: <a href={resolve('/tags')}>create some on the Tags page</a>.</small>
+					{/if}
+				</fieldset>
 			</fieldset>
 
 			{#if errorMessage}
@@ -211,6 +242,22 @@
 		margin: 0;
 		padding: 0;
 		border: none;
+	}
+
+	.tags {
+		margin-bottom: var(--pico-spacing);
+	}
+
+	.tag-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+	}
+
+	/* Chips in the dialog are tap targets, a bit larger than in the lists. */
+	.tag-chips :global(.chip.sm) {
+		padding: 0.15rem 0.6rem;
+		font-size: 0.8rem;
 	}
 
 	footer {

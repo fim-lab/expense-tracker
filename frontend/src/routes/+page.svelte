@@ -217,7 +217,12 @@
 		<div class="transaction-list">
 			{#if page.data.transactions?.length > 0}
 				{#each page.data.transactions as tx (tx.id)}
-					<TransactionCard transaction={tx} onedit={editTransaction} ondelete={deleteTransaction} />
+					<TransactionCard
+						transaction={tx}
+						tags={page.data.tags ?? []}
+						onedit={editTransaction}
+						ondelete={deleteTransaction}
+					/>
 				{/each}
 			{:else}
 				<p>No transactions yet.</p>
@@ -235,6 +240,7 @@
 	transactionId={editedId}
 	budgets={page.data.budgets ?? []}
 	wallets={page.data.wallets ?? []}
+	tags={page.data.tags ?? []}
 	onsaved={invalidateAll}
 />
 

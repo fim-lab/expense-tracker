@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { formatCurrency } from '$lib/utils';
+	import { tagsFor } from '$lib/tags';
+	import TagChip from '$lib/components/TagChip.svelte';
 
-	let { transaction, onedit, ondelete } = $props();
+	let { transaction, tags = [], onedit, ondelete } = $props();
 	const isExpense = $derived(transaction.type === 'EXPENSE');
+	const txTags = $derived(tagsFor(transaction.tagIds, tags));
 </script>
 
 <div class="tx-card" class:expense={isExpense}>
@@ -18,6 +21,13 @@
 			{transaction.budgetName ? ' • ' : ''}
 			{transaction.walletName}
 		</p>
+		{#if txTags.length > 0}
+			<p class="tx-tags">
+				{#each txTags as tag (tag.id)}
+					<TagChip {tag} size="sm" />
+				{/each}
+			</p>
+		{/if}
 	</div>
 
 	<div class="tx-actions">
@@ -100,6 +110,17 @@
 		text-transform: uppercase;
 		letter-spacing: 0.05rem;
 		margin-bottom: 0;
+	}
+
+	.tx-info {
+		min-width: 0;
+	}
+
+	.tx-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin: 0.2rem 0 0;
 	}
 
 	.tx-actions {

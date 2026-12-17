@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -60,7 +59,7 @@ func (r *TransactionRepository) SaveTransactions(ts []domain.Transaction) ([]int
 // insertTransaction inserts one transaction and adjusts the wallet and budget
 // balances inside the caller's SQL transaction.
 func insertTransaction(tx *sql.Tx, t domain.Transaction) (int, error) {
-	tags, _ := json.Marshal(t.Tags)
+	tags := marshalTagIDs(t.TagIDs)
 
 	query := `INSERT INTO transactions (user_id, date, budget_id, wallet_id, description, amount_in_cents, type, is_pending, tags)
 	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`
@@ -138,7 +137,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		return fmt.Errorf("failed to revert wallet balance: %w", err)
 	}
 
-	tags, _ := json.Marshal(t.Tags)
+	tags := marshalTagIDs(t.TagIDs)
 	query := `
 		UPDATE transactions
 		SET date = $2, budget_id = $3, wallet_id = $4, description = $5, amount_in_cents = $6, type = $7, is_pending = $8, tags = $9
@@ -187,7 +186,7 @@ func (r *TransactionRepository) GetTransactionByID(id int) (domain.Transaction, 
 		budgetID := int(nullBudgetID.Int32)
 		t.BudgetID = &budgetID
 	}
-	json.Unmarshal(tags, &t.Tags)
+	t.TagIDs = unmarshalTagIDs(tags)
 	return t, nil
 }
 
@@ -203,7 +202,7 @@ func (r *TransactionRepository) GetTransactionCount(userID int) (int, error) {
 
 func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, offset int) ([]domain.TransactionDTO, error) {
 	query := `
-		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, w.name as wallet_name
+		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, w.name as wallet_name, t.tags
 		FROM transactions t
 		LEFT JOIN budgets b ON t.budget_id = b.id
 		LEFT JOIN wallets w ON t.wallet_id = w.id
@@ -222,10 +221,12 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 		var nullBudgetName sql.NullString
 		var nullWalletName sql.NullString
 		var isPending *bool
-		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullWalletName)
+		var tags []byte
+		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullWalletName, &tags)
 		if err != nil {
 			return nil, err
 		}
+		t.TagIDs = unmarshalTagIDs(tags)
 		t.IsPending = isPending != nil && *isPending
 		if nullBudgetName.Valid {
 			t.BudgetName = nullBudgetName.String
@@ -244,7 +245,7 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 
 func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.TransactionSearchCriteria) ([]domain.TransactionDTO, error) {
 	query := `
-		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, w.name as wallet_name
+		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, w.name as wallet_name, t.tags
 		FROM transactions t
 		LEFT JOIN budgets b ON t.budget_id = b.id
 		LEFT JOIN wallets w ON t.wallet_id = w.id
@@ -280,6 +281,11 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		args = append(args, *criteria.WalletID)
 		argID++
 	}
+	if criteria.TagID != nil {
+		whereClause += fmt.Sprintf(" AND t.tags @> jsonb_build_array($%d::int)", argID)
+		args = append(args, *criteria.TagID)
+		argID++
+	}
 	if criteria.Type != nil {
 		whereClause += fmt.Sprintf(" AND t.type = $%d", argID)
 		args = append(args, *criteria.Type)
@@ -303,10 +309,12 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		var nullBudgetName sql.NullString
 		var nullWalletName sql.NullString
 		var isPending *bool
-		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullWalletName)
+		var tags []byte
+		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullWalletName, &tags)
 		if err != nil {
 			return nil, err
 		}
+		t.TagIDs = unmarshalTagIDs(tags)
 		t.IsPending = isPending != nil && *isPending
 		if nullBudgetName.Valid {
 			t.BudgetName = nullBudgetName.String
@@ -356,6 +364,11 @@ func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria d
 		args = append(args, *criteria.WalletID)
 		argID++
 	}
+	if criteria.TagID != nil {
+		whereClause += fmt.Sprintf(" AND t.tags @> jsonb_build_array($%d::int)", argID)
+		args = append(args, *criteria.TagID)
+		argID++
+	}
 	if criteria.Type != nil {
 		whereClause += fmt.Sprintf(" AND t.type = $%d", argID)
 		args = append(args, *criteria.Type)
@@ -402,6 +415,11 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 	if criteria.WalletID != nil {
 		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)
 		args = append(args, *criteria.WalletID)
+		argID++
+	}
+	if criteria.TagID != nil {
+		whereClause += fmt.Sprintf(" AND t.tags @> jsonb_build_array($%d::int)", argID)
+		args = append(args, *criteria.TagID)
 		argID++
 	}
 	if criteria.Type != nil {
@@ -484,7 +502,7 @@ func (r *TransactionRepository) CreateTransfer(from, to domain.Transaction) erro
 	}
 	defer tx.Rollback()
 
-	fromTags, _ := json.Marshal(from.Tags)
+	fromTags := marshalTagIDs(from.TagIDs)
 	query := `INSERT INTO transactions (user_id, date, budget_id, wallet_id, description, amount_in_cents, type, is_pending, tags)
 	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
 	_, err = tx.Exec(query, from.UserID, from.Date, from.BudgetID, from.WalletID, from.Description, from.AmountInCents, from.Type, from.IsPending, fromTags)
@@ -502,7 +520,7 @@ func (r *TransactionRepository) CreateTransfer(from, to domain.Transaction) erro
 		return fmt.Errorf("failed to update from-wallet balance: %w", err)
 	}
 
-	toTags, _ := json.Marshal(to.Tags)
+	toTags := marshalTagIDs(to.TagIDs)
 	query = `INSERT INTO transactions (user_id, date, budget_id, wallet_id, description, amount_in_cents, type, is_pending, tags)
 	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
 	_, err = tx.Exec(query, to.UserID, to.Date, to.BudgetID, to.WalletID, to.Description, to.AmountInCents, to.Type, to.IsPending, toTags)
@@ -545,4 +563,54 @@ func (r *TransactionRepository) CountTransactionsByWalletID(walletID int) (int, 
 		return 0, fmt.Errorf("failed to count transactions for wallet ID %d: %w", walletID, err)
 	}
 	return count, nil
+}
+
+func (r *TransactionRepository) AddTagToTransactions(tagID int, transactionIDs []int) error {
+	if len(transactionIDs) == 0 {
+		return nil
+	}
+	args := []any{tagID}
+	query := `UPDATE transactions SET tags = ` + tagsArraySQL + ` || jsonb_build_array($1::int)
+		WHERE id IN (` + idPlaceholders(transactionIDs, &args) + `) AND NOT COALESCE(` + hasTagSQL + `, false)`
+	if _, err := r.db.Exec(query, args...); err != nil {
+		return fmt.Errorf("failed to add tag to transactions: %w", err)
+	}
+	return nil
+}
+
+func (r *TransactionRepository) RemoveTagFromTransactions(tagID int, transactionIDs []int) error {
+	if len(transactionIDs) == 0 {
+		return nil
+	}
+	args := []any{tagID}
+	query := `UPDATE transactions SET tags = ` + tagsWithoutSQL + `
+		WHERE id IN (` + idPlaceholders(transactionIDs, &args) + `) AND ` + hasTagSQL
+	if _, err := r.db.Exec(query, args...); err != nil {
+		return fmt.Errorf("failed to remove tag from transactions: %w", err)
+	}
+	return nil
+}
+
+func (r *TransactionRepository) CountTransactionsPerTag(userID int) (map[int]int, error) {
+	query := `
+		SELECT (e #>> '{}')::int, COUNT(*)
+		FROM transactions t
+		CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(t.tags) = 'array' THEN t.tags ELSE '[]'::jsonb END) e
+		WHERE t.user_id = $1 AND jsonb_typeof(e) = 'number'
+		GROUP BY 1`
+	rows, err := r.db.Query(query, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count transactions per tag: %w", err)
+	}
+	defer rows.Close()
+
+	counts := make(map[int]int)
+	for rows.Next() {
+		var tagID, count int
+		if err := rows.Scan(&tagID, &count); err != nil {
+			return nil, err
+		}
+		counts[tagID] = count
+	}
+	return counts, rows.Err()
 }

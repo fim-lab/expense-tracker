@@ -1,31 +1,68 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
 	import TransactionFilterBar from '$lib/components/TransactionFilterBar.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
+	import TagChip from '$lib/components/TagChip.svelte';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
-	import type { TransactionDTO } from '$lib/types';
+	import { tagsFor } from '$lib/tags';
+	import type { Tag, TransactionDTO } from '$lib/types';
 
 	let { data } = $props();
 
 	const transactions: TransactionDTO[] = $derived(data.transactions);
+	const tags: Tag[] = $derived(data.tags);
 	const totalPages = $derived(Math.ceil(data.total / data.pageSize));
 
-	// Selection for the upcoming bulk edit. It has no action yet.
+	// Rows selected for bulk tagging.
 	const selected = new SvelteSet<number>();
 	const allSelected = $derived(
 		transactions.length > 0 && transactions.every((tx) => selected.has(tx.id))
 	);
 	const someSelected = $derived(!allSelected && transactions.some((tx) => selected.has(tx.id)));
 
-	// A new page or filter shows other rows: drop the selection.
+	// A new page or filter shows other rows: drop what is no longer listed.
+	// Rows that stay (after tagging, for one) stay selected.
 	$effect(() => {
-		void transactions;
-		selected.clear();
+		const listed = new Set(transactions.map((tx) => tx.id));
+		for (const id of [...selected]) {
+			if (!listed.has(id)) selected.delete(id);
+		}
 	});
+
+	const selectedRows = $derived(transactions.filter((tx) => selected.has(tx.id)));
+
+	/** Whether every selected row already carries the tag. */
+	function allSelectedHave(tagId: number): boolean {
+		return selectedRows.length > 0 && selectedRows.every((tx) => tx.tagIds?.includes(tagId));
+	}
+
+	let tagging = $state(false);
+
+	// Adds the tag to all selected rows, or removes it from all of them when
+	// they all carry it already.
+	async function toggleTagOnSelection(tag: Tag) {
+		const assign = !allSelectedHave(tag.id);
+		tagging = true;
+		try {
+			const res = await fetch('/api/transactions/tag', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ tagId: tag.id, transactionIds: [...selected], assign })
+			});
+			if (!res.ok) {
+				alert(`Could not change the tag: ${await res.text()}`);
+				return;
+			}
+			await invalidateAll();
+		} finally {
+			tagging = false;
+		}
+	}
 
 	function toggleAll() {
 		if (allSelected) {
@@ -71,7 +108,7 @@
 
 <h2>Transactions</h2>
 
-<TransactionFilterBar budgets={data.budgets} wallets={data.wallets} />
+<TransactionFilterBar budgets={data.budgets} wallets={data.wallets} {tags} />
 
 <article>
 	<header class="toolbar">
@@ -96,6 +133,33 @@
 		</div>
 	</header>
 
+	{#if selected.size > 0}
+		<div class="bulk-bar" aria-busy={tagging}>
+			<span class="bulk-count">{selected.size} selected</span>
+			{#if tags.length > 0}<span class="bulk-hint">Click a tag to add or remove it:</span>{/if}
+			{#if tags.length > 0}
+				<!-- No role="group": Pico styles that as a joined button group. -->
+				<div class="bulk-tags">
+					{#each tags as tag (tag.id)}
+						{@const all = allSelectedHave(tag.id)}
+						<TagChip
+							{tag}
+							size="sm"
+							selected={all}
+							title={all
+								? `Remove ${tag.name} from the selected transactions`
+								: `Add ${tag.name} to the selected transactions`}
+							onclick={() => !tagging && toggleTagOnSelection(tag)}
+						/>
+					{/each}
+				</div>
+			{:else}
+				<small><a href={resolve('/tags')}>Create tags</a> to label the selection.</small>
+			{/if}
+			<button type="button" class="link-btn" onclick={() => selected.clear()}>Clear</button>
+		</div>
+	{/if}
+
 	{#if transactions.length > 0}
 		<div class="table-wrap">
 			<table class="striped">
@@ -112,6 +176,7 @@
 						</th>
 						<th class="col-date">Date</th>
 						<th class="col-description">Description</th>
+						<th class="col-tags">Tags</th>
 						<th class="col-budget">Budget</th>
 						<th class="col-account">Account</th>
 						<th class="col-amount">Amount</th>
@@ -121,6 +186,7 @@
 				</thead>
 				<tbody>
 					{#each transactions as tx (tx.id)}
+						{@const txTags = tagsFor(tx.tagIds, tags)}
 						<tr class:selected={selected.has(tx.id)}>
 							<td class="col-select">
 								<input
@@ -135,8 +201,20 @@
 								<span class="date-short">{formatDate(tx.date, '2-digit')}</span>
 							</td>
 							<td class="col-description" title={tx.description}>
+								{#each txTags as tag (tag.id)}<span
+										class="tag-dot"
+										style:background={tag.color}
+										title={tag.name}
+									></span>{/each}
 								{tx.description}
 								{#if tx.isPending}<small class="badge">pending</small>{/if}
+							</td>
+							<td class="col-tags" title={txTags.map((t) => t.name).join(', ')}>
+								<span class="tag-list">
+									{#each txTags as tag (tag.id)}
+										<TagChip {tag} size="sm" />
+									{/each}
+								</span>
 							</td>
 							<td class="col-budget" title={tx.budgetName}>{tx.budgetName}</td>
 							<td class="col-account" title={tx.walletName}>{tx.walletName}</td>
@@ -186,6 +264,7 @@
 	transactionId={editedId}
 	budgets={data.budgets}
 	wallets={data.wallets}
+	{tags}
 	onsaved={invalidateAll}
 />
 
@@ -274,6 +353,74 @@
 		width: 15%;
 	}
 
+	.col-tags {
+		width: 13%;
+	}
+
+	.tag-list {
+		display: flex;
+		gap: 0.25rem;
+		overflow: hidden;
+	}
+
+	.tag-list :global(.chip) {
+		flex: 0 1 auto;
+		min-width: 2rem;
+	}
+
+	/* Mobile has no tags column: coloured dots before the description stand in. */
+	.tag-dot {
+		display: none;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-right: 0.2rem;
+		border-radius: 50%;
+		vertical-align: middle;
+	}
+
+	.bulk-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		margin-bottom: var(--pico-spacing);
+		padding: 0.5rem 0.75rem;
+		border-radius: var(--pico-border-radius);
+		background: var(--pico-primary-focus);
+		font-size: 0.875rem;
+	}
+
+	.bulk-count {
+		font-weight: 600;
+	}
+
+	.bulk-hint {
+		color: var(--pico-muted-color);
+	}
+
+	.bulk-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+		flex: 1 1 auto;
+	}
+
+	.bulk-tags :global(.chip.sm) {
+		padding: 0.1rem 0.55rem;
+		font-size: 0.8rem;
+	}
+
+	.link-btn {
+		width: auto;
+		margin: 0 0 0 auto;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--pico-primary);
+		font-size: inherit;
+		text-decoration: underline;
+	}
+
 	.col-amount {
 		width: 7.5rem;
 	}
@@ -354,8 +501,13 @@
 
 	@media (max-width: 768px) {
 		.col-budget,
-		.col-account {
+		.col-account,
+		.col-tags {
 			display: none;
+		}
+
+		.tag-dot {
+			display: inline-block;
 		}
 
 		/* Use the card's full width and tighten everything so the description

@@ -192,7 +192,11 @@ func TestTradeService_UpdatePreservesBudgetAndTagsOnLinkedTransaction(t *testing
 	isPending := true
 	transaction := f.linkedTransaction(t, tradeID)
 	transaction.BudgetID = &budgetID
-	transaction.Tags = []string{"etf"}
+	tag, err := NewTagService(f.repos.TagRepository(), f.repos.TransactionRepository()).CreateTag(f.userID, domain.Tag{Name: "etf"})
+	if err != nil {
+		t.Fatalf("could not create the tag: %v", err)
+	}
+	transaction.TagIDs = []int{tag.ID}
 	transaction.IsPending = &isPending
 	if err := f.txSvc.UpdateTransaction(f.userID, transaction); err != nil {
 		t.Fatalf("could not annotate the wallet transaction: %v", err)
@@ -208,8 +212,8 @@ func TestTradeService_UpdatePreservesBudgetAndTagsOnLinkedTransaction(t *testing
 	if updated.BudgetID == nil || *updated.BudgetID != budgetID {
 		t.Errorf("expected the budget to survive the update, got %v", updated.BudgetID)
 	}
-	if len(updated.Tags) != 1 || updated.Tags[0] != "etf" {
-		t.Errorf("expected the tags to survive the update, got %v", updated.Tags)
+	if len(updated.TagIDs) != 1 || updated.TagIDs[0] != tag.ID {
+		t.Errorf("expected the tags to survive the update, got %v", updated.TagIDs)
 	}
 	if updated.IsPending == nil || !*updated.IsPending {
 		t.Error("expected the pending flag to survive the update")

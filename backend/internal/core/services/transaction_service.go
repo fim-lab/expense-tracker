@@ -12,10 +12,11 @@ type transactionService struct {
 	transactionRepo ports.TransactionRepository
 	budgetRepo      ports.BudgetRepository
 	walletRepo      ports.WalletRepository
+	tagRepo         ports.TagRepository
 }
 
-func NewTransactionService(transactionRepo ports.TransactionRepository, budgetRepo ports.BudgetRepository, walletRepo ports.WalletRepository) ports.TransactionService {
-	return &transactionService{transactionRepo: transactionRepo, budgetRepo: budgetRepo, walletRepo: walletRepo}
+func NewTransactionService(transactionRepo ports.TransactionRepository, budgetRepo ports.BudgetRepository, walletRepo ports.WalletRepository, tagRepo ports.TagRepository) ports.TransactionService {
+	return &transactionService{transactionRepo: transactionRepo, budgetRepo: budgetRepo, walletRepo: walletRepo, tagRepo: tagRepo}
 }
 
 func (s *transactionService) CreateTransaction(userID int, t domain.Transaction) (int, error) {
@@ -49,6 +50,11 @@ func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domai
 
 	if t.AmountInCents <= 0 {
 		return domain.Transaction{}, domain.ErrInvalidAmount
+	}
+
+	t.TagIDs = domain.UniqueIDs(t.TagIDs)
+	if err := s.checkTagOwnership(userID, t.TagIDs); err != nil {
+		return domain.Transaction{}, err
 	}
 	return t, nil
 }
@@ -154,10 +160,14 @@ func (s *transactionService) UpdateTransaction(userID int, t domain.Transaction)
 	if t.IsPending == nil {
 		t.IsPending = existing.IsPending
 	}
-	if t.Tags == nil {
-		t.Tags = existing.Tags
+	if t.TagIDs == nil {
+		t.TagIDs = existing.TagIDs
 	}
+	t.TagIDs = domain.UniqueIDs(t.TagIDs)
 	if err := s.checkWalletAndBudgetOwnership(userID, t); err != nil {
+		return err
+	}
+	if err := s.checkTagOwnership(userID, t.TagIDs); err != nil {
 		return err
 	}
 	return s.transactionRepo.UpdateTransaction(t)
@@ -178,6 +188,37 @@ func (s *transactionService) checkWalletAndBudgetOwnership(userID int, t domain.
 		}
 	}
 	return nil
+}
+
+// checkTagOwnership rejects tag ids that are missing or another user's.
+func (s *transactionService) checkTagOwnership(userID int, tagIDs []int) error {
+	for _, id := range tagIDs {
+		tag, err := s.tagRepo.GetTagByID(id)
+		if err != nil || tag.UserID != userID {
+			return domain.ErrTagNotFound
+		}
+	}
+	return nil
+}
+
+func (s *transactionService) SetTagOnTransactions(userID int, tagID int, transactionIDs []int, assign bool) error {
+	if err := s.checkTagOwnership(userID, []int{tagID}); err != nil {
+		return err
+	}
+	ids := domain.UniqueIDs(transactionIDs)
+	for _, id := range ids {
+		existing, err := s.transactionRepo.GetTransactionByID(id)
+		if err != nil || existing.UserID != userID {
+			return domain.ErrTransactionNotFound
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if assign {
+		return s.transactionRepo.AddTagToTransactions(tagID, ids)
+	}
+	return s.transactionRepo.RemoveTagFromTransactions(tagID, ids)
 }
 
 func (s *transactionService) DeleteTransaction(userID int, id int) error {

@@ -18,6 +18,20 @@ type TransactionService interface {
 	UpdateTransaction(userID int, t domain.Transaction) error
 	DeleteTransaction(userID int, id int) error
 	GetTransactionByID(userID int, id int) (domain.Transaction, error)
+	// SetTagOnTransactions adds the tag to all given transactions, or removes
+	// it from them when assign is false. Nothing is changed unless the tag and
+	// every transaction are the user's.
+	SetTagOnTransactions(userID int, tagID int, transactionIDs []int, assign bool) error
+}
+
+type TagService interface {
+	CreateTag(userID int, t domain.Tag) (domain.Tag, error)
+	// GetTags returns the user's tags ordered by name, each with the number
+	// of transactions carrying it.
+	GetTags(userID int) ([]domain.TagDTO, error)
+	UpdateTag(userID int, t domain.Tag) (domain.Tag, error)
+	// DeleteTag deletes the tag and removes it from all transactions.
+	DeleteTag(userID int, id int) error
 }
 
 type BudgetService interface {
@@ -221,6 +235,25 @@ type TransactionRepository interface {
 	CreateTransfer(from, to domain.Transaction) error
 	CountTransactionsByBudgetID(budgetID int) (int, error)
 	CountTransactionsByWalletID(walletID int) (int, error)
+	// AddTagToTransactions and RemoveTagFromTransactions change only the tags
+	// of the given transactions; a transaction that already has (or lacks)
+	// the tag is left as it is.
+	AddTagToTransactions(tagID int, transactionIDs []int) error
+	RemoveTagFromTransactions(tagID int, transactionIDs []int) error
+	// CountTransactionsPerTag maps each tag id to the number of the user's
+	// transactions carrying it.
+	CountTransactionsPerTag(userID int) (map[int]int, error)
+}
+
+// TagRepository stores tags. DeleteTag also removes the tag from every
+// transaction in the same write.
+type TagRepository interface {
+	SaveTag(t domain.Tag) (int, error)
+	GetTagByID(id int) (domain.Tag, error)
+	FindTagsByUser(userID int) ([]domain.Tag, error)
+	UpdateTag(t domain.Tag) error
+	DeleteTag(id int) error
+	DeleteAllByUser(userID int) error
 }
 
 type TradeRepository interface {
@@ -308,5 +341,6 @@ type Repositories interface {
 	IncomeRepository() IncomeRepository
 	DebtRepository() DebtRepository
 	PensionRepository() PensionRepository
+	TagRepository() TagRepository
 	StockRepository() StockRepository
 }

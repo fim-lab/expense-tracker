@@ -53,8 +53,19 @@ CREATE TABLE IF NOT EXISTS transactions (
     amount_in_cents BIGINT NOT NULL,
     type TEXT NOT NULL,
     is_pending BOOLEAN NOT NULL DEFAULT FALSE,
-    tags JSONB,
+    -- list of tag ids, e.g. [3, 7]
+    tags JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- A coloured label for transactions; transactions.tags lists tag ids.
+CREATE TABLE IF NOT EXISTS tags (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#64748b',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS depots (
@@ -170,6 +181,8 @@ CREATE TABLE IF NOT EXISTS pensions (
 CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_wallet_id ON transactions(wallet_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_budget_id ON transactions(budget_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_tags ON transactions USING GIN (tags);
+CREATE INDEX IF NOT EXISTS idx_tags_user_id ON tags(user_id);
 CREATE INDEX IF NOT EXISTS idx_budgets_user_id ON budgets(user_id);
 CREATE INDEX IF NOT EXISTS idx_budget_groups_user_id ON budget_groups(user_id);
 CREATE INDEX IF NOT EXISTS idx_budgets_group_id ON budgets(group_id);

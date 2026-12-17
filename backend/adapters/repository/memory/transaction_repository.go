@@ -35,6 +35,7 @@ func (r *TransactionRepository) saveLocked(t domain.Transaction) int {
 	if t.ID == 0 {
 		t.ID = r.repo.nextID()
 	}
+	t.TagIDs = tagIDsOrEmpty(t.TagIDs)
 
 	if t.BudgetID != nil {
 		budget, ok := r.repo.budgets[*t.BudgetID]
@@ -70,6 +71,7 @@ func (r *TransactionRepository) GetTransactionByID(id int) (domain.Transaction, 
 	if !ok {
 		return domain.Transaction{}, domain.ErrTransactionNotFound
 	}
+	t.TagIDs = tagIDsOrEmpty(t.TagIDs)
 	return t, nil
 }
 
@@ -132,6 +134,7 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 			BudgetName:    budgetName,
 			WalletName:    wallet.Name,
 			IsPending:     t.IsPending != nil && *t.IsPending,
+			TagIDs:        tagIDsOrEmpty(t.TagIDs),
 		})
 	}
 
@@ -171,6 +174,10 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		}
 
 		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
+			continue
+		}
+
+		if criteria.TagID != nil && !slices.Contains(t.TagIDs, *criteria.TagID) {
 			continue
 		}
 
@@ -218,6 +225,7 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 			BudgetName:    budgetName,
 			WalletName:    wallet.Name,
 			IsPending:     t.IsPending != nil && *t.IsPending,
+			TagIDs:        tagIDsOrEmpty(t.TagIDs),
 		})
 	}
 
@@ -257,6 +265,10 @@ func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria d
 		}
 
 		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
+			continue
+		}
+
+		if criteria.TagID != nil && !slices.Contains(t.TagIDs, *criteria.TagID) {
 			continue
 		}
 
@@ -303,6 +315,10 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 		}
 
 		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
+			continue
+		}
+
+		if criteria.TagID != nil && !slices.Contains(t.TagIDs, *criteria.TagID) {
 			continue
 		}
 
@@ -387,6 +403,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		r.repo.wallets[oldT.WalletID] = wallet
 	}
 
+	t.TagIDs = tagIDsOrEmpty(t.TagIDs)
 	r.repo.transactions[t.ID] = t
 
 	newAdjustment := t.AmountInCents
@@ -459,4 +476,56 @@ func (r *TransactionRepository) CountTransactionsByWalletID(walletID int) (int, 
 		}
 	}
 	return count, nil
+}
+
+func (r *TransactionRepository) AddTagToTransactions(tagID int, transactionIDs []int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	for _, id := range transactionIDs {
+		t, ok := r.repo.transactions[id]
+		if !ok || slices.Contains(t.TagIDs, tagID) {
+			continue
+		}
+		t.TagIDs = append(slices.Clone(t.TagIDs), tagID)
+		r.repo.transactions[id] = t
+	}
+	return nil
+}
+
+func (r *TransactionRepository) RemoveTagFromTransactions(tagID int, transactionIDs []int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	for _, id := range transactionIDs {
+		t, ok := r.repo.transactions[id]
+		if !ok || !slices.Contains(t.TagIDs, tagID) {
+			continue
+		}
+		t.TagIDs = slices.DeleteFunc(slices.Clone(t.TagIDs), func(other int) bool { return other == tagID })
+		r.repo.transactions[id] = t
+	}
+	return nil
+}
+
+func (r *TransactionRepository) CountTransactionsPerTag(userID int) (map[int]int, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
+	counts := make(map[int]int)
+	for _, t := range r.repo.transactions {
+		if t.UserID != userID {
+			continue
+		}
+		for _, tagID := range t.TagIDs {
+			counts[tagID]++
+		}
+	}
+	return counts, nil
+}
+
+// tagIDsOrEmpty returns a copy of ids that is never nil, so a stored
+// transaction shares no slice with its caller and its JSON is always a list.
+func tagIDsOrEmpty(ids []int) []int {
+	if ids == nil {
+		return []int{}
+	}
+	return slices.Clone(ids)
 }

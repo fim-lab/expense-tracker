@@ -52,4 +52,8 @@ var (
 	ErrMissingPensionBalanceDate  = errors.New("the date of the balance is required")
 	ErrInvalidMonthlyContribution = errors.New("monthly contribution cannot be negative")
 	ErrInvalidExpectedGrowth      = errors.New("expected growth must be between -50% and 50%")
+	ErrTagNotFound                = errors.New("tag not found or unauthorized")
+	ErrMissingTagName             = errors.New("tag name is required")
+	ErrInvalidTagColor            = errors.New("color must be a hex value like #1a2b3c")
+	ErrDuplicateTagName           = errors.New("a tag with this name already exists")
 )
