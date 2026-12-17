@@ -72,6 +72,7 @@ func (r *WalletRepository) UpdateWallet(w domain.Wallet) error {
 		return domain.ErrWalletNotFound
 	}
 	existingWallet.Name = w.Name
+	existingWallet.Color = w.Color
 	r.repo.wallets[w.ID] = existingWallet
 	return nil
 }

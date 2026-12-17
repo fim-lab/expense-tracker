@@ -229,6 +229,7 @@
 						<AccountRow
 							name={wallet.name}
 							subtitle="Wallet"
+							color={wallet.color}
 							amountInCents={wallet.balanceCents}
 							icon={accountsIcon}
 							href={`${resolve('/transactions')}?wallet_id=${String(wallet.id)}`}
@@ -238,6 +239,7 @@
 						<AccountRow
 							name={depot.name}
 							subtitle={`Depot on ${walletName(depot.walletId)}`}
+							color={depot.color}
 							amountInCents={depot.currentValueInCents ?? depot.investedInCents ?? 0}
 							icon={depotIcon}
 							tone="secondary"

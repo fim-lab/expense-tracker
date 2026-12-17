@@ -60,6 +60,10 @@ func (h *WalletHandler) CreateWallet(w http.ResponseWriter, r *http.Request) {
 	err = h.service.CreateWallet(userID, wallet)
 	if err != nil {
 		log.Printf("Error creating wallet: %v", err)
+		if errors.Is(err, domain.ErrMissingWallet) || errors.Is(err, domain.ErrInvalidAccountColor) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		http.Error(w, "Error creating wallet", http.StatusInternalServerError)
 		return
 	}
@@ -191,7 +195,7 @@ func (h *WalletHandler) UpdateWallet(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("Error updating wallet %d for user %d: %v", id, userID, err)
 		switch err {
-		case domain.ErrWalletNotFound, domain.ErrMissingWallet:
+		case domain.ErrWalletNotFound, domain.ErrMissingWallet, domain.ErrInvalidAccountColor:
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		case domain.ErrUnauthorized:
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)

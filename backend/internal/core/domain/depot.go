@@ -14,6 +14,8 @@ type Depot struct {
 	// CountsTowardsRetirement puts the depot on the pensions page and into
 	// its totals. Total wealth counts the depot either way.
 	CountsTowardsRetirement bool `json:"countsTowardsRetirement"`
+	// Color is a "#rrggbb" hex value, or "" for none.
+	Color string `json:"color"`
 }
 
 type DepotDTO struct {
@@ -26,4 +28,5 @@ type DepotDTO struct {
 	MonthlyContributionInCents int    `json:"monthlyContributionInCents"`
 	ExpectedGrowthBasisPoints  int    `json:"expectedGrowthBasisPoints"`
 	CountsTowardsRetirement    bool   `json:"countsTowardsRetirement"`
+	Color                      string `json:"color"`
 }

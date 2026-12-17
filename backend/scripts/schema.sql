@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS wallets (
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     balance_cents BIGINT NOT NULL DEFAULT 0,
+    -- "#rrggbb", or '' for none
+    color TEXT NOT NULL DEFAULT '',
     UNIQUE(user_id, name)
 );
 
@@ -80,6 +82,8 @@ CREATE TABLE IF NOT EXISTS depots (
     expected_growth_basis_points INT NOT NULL DEFAULT 0 CHECK (expected_growth_basis_points BETWEEN -5000 AND 5000),
     -- shown on the pensions page and counted in its totals
     counts_towards_retirement BOOLEAN NOT NULL DEFAULT FALSE,
+    -- "#rrggbb", or '' for none
+    color TEXT NOT NULL DEFAULT '',
     UNIQUE(user_id, name)
 );
 

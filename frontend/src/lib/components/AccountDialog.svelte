@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ColorSwatches from '$lib/components/ColorSwatches.svelte';
 	import { untrack } from 'svelte';
 	import type { Account, AccountType, Budget, Wallet } from '$lib/types';
 
@@ -26,6 +27,7 @@
 	let contribution: number | null = $state(null);
 	let growth: number | null = $state(null);
 	let countsTowardsRetirement = $state(false);
+	let color = $state('');
 	let errorMessage = $state('');
 	let saving = $state(false);
 
@@ -52,6 +54,7 @@
 			: null;
 		growth = editedDepot ? (editedDepot.expectedGrowthBasisPoints ?? 0) / 100 : null;
 		countsTowardsRetirement = editedDepot?.countsTowardsRetirement ?? false;
+		color = (editedWallet?.color || editedDepot?.color) ?? '';
 		errorMessage = '';
 		saving = false;
 	}
@@ -104,9 +107,10 @@
 
 		const payload =
 			type === 'WALLET'
-				? { name: trimmed }
+				? { name: trimmed, color }
 				: {
 						name: trimmed,
+						color,
 						walletId,
 						budgetId,
 						monthlyContributionInCents: contributionInCents,
@@ -196,6 +200,12 @@
 					required
 				/>
 			</label>
+
+			<fieldset>
+				<legend>Color</legend>
+				<ColorSwatches bind:value={color} allowNone />
+				<small>Shown as a subtle accent wherever the account appears.</small>
+			</fieldset>
 
 			{#if type === 'DEPOT'}
 				<div class="grid">

@@ -10,12 +10,16 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
 	import { tagsFor } from '$lib/tags';
-	import type { Tag, TransactionDTO } from '$lib/types';
+	import type { Tag, TransactionDTO, Wallet } from '$lib/types';
 
 	let { data } = $props();
 
 	const transactions: TransactionDTO[] = $derived(data.transactions);
 	const tags: Tag[] = $derived(data.tags);
+	// Rows carry only the wallet's name, which is unique per user.
+	const walletColors = $derived(
+		new Map((data.wallets as Wallet[]).map((w) => [w.name, w.color ?? '']))
+	);
 	const totalPages = $derived(Math.ceil(data.total / data.pageSize));
 
 	// Rows selected for bulk tagging.
@@ -217,7 +221,12 @@
 								</span>
 							</td>
 							<td class="col-budget" title={tx.budgetName}>{tx.budgetName}</td>
-							<td class="col-account" title={tx.walletName}>{tx.walletName}</td>
+							<td class="col-account" title={tx.walletName}>
+								{#if walletColors.get(tx.walletName)}<span
+										class="account-dot"
+										style:background={walletColors.get(tx.walletName)}
+									></span>{/if}{tx.walletName}
+							</td>
 							<td class="col-amount" class:expense={tx.type === 'EXPENSE'}>
 								{tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(tx.amountInCents)}
 							</td>
@@ -366,6 +375,16 @@
 	.tag-list :global(.chip) {
 		flex: 0 1 auto;
 		min-width: 2rem;
+	}
+
+	.account-dot {
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-right: 0.4rem;
+		border-radius: 50%;
+		vertical-align: middle;
+		opacity: 0.8;
 	}
 
 	/* Mobile has no tags column: coloured dots before the description stand in. */

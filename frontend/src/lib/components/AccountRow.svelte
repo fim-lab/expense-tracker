@@ -8,7 +8,8 @@
 		icon,
 		href,
 		subtitle = '',
-		tone = 'primary'
+		tone = 'primary',
+		color = ''
 	}: {
 		name: string;
 		amountInCents: number;
@@ -18,11 +19,13 @@
 		subtitle?: string;
 		/** Colors the icon badge, as on the stat tiles. */
 		tone?: 'primary' | 'secondary' | 'green' | 'red';
+		/** The account's own "#rrggbb" color, if it has one; it replaces the tone. */
+		color?: string;
 	} = $props();
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a {href} class="row {tone}">
+<a {href} class="row {tone}" class:colored={!!color} style:--tone={color || undefined}>
 	<span class="badge" aria-hidden="true">{@render icon()}</span>
 	<span class="text">
 		<span class="name">{name}</span>
@@ -45,8 +48,17 @@
 		text-decoration: none;
 	}
 
+	/* The account's own color as a faint wash, a little stronger on hover. */
+	.row.colored {
+		background: color-mix(in srgb, var(--tone) 8%, transparent);
+	}
+
 	.row:hover {
 		background: color-mix(in srgb, var(--tone) 10%, transparent);
+	}
+
+	.row.colored:hover {
+		background: color-mix(in srgb, var(--tone) 14%, transparent);
 	}
 
 	.row + :global(.row) {

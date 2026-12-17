@@ -24,6 +24,11 @@ func (s *walletService) CreateWallet(userID int, b domain.Wallet) error {
 	if strings.TrimSpace(b.Name) == "" {
 		return domain.ErrMissingWallet
 	}
+	color, err := domain.NormalizeAccountColor(b.Color)
+	if err != nil {
+		return err
+	}
+	b.Color = color
 
 	return s.walletRepo.SaveWallet(b)
 }
@@ -86,6 +91,9 @@ func (s *walletService) UpdateWallet(userID int, wallet domain.Wallet) error {
 
 	if strings.TrimSpace(wallet.Name) == "" {
 		return domain.ErrMissingDescription
+	}
+	if wallet.Color, err = domain.NormalizeAccountColor(wallet.Color); err != nil {
+		return err
 	}
 
 	return s.walletRepo.UpdateWallet(wallet)
