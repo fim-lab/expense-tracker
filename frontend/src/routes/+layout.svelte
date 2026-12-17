@@ -24,8 +24,7 @@
 		{ href: '/wallets/transfer', label: 'Transfer', exact: true },
 		{ href: '/debts', label: 'Debts', exact: false },
 		{ href: '/pensions', label: 'Pensions', exact: false },
-		{ href: '/tags', label: 'Tags', exact: false },
-		{ href: '/settings', label: 'Settings', exact: false }
+		{ href: '/tags', label: 'Tags', exact: false }
 	] as const;
 
 	function matches(path: string, href: string, exact: boolean): boolean {
@@ -84,7 +83,7 @@
 
 	let settingsOpen = $state(false);
 
-	let { children } = $props();
+	let { data, children } = $props();
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -164,7 +163,7 @@
 		<main class="container content">{@render children()}</main>
 	</div>
 
-	<SettingsDialog bind:open={settingsOpen} />
+	<SettingsDialog bind:open={settingsOpen} showImport={data.showImport} />
 {:else}
 	<main class="container">{@render children()}</main>
 {/if}

@@ -4,9 +4,10 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
+	import StockEditorRow from '$lib/components/StockEditorRow.svelte';
 	import { formatDay } from '$lib/recurrence';
 	import { formatCurrency, formatPercent } from '$lib/utils';
-	import type { Lot, Position, TradeDTO, TradeType } from '$lib/types';
+	import type { Lot, Position, Stock, TradeDTO, TradeType } from '$lib/types';
 
 	let { data } = $props();
 
@@ -34,6 +35,7 @@
 
 	let tradeType = $state<TradeType>('BUY');
 	let wkn = $state('');
+	let newTicker = $state('');
 	let quantity = $state<number | null>(null);
 	let total = $state<number | null>(null);
 	let date = $state(new Date().toISOString().split('T')[0]);
@@ -80,6 +82,47 @@
 	}
 
 	const heldWKNs = $derived(data.portfolio.positions.map((p: Position) => p.wkn));
+
+	// Stocks are created by their first trade. Their ticker (for live prices) is
+	// asked for there, and edited later right on the position.
+	const stocksById = $derived(new Map(data.stocks.map((s: Stock) => [s.id, s])));
+	const knownWKNs = $derived(new Set(data.stocks.map((s: Stock) => s.wkn.toUpperCase())));
+	const isNewStock = $derived(
+		tradeType === 'BUY' && wkn.trim() !== '' && !knownWKNs.has(wkn.trim().toUpperCase())
+	);
+	let editingStockId = $state<number | null>(null);
+	let stockMessage = $state('');
+
+	function editStock(stockId: number) {
+		stockMessage = '';
+		editingStockId = editingStockId === stockId ? null : stockId;
+	}
+
+	async function handleStockChanged(message: string) {
+		await invalidateAll();
+		stockMessage = message;
+	}
+
+	/** Gives a stock just created by a buy its ticker and fetches its price. */
+	async function saveTickerOfNewStock(stockWKN: string, ticker: string): Promise<string> {
+		const res = await fetch('/api/stocks');
+		const stock = res.ok
+			? ((await res.json()) as Stock[]).find((s) => s.wkn === stockWKN.toUpperCase())
+			: undefined;
+		if (!stock) return `Could not find ${stockWKN} to save its ticker.`;
+		const put = await fetch(`/api/stocks/${stock.id}`, {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ ...stock, ticker })
+		});
+		if (!put.ok) return `The trade is saved, but not the ticker: ${await put.text()}`;
+		const refresh = await fetch(`/api/stocks/${stock.id}/refresh`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
+		});
+		return refresh.ok ? '' : `Saved ticker ${ticker}, but could not fetch its price yet.`;
+	}
 	let expandedWKNs = $state<string[]>([]);
 
 	function isExpanded(wknToCheck: string) {
@@ -111,6 +154,8 @@
 			return;
 		}
 
+		const tickerForNewStock = isNewStock ? newTicker.trim().toUpperCase() : '';
+
 		isSubmitting = true;
 		const res = await fetch(`/api/depots/${data.depot.id}/trades`, {
 			method: 'POST',
@@ -123,6 +168,9 @@
 				timestamp: new Date(date).toISOString()
 			})
 		});
+		if (res.ok && tickerForNewStock) {
+			errorMessage = await saveTickerOfNewStock(wkn.trim(), tickerForNewStock);
+		}
 		isSubmitting = false;
 
 		if (!res.ok) {
@@ -131,6 +179,7 @@
 		}
 
 		wkn = '';
+		newTicker = '';
 		quantity = null;
 		total = null;
 		await invalidateAll();
@@ -209,6 +258,20 @@
 				{/each}
 			</datalist>
 		</label>
+		{#if isNewStock}
+			<label class="field-ticker">
+				<span title="New stock: its ticker fetches the current price"
+					>Ticker <small>(optional)</small></span
+				>
+				<input
+					type="text"
+					bind:value={newTicker}
+					placeholder="EUNL.DE"
+					autocomplete="off"
+					spellcheck="false"
+				/>
+			</label>
+		{/if}
 		<label class="field-number">
 			Quantity
 			<input type="number" step="0.000001" bind:value={quantity} required />
@@ -240,6 +303,9 @@
 			{/if}
 		</span>
 	</header>
+	{#if stockMessage}
+		<p class="message" role="status">{stockMessage}</p>
+	{/if}
 	{#if hasPositions}
 		<div class="table-wrap">
 			<table class="striped">
@@ -259,6 +325,7 @@
 				</thead>
 				<tbody>
 					{#each data.portfolio.positions as position (position.wkn)}
+						{@const stock = stocksById.get(position.stockId)}
 						<tr>
 							<td>
 								<button
@@ -270,6 +337,21 @@
 									<span class="caret">{isExpanded(position.wkn) ? '▾' : '▸'}</span>
 									{position.wkn}
 								</button>
+								{#if stock}
+									<button
+										type="button"
+										class="ticker"
+										class:missing={!stock.ticker}
+										class:active={editingStockId === stock.id}
+										aria-expanded={editingStockId === stock.id}
+										title={stock.ticker
+											? 'Edit ticker and price'
+											: 'Add a ticker to fetch the current price'}
+										onclick={() => editStock(stock.id)}
+									>
+										{stock.ticker || 'Add ticker'}
+									</button>
+								{/if}
 							</td>
 							<td class="num">{position.quantity}</td>
 							<td class="num">{formatCurrency(position.avgPriceInCents)}</td>
@@ -283,6 +365,14 @@
 								{formatCurrency(position.unrealizedGainInCents ?? 0)}
 							</td>
 						</tr>
+						{#if stock && editingStockId === stock.id}
+							<StockEditorRow
+								{stock}
+								colspan={6}
+								onclose={() => (editingStockId = null)}
+								onchanged={handleStockChanged}
+							/>
+						{/if}
 						{#if isExpanded(position.wkn)}
 							{#each position.lots as lot (lot.tradeId)}
 								<tr class="lot">
@@ -511,6 +601,54 @@
 
 	.field-number {
 		flex: 1 1 6rem;
+	}
+
+	.field-ticker {
+		flex: 1 1 6rem;
+	}
+
+	.field-ticker small {
+		font-size: 0.75rem;
+	}
+
+	.field-ticker input {
+		text-transform: uppercase;
+		border-color: var(--pico-primary-border);
+	}
+
+	.message {
+		color: var(--pico-ins-color);
+		margin: 0 0 0.5rem;
+		font-size: 0.875rem;
+	}
+
+	/* The ticker sits quietly under the WKN; a missing one asks to be added. */
+	.ticker {
+		display: block;
+		width: auto;
+		margin: 0.125rem 0 0 1rem;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--pico-muted-color);
+		font-size: 0.75rem;
+		letter-spacing: 0.02em;
+	}
+
+	.ticker:hover,
+	.ticker.active {
+		color: var(--pico-primary);
+	}
+
+	.ticker.missing {
+		padding: 0.0625rem 0.5rem;
+		border: 1px dashed var(--pico-muted-border-color);
+		border-radius: var(--pico-border-radius);
+		letter-spacing: normal;
+	}
+
+	.ticker.missing:hover {
+		border-color: var(--pico-primary);
 	}
 
 	.field-date {

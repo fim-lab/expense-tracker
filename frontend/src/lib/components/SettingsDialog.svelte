@@ -8,9 +8,43 @@
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
 		open: boolean;
+		/** Offers the JSON import (switched on by SHOW_IMPORT_SETTING). */
+		showImport?: boolean;
 	}
 
-	let { open = $bindable() }: Props = $props();
+	let { open = $bindable(), showImport = false }: Props = $props();
+
+	let importFiles: FileList | undefined = $state();
+	let importing = $state(false);
+	let importMessage = $state('');
+	let importError = $state('');
+
+	async function handleImport(e: SubmitEvent) {
+		e.preventDefault();
+		importMessage = '';
+		importError = '';
+		const file = importFiles?.[0];
+		if (!file) {
+			importError = 'Choose a JSON file to import.';
+			return;
+		}
+
+		const formData = new FormData();
+		formData.append('file', file);
+		importing = true;
+		try {
+			const res = await fetch('/api/transactions/import', { method: 'POST', body: formData });
+			if (!res.ok) {
+				importError = `Could not import ${file.name}: ${await res.text()}`;
+				return;
+			}
+			const { count } = await res.json();
+			importMessage = `Imported ${count} ${count === 1 ? 'transaction' : 'transactions'}.`;
+			await invalidateAll();
+		} finally {
+			importing = false;
+		}
+	}
 
 	const MIN_YEAR = 1950;
 	const MAX_YEAR = 2150;
@@ -37,6 +71,9 @@
 		deleteConfirm = '';
 		deleting = false;
 		deleteError = '';
+		importFiles = undefined;
+		importMessage = '';
+		importError = '';
 
 		loading = true;
 		try {
@@ -171,6 +208,27 @@
 			</div>
 		</form>
 
+		{#if showImport}
+			<section class="import" aria-labelledby="import-title">
+				<h4 id="import-title">Import transactions</h4>
+				<form class="import-form" onsubmit={handleImport}>
+					<label>
+						JSON export
+						<input type="file" accept=".json,application/json" bind:files={importFiles} />
+					</label>
+					<button type="submit" class="secondary" disabled={importing} aria-busy={importing}>
+						Import
+					</button>
+				</form>
+				{#if importMessage}
+					<p class="import-message" role="status">{importMessage}</p>
+				{/if}
+				{#if importError}
+					<p class="error-message" role="alert">{importError}</p>
+				{/if}
+			</section>
+		{/if}
+
 		<section class="danger-zone" aria-labelledby="delete-data-title">
 			<h4 id="delete-data-title">Delete all data</h4>
 			<p>
@@ -220,6 +278,41 @@
 
 	small {
 		color: var(--pico-muted-color);
+	}
+
+	.import {
+		margin: 1.5rem 0 0;
+		padding-top: 1rem;
+		border-top: 1px solid var(--pico-muted-border-color);
+	}
+
+	.import h4 {
+		margin-bottom: 0.5rem;
+	}
+
+	.import-form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0.5rem 1rem;
+		margin: 0;
+	}
+
+	.import-form label {
+		flex: 1 1 14rem;
+		margin: 0;
+	}
+
+	.import-form input,
+	.import-form button {
+		width: auto;
+		margin: 0;
+	}
+
+	.import-message {
+		margin: 0.5rem 0 0;
+		color: var(--pico-ins-color);
+		font-size: 0.875rem;
 	}
 
 	.danger-zone {
