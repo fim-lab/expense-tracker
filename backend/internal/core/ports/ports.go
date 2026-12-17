@@ -43,6 +43,9 @@ type BudgetService interface {
 	DeleteBudget(userID int, id int) error
 	CreateBudgetTransfer(userID, fromBudgetID, toBudgetID, amount int) error
 	SetBudgetVisibility(userID, id int, visible bool) error
+	// ReorderBudgets gives the budgets, which must be the user's and share a
+	// parent, the order of the list.
+	ReorderBudgets(userID int, budgetIDs []int) error
 	RecalculateBudgetBalances(userID int) ([]domain.Budget, error)
 	// GetBudgetInsights covers the budget and all its sub-budgets; months is
 	// how many months, the current one included, the monthly breakdown has.
@@ -188,6 +191,8 @@ type BudgetRepository interface {
 	DeleteAllByUser(userID int) error
 	CreateBudgetTransfer(fromBudgetID, toBudgetID, amount int) error
 	SetBudgetVisibility(id int, visible bool) error
+	// SetBudgetOrder sets each budget's SortOrder to its index in ids.
+	SetBudgetOrder(ids []int) error
 	RecalculateBudgetBalances(userID int) ([]domain.Budget, error)
 }
 

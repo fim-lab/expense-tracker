@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS budgets (
     color TEXT NOT NULL DEFAULT '#64748b',
     icon TEXT NOT NULL DEFAULT 'tag',
     visible BOOLEAN NOT NULL DEFAULT TRUE,
+    -- position among the budgets with the same parent; ties sort by name
+    sort_order INT NOT NULL DEFAULT 0,
     UNIQUE(user_id, name)
 );
 

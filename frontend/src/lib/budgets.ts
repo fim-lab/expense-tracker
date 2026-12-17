@@ -11,11 +11,13 @@ export interface BudgetNode {
 	totalBalanceCents: number;
 }
 
-const byName = (a: BudgetNode, b: BudgetNode) =>
+// The user's own order first (set by drag and drop), then the name.
+const byOrder = (a: BudgetNode, b: BudgetNode) =>
+	(a.budget.sortOrder ?? 0) - (b.budget.sortOrder ?? 0) ||
 	a.budget.name.localeCompare(b.budget.name, undefined, { sensitivity: 'base' });
 
 /**
- * Builds the budget forest, siblings sorted by name. A budget whose parent is
+ * Builds the budget forest, siblings in the user's order. A budget whose parent is
  * missing (not loaded, or a cycle the backend should have refused) is shown at
  * the top level, so nothing disappears from the list.
  */
@@ -33,7 +35,7 @@ export function buildBudgetTree(budgets: Budget[]): BudgetNode[] {
 		const children = (childrenOf.get(budget.id) ?? [])
 			.filter((c) => !seen.has(c.id))
 			.map((c) => build(c, depth + 1))
-			.sort(byName);
+			.sort(byOrder);
 		return {
 			budget,
 			children,
@@ -46,7 +48,17 @@ export function buildBudgetTree(budgets: Budget[]): BudgetNode[] {
 	const roots = (childrenOf.get(null) ?? []).map((b) => build(b, 0));
 	// Budgets only reachable through a cycle: break it by showing them as roots.
 	for (const b of budgets) if (!seen.has(b.id)) roots.push(build(b, 0));
-	return roots.sort(byName);
+	return roots.sort(byOrder);
+}
+
+/** The list of nodes, roots or a parent's children, that holds the budget. */
+export function siblingsOf(nodes: BudgetNode[], id: number): BudgetNode[] | undefined {
+	if (nodes.some((n) => n.budget.id === id)) return nodes;
+	for (const n of nodes) {
+		const found = siblingsOf(n.children, id);
+		if (found) return found;
+	}
+	return undefined;
 }
 
 /** Depth-first list of nodes, skipping the subtrees of collapsed ids. */

@@ -6,18 +6,27 @@
 	import ListIcon from '$lib/components/icons/ListIcon.svelte';
 	import PieChartIcon from '$lib/components/icons/PieChartIcon.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import BudgetIcon from '$lib/components/BudgetIcon.svelte';
 	import RefreshIcon from '$lib/components/icons/RefreshIcon.svelte';
 	import BudgetDialog from '$lib/components/BudgetDialog.svelte';
 	import BudgetDetails from '$lib/components/BudgetDetails.svelte';
 	import { formatCurrency } from '$lib/utils';
-	import { buildBudgetTree, flattenBudgetTree, type BudgetNode } from '$lib/budgets';
+	import { buildBudgetTree, flattenBudgetTree, siblingsOf, type BudgetNode } from '$lib/budgets';
 	import type { Budget } from '$lib/types';
 
 	let { data } = $props();
 
-	const tree = $derived(buildBudgetTree(data.budgets));
+	// A dropped order shows at once; it is dropped again once the reload has it.
+	let pendingOrder: Map<number, number> | null = $state(null);
+	const budgets: Budget[] = $derived(
+		pendingOrder === null
+			? data.budgets
+			: data.budgets.map((b) =>
+					pendingOrder!.has(b.id) ? { ...b, sortOrder: pendingOrder!.get(b.id) } : b
+				)
+	);
+	const tree = $derived(buildBudgetTree(budgets));
 
 	// Parents whose children are hidden; everything starts expanded.
 	const collapsed = new SvelteSet<number>();
@@ -140,6 +149,80 @@
 		}
 	}
 
+	// Drag and drop reorders budgets among their siblings. Only with a mouse:
+	// touch screens get no handle, which keeps the list clean there.
+	let canDrag = $state(false);
+	onMount(() => {
+		const query = window.matchMedia('(hover: hover) and (pointer: fine)');
+		canDrag = query.matches;
+		const update = () => (canDrag = query.matches);
+		query.addEventListener('change', update);
+		return () => query.removeEventListener('change', update);
+	});
+
+	let dragId: number | null = $state(null);
+	let dropTarget: { id: number; after: boolean } | null = $state(null);
+
+	function isSibling(a: number, b: number): boolean {
+		return siblingsOf(tree, a)?.some((n) => n.budget.id === b) ?? false;
+	}
+
+	function handleDragStart(e: DragEvent, id: number) {
+		dragId = id;
+		if (e.dataTransfer) {
+			e.dataTransfer.effectAllowed = 'move';
+			e.dataTransfer.setData('text/plain', String(id));
+		}
+	}
+
+	function handleDragOver(e: DragEvent, id: number) {
+		if (dragId === null || dragId === id || !isSibling(dragId, id)) {
+			if (dropTarget?.id === id) dropTarget = null;
+			return;
+		}
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		dropTarget = { id, after: e.clientY > rect.top + rect.height / 2 };
+	}
+
+	function handleDragEnd() {
+		dragId = null;
+		dropTarget = null;
+	}
+
+	async function handleDrop(e: DragEvent) {
+		e.preventDefault();
+		const moved = dragId;
+		const target = dropTarget;
+		handleDragEnd();
+		if (moved === null || target === null) return;
+
+		const ids = (siblingsOf(tree, moved) ?? [])
+			.map((n) => n.budget.id)
+			.filter((id) => id !== moved);
+		const index = ids.indexOf(target.id) + (target.after ? 1 : 0);
+		ids.splice(index, 0, moved);
+
+		message = '';
+		errorMessage = '';
+		pendingOrder = new Map(ids.map((id, i) => [id, i]));
+		try {
+			const res = await fetch('/api/budgets/order', {
+				method: 'PUT',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ budgetIds: ids })
+			});
+			if (!res.ok) {
+				errorMessage = `Could not save the order: ${await res.text()}`;
+				return;
+			}
+			await invalidateAll();
+		} finally {
+			pendingOrder = null;
+		}
+	}
+
 	async function deleteBudget(budget: Budget) {
 		if (!confirm(`Delete the budget "${budget.name}"?`)) return;
 		busy.add(budget.id);
@@ -184,6 +267,9 @@
 <div class="layout" class:with-details={selected !== undefined}>
 	<article class="list">
 		<header class="toolbar">
+			{#if canDrag && rows.length > 1}
+				<small class="drag-hint">Drag a budget by its handle to move it among its siblings.</small>
+			{/if}
 			<div class="toolbar-actions">
 				<button
 					type="button"
@@ -212,6 +298,9 @@
 				<table class="striped">
 					<thead>
 						<tr>
+							{#if canDrag}
+								<th class="col-drag"><span class="visually-hidden">Move</span></th>
+							{/if}
 							<th class="col-name">Name</th>
 							<th class="col-amount">Budget</th>
 							<th class="col-amount">Balance</th>
@@ -225,8 +314,31 @@
 							<tr
 								class:hidden-budget={!budget.visible}
 								class:selected={budget.id === selectedId}
+								class:dragging={budget.id === dragId}
+								class:drop-before={dropTarget?.id === budget.id && !dropTarget.after}
+								class:drop-after={dropTarget?.id === budget.id && dropTarget.after}
+								draggable={canDrag}
+								ondragstart={(e) => handleDragStart(e, budget.id)}
+								ondragover={(e) => handleDragOver(e, budget.id)}
+								ondragleave={() => {
+									if (dropTarget?.id === budget.id) dropTarget = null;
+								}}
+								ondrop={handleDrop}
+								ondragend={handleDragEnd}
 								onclick={() => select(budget.id)}
 							>
+								{#if canDrag}
+									<td class="col-drag" title="Drag to reorder" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16">
+											<circle cx="9" cy="6" r="1.6" fill="currentColor" />
+											<circle cx="15" cy="6" r="1.6" fill="currentColor" />
+											<circle cx="9" cy="12" r="1.6" fill="currentColor" />
+											<circle cx="15" cy="12" r="1.6" fill="currentColor" />
+											<circle cx="9" cy="18" r="1.6" fill="currentColor" />
+											<circle cx="15" cy="18" r="1.6" fill="currentColor" />
+										</svg>
+									</td>
+								{/if}
 								<td class="col-name">
 									<div class="name-cell" style:--depth={node.depth}>
 										{#if hasChildren}
@@ -336,6 +448,45 @@
 			position: sticky;
 			top: 1rem;
 		}
+	}
+
+	.drag-hint {
+		margin-right: auto;
+		color: var(--pico-muted-color);
+	}
+
+	.col-drag {
+		width: 1.75rem;
+		padding-left: 0.25rem;
+		padding-right: 0;
+		color: var(--pico-muted-color);
+		cursor: grab;
+	}
+
+	tr:hover .col-drag {
+		color: var(--pico-contrast);
+	}
+
+	tbody tr.dragging {
+		opacity: 0.4;
+	}
+
+	/* The drop position: a line above or below the row. */
+	tbody tr.drop-before td {
+		box-shadow: inset 0 2px 0 var(--pico-primary);
+	}
+
+	tbody tr.drop-after td {
+		box-shadow: inset 0 -2px 0 var(--pico-primary);
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 	}
 
 	tbody tr {

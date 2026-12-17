@@ -133,6 +133,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Put("/budgets/{id}", budgetHandler.UpdateBudget)
 	r.Delete("/budgets/{id}", budgetHandler.DeleteBudget)
 	r.Post("/budgets/transfer", budgetHandler.Transfer)
+	r.Put("/budgets/order", budgetHandler.ReorderBudgets)
 	r.Patch("/budgets/{id}/visibility", budgetHandler.SetBudgetVisibility)
 	r.Post("/budgets/recalculate", budgetHandler.RecalculateBudgetBalances)
 
