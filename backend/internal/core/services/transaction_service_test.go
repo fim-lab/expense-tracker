@@ -12,7 +12,7 @@ import (
 
 func TestTransactionOwnership(t *testing.T) {
 	repos := memory.NewSeededRepositories()
-	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository())
+	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
 
 	tx := domain.Transaction{
 		UserID:        2,
@@ -49,7 +49,7 @@ func TestTransactionOwnership(t *testing.T) {
 
 func TestGetTransactions_PaginationAndMapping(t *testing.T) {
 	repos := memory.NewSeededRepositories()
-	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository())
+	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
 
 	testUsername := "testuser"
 	repos.UserRepository().SaveUser(domain.User{Username: testUsername, PasswordHash: "#"})
@@ -187,7 +187,7 @@ func newOwnershipFixture(t *testing.T) ownershipFixture {
 	repos := memory.NewCleanRepositories()
 	f := ownershipFixture{
 		repos:  repos,
-		svc:    NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository()),
+		svc:    NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository()),
 		userID: userID,
 	}
 	f.walletID, f.budgetID = addWalletAndBudget(t, repos, userID)

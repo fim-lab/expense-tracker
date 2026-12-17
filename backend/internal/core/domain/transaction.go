@@ -19,5 +19,7 @@ type Transaction struct {
 	AmountInCents int             `json:"amountInCents"`
 	Type          TransactionType `json:"type"`
 	IsPending     *bool           `json:"isPending,omitempty"`
-	Tags          []string        `json:"tags,omitempty"`
+	// TagIDs are the ids of the user's tags on this transaction. Left out
+	// (nil) in an update, the transaction keeps its tags.
+	TagIDs []int `json:"tagIds"`
 }

@@ -6,22 +6,28 @@
 	import TrendUpIcon from '$lib/components/icons/TrendUpIcon.svelte';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
-	import type { TransactionDTO } from '$lib/types';
+	import TagChip from '$lib/components/TagChip.svelte';
+	import { tagsFor } from '$lib/tags';
+	import type { Tag, TransactionDTO } from '$lib/types';
 
 	let {
 		transaction,
 		budgetColor = '',
+		tags = [],
 		onedit,
 		ondelete
 	}: {
 		transaction: TransactionDTO;
 		/** The color of the transaction's budget, for the dot before its name. */
 		budgetColor?: string;
+		/** All of the user's tags; the transaction's own are picked by id. */
+		tags?: Tag[];
 		onedit: (id: number) => void;
 		ondelete: (id: number) => void;
 	} = $props();
 
 	const isExpense = $derived(transaction.type === 'EXPENSE');
+	const txTags = $derived(tagsFor(transaction.tagIds, tags));
 	const amount = $derived(`${isExpense ? '−' : '+'}${formatCurrency(transaction.amountInCents)}`);
 </script>
 
@@ -43,6 +49,13 @@
 			{/if}
 			{#if transaction.walletName}<span>{transaction.walletName}</span>{/if}
 		</span>
+		{#if txTags.length > 0}
+			<span class="tags">
+				{#each txTags as tag (tag.id)}
+					<TagChip {tag} size="sm" />
+				{/each}
+			</span>
+		{/if}
 	</span>
 	<span class="amount">{amount}</span>
 	<span class="actions">
@@ -125,6 +138,13 @@
 		column-gap: 0.625rem;
 		color: var(--pico-muted-color);
 		font-size: 0.75rem;
+	}
+
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin-top: 0.2rem;
 	}
 
 	.budget {

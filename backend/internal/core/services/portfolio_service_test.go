@@ -192,7 +192,7 @@ func newStaleFixture(t *testing.T) staleFixture {
 	fetcher := newStalePriceFetcher()
 	stockSvc := NewStockService(repos.StockRepository(), repos.TradeRepository(), fetcher)
 	depotSvc := NewDepotService(repos.DepotRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.TradeRepository(), stockSvc)
-	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository())
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
 
 	return staleFixture{
 		repos:        repos,

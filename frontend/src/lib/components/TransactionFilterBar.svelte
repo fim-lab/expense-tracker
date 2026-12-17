@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import type { Budget, TransactionType, Wallet } from '$lib/types';
+	import type { Budget, Tag, TransactionType, Wallet } from '$lib/types';
 	import { updateParams } from '$lib/utils';
 	import { quickRanges } from '$lib/dateRanges';
 
-	let { budgets = [], wallets = [] }: { budgets: Budget[]; wallets: Wallet[] } = $props();
+	let {
+		budgets = [],
+		wallets = [],
+		tags = []
+	}: { budgets: Budget[]; wallets: Wallet[]; tags?: Tag[] } = $props();
 
 	const params = $derived(page.url.searchParams);
 	const visibleBudgets = $derived(budgets.filter((b) => b.visible));
@@ -16,8 +20,9 @@
 	const budgetId = $derived(params.get('budget_id') ?? '');
 	const walletId = $derived(params.get('wallet_id') ?? '');
 	const type = $derived(params.get('type') ?? '');
+	const tagId = $derived(params.get('tag_id') ?? '');
 
-	const FILTER_KEYS = ['q', 'from', 'until', 'budget_id', 'wallet_id', 'type'];
+	const FILTER_KEYS = ['q', 'from', 'until', 'budget_id', 'wallet_id', 'tag_id', 'type'];
 	const activeCount = $derived(FILTER_KEYS.filter((k) => params.get(k)).length);
 
 	const ranges = quickRanges();
@@ -101,6 +106,7 @@
 			until: undefined,
 			budget_id: undefined,
 			wallet_id: undefined,
+			tag_id: undefined,
 			type: undefined
 		});
 	}
@@ -203,6 +209,22 @@
 				<option value={String(wallet.id)}>{wallet.name}</option>
 			{/each}
 		</select>
+
+		{#if tags.length > 0 || tagId}
+			<select
+				aria-label="Tag"
+				value={tagId}
+				onchange={(e) =>
+					updateParams({
+						tag_id: e.currentTarget.value ? Number(e.currentTarget.value) : undefined
+					})}
+			>
+				<option value="">All tags</option>
+				{#each tags as tag (tag.id)}
+					<option value={String(tag.id)}>{tag.name}</option>
+				{/each}
+			</select>
+		{/if}
 
 		<select
 			aria-label="Type"

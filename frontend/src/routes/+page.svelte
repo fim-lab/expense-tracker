@@ -22,9 +22,10 @@
 	import { buildBudgetTree } from '$lib/budgets';
 	import { formatCurrency } from '$lib/utils';
 	import { addMonths, dueBeforeInCents, dueDayOf, formatDay, localToday } from '$lib/recurrence';
-	import type { Bill, Budget, Debt, Depot, Income, TransactionDTO, Wallet } from '$lib/types';
+	import type { Bill, Budget, Debt, Depot, Income, Tag, TransactionDTO, Wallet } from '$lib/types';
 
 	const wallets: Wallet[] = $derived(page.data?.wallets ?? []);
+	const tags: Tag[] = $derived(page.data?.tags ?? []);
 	const depots: Depot[] = $derived(page.data?.depots ?? []);
 	const budgets: Budget[] = $derived(page.data?.budgets ?? []);
 	const transactions: TransactionDTO[] = $derived(page.data?.transactions ?? []);
@@ -204,6 +205,7 @@
 							<TransactionRow
 								transaction={tx}
 								budgetColor={budgetColors.get(tx.budgetName) ?? ''}
+								{tags}
 								onedit={editTransaction}
 								ondelete={deleteTransaction}
 							/>
@@ -317,6 +319,7 @@
 	transactionId={editedId}
 	budgets={page.data.budgets ?? []}
 	wallets={page.data.wallets ?? []}
+	{tags}
 	onsaved={invalidateAll}
 />
 
