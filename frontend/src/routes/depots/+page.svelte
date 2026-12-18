@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { resolve } from '$app/paths';
 	import DepotCard from '$lib/components/DepotCard.svelte';
 	import { formatCurrency } from '$lib/utils';
@@ -16,16 +17,16 @@
 	);
 
 	function walletName(walletId: number) {
-		return data.wallets.find((w: Wallet) => w.id === walletId)?.name || 'Unknown Wallet';
+		return data.wallets.find((w: Wallet) => w.id === walletId)?.name || t().depots.unknownWallet;
 	}
 
 	function budgetName(budgetId: number) {
-		return data.budgets.find((b: Budget) => b.id === budgetId)?.name || 'Unknown Budget';
+		return data.budgets.find((b: Budget) => b.id === budgetId)?.name || t().depots.unknownBudget;
 	}
 </script>
 
 <article>
-	<header><strong>Depots</strong></header>
+	<header><strong>{t().accounts.depots}</strong></header>
 	{#if hasDepots}
 		{#each data.depots as depot (depot.id)}
 			<DepotCard
@@ -35,12 +36,12 @@
 			/>
 		{/each}
 		<p class="total">
-			Current value in total <strong>{formatCurrency(totalCurrentValue)}</strong>
+			{t().depots.totalValue} <strong>{formatCurrency(totalCurrentValue)}</strong>
 		</p>
 	{:else}
-		<p>No depots yet.</p>
+		<p>{t().depots.none}</p>
 	{/if}
-	<a href={resolve('/depots/add')} role="button">Add Depot</a>
+	<a href={resolve('/depots/add')} role="button">{t().depots.add}</a>
 </article>
 
 <style>

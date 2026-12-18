@@ -1,3 +1,5 @@
+import { locale, t } from './i18n.svelte';
+
 // Quick date-range presets for the transaction filters. Each sets only the
 // start date ("from") and leaves the end open.
 
@@ -15,28 +17,29 @@ export interface QuickRange {
 }
 
 export function quickRanges(now = new Date()): QuickRange[] {
+	const tr = t().quickRanges;
 	const y = now.getFullYear();
 	const m = now.getMonth();
 	const d = now.getDate();
 	return [
 		{
-			label: now.toLocaleDateString('de-DE', { month: 'long' }),
-			description: 'Since the 1st of this month',
+			label: now.toLocaleDateString(locale(), { month: 'long' }),
+			description: tr.thisMonth,
 			from: () => formatDateISO(new Date(y, m, 1))
 		},
 		{
-			label: 'MTD',
-			description: 'The last month up to today',
+			label: tr.mtd,
+			description: tr.mtdDescription,
 			from: () => formatDateISO(new Date(y, m - 1, d))
 		},
 		{
 			label: String(y),
-			description: 'Since 1 January',
+			description: tr.thisYear,
 			from: () => formatDateISO(new Date(y, 0, 1))
 		},
 		{
-			label: 'YTD',
-			description: 'The last year up to today',
+			label: tr.ytd,
+			description: tr.ytdDescription,
 			from: () => formatDateISO(new Date(y - 1, m, d))
 		}
 	];

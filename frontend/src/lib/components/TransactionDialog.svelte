@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import TagChip from '$lib/components/TagChip.svelte';
@@ -75,7 +76,7 @@
 		try {
 			const res = await fetch(`/api/transactions/${id}`);
 			if (!res.ok) {
-				errorMessage = `Could not load the transaction: ${await res.text()}`;
+				errorMessage = t().transactions.loadFailed(await res.text());
 				return;
 			}
 			// The dialog may have been closed or reopened for another row meanwhile.
@@ -106,15 +107,15 @@
 		const amountInCents = Math.round((amount ?? 0) * 100);
 
 		if (amountInCents <= 0) {
-			errorMessage = 'Amount must be greater than zero.';
+			errorMessage = t().common.amountPositive;
 			return;
 		}
 		if (!walletId) {
-			errorMessage = 'Please select an account.';
+			errorMessage = t().common.selectAccountError;
 			return;
 		}
 		if (!budgetId) {
-			errorMessage = 'Please select a budget.';
+			errorMessage = t().transactions.selectBudgetError;
 			return;
 		}
 
@@ -139,7 +140,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the transaction: ${await res.text()}`;
+				errorMessage = t().transactions.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(isNew);
@@ -153,49 +154,54 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="transaction-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="transaction-dialog-title">{isNew ? 'Add transaction' : 'Edit transaction'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="transaction-dialog-title">{isNew ? t().transactions.add : t().transactions.edit}</h3>
 		</header>
 
 		<form id="transaction-form" onsubmit={handleSubmit} aria-busy={loading}>
 			<fieldset disabled={loading}>
 				<label>
-					Description
-					<input type="text" bind:value={description} placeholder="Grocery shopping..." required />
+					{t().common.description}
+					<input
+						type="text"
+						bind:value={description}
+						placeholder={t().transactions.descriptionPlaceholder}
+						required
+					/>
 				</label>
 
 				<div class="grid">
 					<label>
-						Amount (EUR)
+						{t().common.amountEur}
 						<input type="number" bind:value={amount} step="0.01" min="0.01" required />
 					</label>
 					<label>
-						Type
+						{t().transactions.type}
 						<select bind:value={type}>
-							<option value="EXPENSE">Expense</option>
-							<option value="INCOME">Income</option>
+							<option value="EXPENSE">{t().transactions.expense}</option>
+							<option value="INCOME">{t().transactions.income}</option>
 						</select>
 					</label>
 					<label>
-						Date
+						{t().common.date}
 						<input type="date" bind:value={date} required />
 					</label>
 				</div>
 
 				<div class="grid">
 					<label>
-						Budget
+						{t().common.budget}
 						<select bind:value={budgetId} required>
-							<option value={0} disabled>Select budget</option>
+							<option value={0} disabled>{t().common.selectBudget}</option>
 							{#each budgetOptions as budget (budget.id)}
 								<option value={budget.id}>{budget.name}</option>
 							{/each}
 						</select>
 					</label>
 					<label>
-						Account
+						{t().common.account}
 						<select bind:value={walletId} required>
-							<option value={0} disabled>Select account</option>
+							<option value={0} disabled>{t().common.selectAccount}</option>
 							{#each wallets as wallet (wallet.id)}
 								<option value={wallet.id}>{wallet.name}</option>
 							{/each}
@@ -204,7 +210,7 @@
 				</div>
 
 				<fieldset class="tags">
-					<legend>Tags</legend>
+					<legend>{t().common.tags}</legend>
 					{#if tags.length > 0}
 						<div class="tag-chips">
 							{#each tags as tag (tag.id)}
@@ -212,13 +218,18 @@
 									{tag}
 									size="sm"
 									selected={tagIds.includes(tag.id)}
-									title={tagIds.includes(tag.id) ? `Remove ${tag.name}` : `Add ${tag.name}`}
+									title={tagIds.includes(tag.id)
+										? t().transactions.removeTag(tag.name)
+										: t().transactions.addTag(tag.name)}
 									onclick={() => toggleTag(tag.id)}
 								/>
 							{/each}
 						</div>
 					{:else}
-						<small>No tags yet: <a href={resolve('/tags')}>create some on the Tags page</a>.</small>
+						<small
+							>{t().transactions.noTagsBefore}
+							<a href={resolve('/tags')}>{t().transactions.noTagsLink}</a>.</small
+						>
 					{/if}
 				</fieldset>
 			</fieldset>
@@ -229,9 +240,11 @@
 		</form>
 
 		<footer>
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
 			<button type="submit" form="transaction-form" disabled={saving || loading} aria-busy={saving}>
-				Save
+				{t().common.save}
 			</button>
 		</footer>
 	</article>

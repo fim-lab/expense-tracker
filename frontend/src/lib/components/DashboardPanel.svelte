@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import type { Snippet } from 'svelte';
 
 	let {
@@ -20,7 +21,7 @@
 	<header>
 		<h2 {id}>{title}</h2>
 		{#if links.length > 0}
-			<nav aria-label={`${title} links`}>
+			<nav aria-label={t().common.panelLinks(title)}>
 				{#each links as link (link.href)}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 					<a href={link.href}>{link.label}</a>

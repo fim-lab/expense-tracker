@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { BUDGET_COLORS } from '$lib/budgetIcons';
 
 	interface Props {
@@ -19,8 +20,8 @@
 			type="button"
 			class="swatch none"
 			class:selected={value === ''}
-			aria-label="No color"
-			title="No color"
+			aria-label={t().colors.none}
+			title={t().colors.none}
 			aria-pressed={value === ''}
 			onclick={() => (value = '')}
 		></button>
@@ -31,7 +32,7 @@
 			class="swatch"
 			class:selected={value.toLowerCase() === swatch}
 			style:background={swatch}
-			aria-label={`Color ${swatch}`}
+			aria-label={t().colors.swatch(swatch)}
 			aria-pressed={value.toLowerCase() === swatch}
 			onclick={() => (value = swatch)}
 		></button>
@@ -39,14 +40,14 @@
 	<label
 		class="swatch custom"
 		class:selected={!isPreset}
-		title="Custom color"
+		title={t().colors.custom}
 		style:background={isPreset ? undefined : value}
 	>
 		<input
 			type="color"
 			value={value || '#64748b'}
 			oninput={(e) => (value = e.currentTarget.value)}
-			aria-label="Custom color"
+			aria-label={t().colors.custom}
 		/>
 	</label>
 </div>

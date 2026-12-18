@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
@@ -12,7 +13,7 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (walletId === 0 || budgetId === 0) {
-			alert('Please select a wallet and a budget.');
+			alert(t().common.selectBudgetAndAccount);
 			return;
 		}
 		isSubmitting = true;
@@ -34,24 +35,24 @@
 		if (res.ok) {
 			goto(resolve('/accounts'));
 		} else {
-			alert('Failed to save depot');
+			alert(t().depots.saveFailed);
 			isSubmitting = false;
 		}
 	}
 </script>
 
 <article>
-	<header><strong>Add New Depot</strong></header>
+	<header><strong>{t().depots.addTitle}</strong></header>
 	<form onsubmit={handleSubmit}>
 		<label>
-			Depot Name
-			<input type="text" bind:value={name} placeholder="e.g. My Depot" required />
+			{t().depots.name}
+			<input type="text" bind:value={name} placeholder={t().depots.namePlaceholder} required />
 		</label>
 
 		<label>
-			Associated Wallet
+			{t().accounts.linkedWallet}
 			<select bind:value={walletId} required>
-				<option value={0} disabled>Select a wallet</option>
+				<option value={0} disabled>{t().common.selectAccount}</option>
 				{#each data.wallets || [] as wallet (wallet.id)}
 					<option value={wallet.id}>{wallet.name}</option>
 				{/each}
@@ -59,15 +60,15 @@
 		</label>
 
 		<label>
-			Associated Budget
+			{t().accounts.linkedBudget}
 			<select bind:value={budgetId} required>
-				<option value={0} disabled>Select a budget</option>
+				<option value={0} disabled>{t().common.selectBudget}</option>
 				{#each data.budgets || [] as budget (budget.id)}
 					<option value={budget.id}>{budget.name}</option>
 				{/each}
 			</select>
 		</label>
 
-		<button type="submit" aria-busy={isSubmitting}>Create Depot</button>
+		<button type="submit" aria-busy={isSubmitting}>{t().depots.create}</button>
 	</form>
 </article>

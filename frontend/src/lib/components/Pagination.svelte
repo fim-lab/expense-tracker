@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { page } from '$app/state';
 	let { ...props } = $props();
 
@@ -40,15 +41,17 @@
 
 <!-- Page links only change the query of the current URL; resolve() takes route paths. -->
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
-<nav aria-label="Pagination">
+<nav aria-label={t().pagination.label}>
 	<ul>
 		{#if pageNr > 1}
 			<li>
-				<a href={pageUrl(pageNr - 1)} class="secondary" data-sveltekit-noscroll> ← Prev </a>
+				<a href={pageUrl(pageNr - 1)} class="secondary" data-sveltekit-noscroll>
+					← {t().pagination.prev}
+				</a>
 			</li>
 		{:else}
 			<li>
-				<span aria-disabled="true"> ← Prev </span>
+				<span aria-disabled="true"> ← {t().pagination.prev} </span>
 			</li>
 		{/if}
 
@@ -75,11 +78,13 @@
 
 		{#if pageNr < props.totalPages}
 			<li>
-				<a href={pageUrl(pageNr + 1)} class="secondary" data-sveltekit-noscroll> Next → </a>
+				<a href={pageUrl(pageNr + 1)} class="secondary" data-sveltekit-noscroll>
+					{t().pagination.next} →
+				</a>
 			</li>
 		{:else}
 			<li>
-				<span aria-disabled="true"> Next → </span>
+				<span aria-disabled="true"> {t().pagination.next} → </span>
 			</li>
 		{/if}
 	</ul>

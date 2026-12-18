@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { t } from '$lib/i18n.svelte';
 
 	let username = '';
 	let password = '';
@@ -26,30 +27,30 @@
 			if (response.ok) {
 				goto(resolve('/'));
 			} else {
-				error = 'Invalid credentials';
+				error = t().login.invalidCredentials;
 			}
 		} catch {
-			error = 'Connection failed';
+			error = t().login.connectionFailed;
 		}
 	}
 </script>
 
 <div class="container">
 	<article>
-		<header><strong>Login</strong></header>
+		<header><strong>{t().login.title}</strong></header>
 
 		<form on:submit|preventDefault={handleSubmit}>
 			<label>
-				Username
+				{t().login.username}
 				<input type="text" name="username" placeholder="admin" bind:value={username} required />
 			</label>
 
 			<label>
-				Password
+				{t().login.password}
 				<input
 					type="password"
 					name="password"
-					placeholder="password"
+					placeholder={t().login.passwordPlaceholder}
 					bind:value={password}
 					required
 				/>
@@ -59,7 +60,7 @@
 				<p style="color: var(--pico-del-color);">{error}</p>
 			{/if}
 
-			<button type="submit" aria-busy={false}>Log in</button>
+			<button type="submit" aria-busy={false}>{t().login.submit}</button>
 		</form>
 	</article>
 </div>

@@ -1,21 +1,30 @@
-import { browser } from '$app/environment';
-
-/** Languages the UI can be shown in; only English so far. */
-export const LANGUAGES = [{ code: 'en', label: 'English' }] as const;
+/** Languages the UI can be shown in. */
+export const LANGUAGES = [
+	{ code: 'en', label: 'English' },
+	{ code: 'de', label: 'Deutsch' }
+] as const;
 
 export type LanguageCode = (typeof LANGUAGES)[number]['code'];
 
-const STORAGE_KEY = 'language';
+export const DEFAULT_LANGUAGE: LanguageCode = 'en';
 
-/** The language picked in this browser, English when none (or an unknown one) is stored. */
-export function storedLanguage(): LanguageCode {
-	if (!browser) return 'en';
-	const stored = localStorage.getItem(STORAGE_KEY);
-	return LANGUAGES.find((l) => l.code === stored)?.code ?? 'en';
+/**
+ * The cookie holding the language. A cookie rather than localStorage, so the
+ * server renders the page in the right language and nothing flickers on load.
+ * It is set in the browser only; the API never reads it.
+ */
+export const LANGUAGE_COOKIE = 'language';
+
+export function isLanguage(value: unknown): value is LanguageCode {
+	return LANGUAGES.some((l) => l.code === value);
 }
 
-/** Remembers the language in this browser only; it is not sent to the server. */
-export function storeLanguage(code: LanguageCode) {
-	localStorage.setItem(STORAGE_KEY, code);
-	document.documentElement.lang = code;
+/** The language, or the default for a missing or unknown one. */
+export function parseLanguage(value: unknown): LanguageCode {
+	return isLanguage(value) ? value : DEFAULT_LANGUAGE;
+}
+
+/** The locale for dates and numbers that are spelled out (month names). */
+export function localeOf(code: LanguageCode): string {
+	return code === 'de' ? 'de-DE' : 'en-GB';
 }

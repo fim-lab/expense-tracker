@@ -14,14 +14,15 @@
 	import type { Snippet } from 'svelte';
 	import ArrowLeftRightIcon from '$lib/components/icons/ArrowLeftRightIcon.svelte';
 	import { formatCurrency } from '$lib/utils';
+	import { t } from '$lib/i18n.svelte';
 
 	interface Props {
 		/** Unique per page, prefixes the element ids. */
 		id: string;
 		title: string;
 		description: string;
-		/** Singular noun in sentence case, e.g. "account". */
-		noun: string;
+		/** What is moved between: picks the wording of the labels. */
+		kind: 'account' | 'budget';
 		items: TransferItem[];
 		endpoint: string;
 		/** Request body keys for the two ids, e.g. fromWalletId / toWalletId. */
@@ -33,7 +34,7 @@
 		ondone: () => Promise<void> | void;
 	}
 
-	let { id, title, description, noun, items, endpoint, fromKey, toKey, badge, ondone }: Props =
+	let { id, title, description, kind, items, endpoint, fromKey, toKey, badge, ondone }: Props =
 		$props();
 
 	// With exactly two items there is nothing to choose but the direction.
@@ -45,6 +46,8 @@
 			toId = items[1].id;
 		}
 	});
+
+	const labels = $derived(t().transfer[kind]);
 
 	let amount: number | null = $state(null);
 	let message = $state('');
@@ -81,11 +84,11 @@
 		errorMessage = '';
 
 		if (!from || !to) {
-			errorMessage = `Choose the ${noun} to move from and the ${noun} to move to.`;
+			errorMessage = labels.chooseBoth;
 			return;
 		}
 		if (amountCents <= 0) {
-			errorMessage = 'Amount must be greater than zero.';
+			errorMessage = t().common.amountPositive;
 			return;
 		}
 
@@ -97,10 +100,10 @@
 				body: JSON.stringify({ [fromKey]: from.id, [toKey]: to.id, amount: amountCents })
 			});
 			if (!res.ok) {
-				errorMessage = `Could not move the money: ${await res.text()}`;
+				errorMessage = t().transfer.failed(await res.text());
 				return;
 			}
-			const moved = `Moved ${formatCurrency(amountCents)} from "${from.name}" to "${to.name}".`;
+			const moved = t().transfer.moved(formatCurrency(amountCents), from.name, to.name);
 			amount = null;
 			await ondone();
 			message = moved;
@@ -124,7 +127,7 @@
 			value={role === 'from' ? fromId : toId}
 			onchange={(e) => pick(Number(e.currentTarget.value))}
 		>
-			<option value={0} disabled>Choose {noun}</option>
+			<option value={0} disabled>{labels.choose}</option>
 			{#each items as option (option.id)}
 				<option value={option.id}>{optionLabel(option)}</option>
 			{/each}
@@ -136,14 +139,14 @@
 					<span class:negative={item.balanceCents < 0}>{formatCurrency(item.balanceCents)}</span>
 					{#if amountCents > 0}
 						<span class="after" class:negative={after < 0}>
-							<span class="visually-hidden">, after the transfer</span>
+							<span class="visually-hidden">, {t().transfer.after}</span>
 							<span aria-hidden="true">→</span>
 							{formatCurrency(after)}
 						</span>
 					{/if}
 				</span>
 			{:else}
-				<span class="muted">No {noun} chosen</span>
+				<span class="muted">{labels.noneChosen}</span>
 			{/if}
 		</div>
 	</div>
@@ -156,27 +159,27 @@
 	</header>
 
 	{#if items.length < 2}
-		<p>You need at least two {noun}s to move money between them.</p>
+		<p>{labels.needTwo}</p>
 	{:else}
 		<form onsubmit={handleSubmit} aria-labelledby={`${id}-title`}>
 			<div class="route">
-				{@render end('from', 'From', from, pickFrom)}
+				{@render end('from', t().transfer.from, from, pickFrom)}
 				<button
 					type="button"
 					class="swap-btn"
-					title="Swap direction"
-					aria-label="Swap direction"
+					title={t().transfer.swap}
+					aria-label={t().transfer.swap}
 					disabled={!from && !to}
 					onclick={swap}
 				>
 					<ArrowLeftRightIcon />
 				</button>
-				{@render end('to', 'To', to, pickTo)}
+				{@render end('to', t().transfer.to, to, pickTo)}
 			</div>
 
 			<div class="submit-row">
 				<label class="amount">
-					Amount (EUR)
+					{t().common.amountEur}
 					<input
 						type="number"
 						inputmode="decimal"
@@ -187,7 +190,7 @@
 						required
 					/>
 				</label>
-				<button type="submit" disabled={saving} aria-busy={saving}>Move money</button>
+				<button type="submit" disabled={saving} aria-busy={saving}>{t().transfer.submit}</button>
 			</div>
 
 			{#if message}

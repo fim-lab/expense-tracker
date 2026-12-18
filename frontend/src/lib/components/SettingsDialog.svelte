@@ -3,7 +3,8 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { User } from '$lib/types';
-	import { LANGUAGES, storeLanguage, storedLanguage, type LanguageCode } from '$lib/language';
+	import { LANGUAGES, type LanguageCode } from '$lib/language';
+	import { language as currentLanguage, setLanguage, t } from '$lib/i18n.svelte';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -25,7 +26,7 @@
 		importError = '';
 		const file = importFiles?.[0];
 		if (!file) {
-			importError = 'Choose a JSON file to import.';
+			importError = t().settings.importChooseFile;
 			return;
 		}
 
@@ -35,11 +36,11 @@
 		try {
 			const res = await fetch('/api/transactions/import', { method: 'POST', body: formData });
 			if (!res.ok) {
-				importError = `Could not import ${file.name}: ${await res.text()}`;
+				importError = t().settings.importFailed(file.name, await res.text());
 				return;
 			}
 			const { count } = await res.json();
-			importMessage = `Imported ${count} ${count === 1 ? 'transaction' : 'transactions'}.`;
+			importMessage = t().settings.imported(count);
 			await invalidateAll();
 		} finally {
 			importing = false;
@@ -65,7 +66,7 @@
 	async function reset() {
 		retirementYear = null;
 		savedRetirementYear = null;
-		language = storedLanguage();
+		language = currentLanguage();
 		errorMessage = '';
 		saving = false;
 		deleteConfirm = '';
@@ -79,7 +80,7 @@
 		try {
 			const res = await fetch('/api/users/me');
 			if (!res.ok) {
-				errorMessage = `Could not load your settings: ${await res.text()}`;
+				errorMessage = t().settings.loadFailed(await res.text());
 				return;
 			}
 			const user: User = await res.json();
@@ -111,7 +112,7 @@
 		const year =
 			retirementYear === null || String(retirementYear) === '' ? null : Number(retirementYear);
 		if (year !== null && (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR)) {
-			errorMessage = `The retirement year must be a whole number between ${MIN_YEAR} and ${MAX_YEAR}.`;
+			errorMessage = t().settings.retirementYearInvalid(MIN_YEAR, MAX_YEAR);
 			return;
 		}
 
@@ -124,11 +125,11 @@
 					body: JSON.stringify({ retirementYear: year })
 				});
 				if (!res.ok) {
-					errorMessage = `Could not save your settings: ${await res.text()}`;
+					errorMessage = t().settings.saveFailed(await res.text());
 					return;
 				}
 			}
-			storeLanguage(language);
+			setLanguage(language);
 			await invalidateAll();
 			close();
 		} finally {
@@ -138,13 +139,9 @@
 
 	async function handleDelete(e: SubmitEvent) {
 		e.preventDefault();
-		if (deleteConfirm !== 'delete') return;
+		if (deleteConfirm !== t().settings.deleteWord) return;
 
-		if (
-			!confirm(
-				'Are you ABSOLUTELY sure? This will delete all your transactions, budgets, wallets and depots. This action cannot be undone.'
-			)
-		) {
+		if (!confirm(t().settings.deleteConfirm)) {
 			return;
 		}
 
@@ -153,10 +150,10 @@
 		try {
 			const res = await fetch('/api/users/me/data', { method: 'DELETE' });
 			if (!res.ok) {
-				deleteError = 'Failed to delete data. Please try again.';
+				deleteError = t().settings.deleteFailed;
 				return;
 			}
-			alert('All data has been deleted.');
+			alert(t().settings.deleted);
 			close();
 			await goto(resolve('/'), { invalidateAll: true });
 		} finally {
@@ -168,33 +165,33 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="settings-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="settings-dialog-title">Settings</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="settings-dialog-title">{t().settings.title}</h3>
 		</header>
 
 		<form id="settings-form" onsubmit={handleSubmit} aria-busy={loading}>
 			<div class="grid">
 				<label>
-					Year of retirement
+					{t().settings.retirementYear}
 					<input
 						type="number"
 						bind:value={retirementYear}
 						min={MIN_YEAR}
 						max={MAX_YEAR}
 						step="1"
-						placeholder="e.g. 2055"
+						placeholder={t().settings.retirementYearPlaceholder}
 						disabled={loading}
 					/>
-					<small>Leave empty if you have not planned it yet.</small>
+					<small>{t().settings.retirementYearHint}</small>
 				</label>
 				<label>
-					Language
+					{t().settings.language}
 					<select bind:value={language}>
 						{#each LANGUAGES as option (option.code)}
 							<option value={option.code}>{option.label}</option>
 						{/each}
 					</select>
-					<small>Saved in this browser only.</small>
+					<small>{t().settings.languageHint}</small>
 				</label>
 			</div>
 
@@ -203,21 +200,25 @@
 			{/if}
 
 			<div class="form-actions">
-				<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
-				<button type="submit" disabled={saving || loading} aria-busy={saving}>Save</button>
+				<button type="button" class="secondary" onclick={close} disabled={saving}
+					>{t().common.cancel}</button
+				>
+				<button type="submit" disabled={saving || loading} aria-busy={saving}
+					>{t().common.save}</button
+				>
 			</div>
 		</form>
 
 		{#if showImport}
 			<section class="import" aria-labelledby="import-title">
-				<h4 id="import-title">Import transactions</h4>
+				<h4 id="import-title">{t().settings.importTitle}</h4>
 				<form class="import-form" onsubmit={handleImport}>
 					<label>
-						JSON export
+						{t().settings.importFile}
 						<input type="file" accept=".json,application/json" bind:files={importFiles} />
 					</label>
 					<button type="submit" class="secondary" disabled={importing} aria-busy={importing}>
-						Import
+						{t().settings.importSubmit}
 					</button>
 				</form>
 				{#if importMessage}
@@ -230,18 +231,19 @@
 		{/if}
 
 		<section class="danger-zone" aria-labelledby="delete-data-title">
-			<h4 id="delete-data-title">Delete all data</h4>
+			<h4 id="delete-data-title">{t().settings.deleteTitle}</h4>
 			<p>
-				<strong>Warning:</strong> This action is permanent and cannot be undone. All your transactions,
-				budgets, wallets, depots, stocks and bills will be deleted.
+				<strong>{t().settings.deleteWarningLabel}</strong>
+				{t().settings.deleteWarning}
 			</p>
 			<form class="delete-form" onsubmit={handleDelete}>
 				<label>
-					Type <strong>delete</strong> to confirm:
+					{t().settings.deleteTypeBefore} <strong>{t().settings.deleteWord}</strong>
+					{t().settings.deleteTypeAfter}
 					<input
 						type="text"
 						bind:value={deleteConfirm}
-						placeholder="delete"
+						placeholder={t().settings.deleteWord}
 						required
 						autocomplete="off"
 					/>
@@ -249,10 +251,10 @@
 				<button
 					type="submit"
 					class="danger"
-					disabled={deleteConfirm !== 'delete' || deleting}
+					disabled={deleteConfirm !== t().settings.deleteWord || deleting}
 					aria-busy={deleting}
 				>
-					Delete everything
+					{t().settings.deleteSubmit}
 				</button>
 			</form>
 			{#if deleteError}

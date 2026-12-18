@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
@@ -47,7 +48,7 @@
 
 	async function handleSaved(name: string, isNew: boolean) {
 		await invalidateAll();
-		message = `${isNew ? 'Added' : 'Saved'} "${name}".`;
+		message = isNew ? t().messages.added(name) : t().messages.saved(name);
 	}
 
 	let recalculating = $state(false);
@@ -55,18 +56,18 @@
 
 	// Repair tool: rebuilds every wallet balance from its transactions and debts.
 	async function recalculateBalances() {
-		if (!confirm('Recalculate all wallet balances from the transactions and debts?')) return;
+		if (!confirm(t().accounts.recalcConfirm)) return;
 		message = '';
 		errorMessage = '';
 		recalculating = true;
 		try {
 			const res = await fetch('/api/wallets/recalculate', { method: 'POST' });
 			if (!res.ok) {
-				errorMessage = `Could not recalculate the balances: ${await res.text()}`;
+				errorMessage = t().accounts.recalcFailed(await res.text());
 				return;
 			}
 			await invalidateAll();
-			message = 'Recalculated all wallet balances.';
+			message = t().accounts.recalculated;
 		} finally {
 			recalculating = false;
 		}
@@ -74,20 +75,30 @@
 
 	async function handleDeleted(name: string) {
 		await invalidateAll();
-		message = `Deleted "${name}".`;
+		message = t().messages.deleted(name);
 	}
 </script>
 
-<h2>Accounts</h2>
+<h2>{t().nav.accounts}</h2>
 
 {#snippet walletsIcon()}<BanknoteIcon />{/snippet}
 {#snippet depotsIcon()}<BarChartIcon />{/snippet}
 {#snippet totalIcon()}<LandmarkIcon />{/snippet}
 
 <StatRow>
-	<StatTile label="Total" amountInCents={walletTotal + depotTotal} icon={totalIcon} />
-	<StatTile label="Wallets" amountInCents={walletTotal} icon={walletsIcon} tone="secondary" />
-	<StatTile label="Depots" amountInCents={depotTotal} icon={depotsIcon} tone="secondary" />
+	<StatTile label={t().common.total} amountInCents={walletTotal + depotTotal} icon={totalIcon} />
+	<StatTile
+		label={t().accounts.wallets}
+		amountInCents={walletTotal}
+		icon={walletsIcon}
+		tone="secondary"
+	/>
+	<StatTile
+		label={t().accounts.depots}
+		amountInCents={depotTotal}
+		icon={depotsIcon}
+		tone="secondary"
+	/>
 </StatRow>
 
 <article>
@@ -98,13 +109,15 @@
 				class="recalc-btn"
 				disabled={recalculating}
 				aria-busy={recalculating}
-				title="Recalculate wallet balances from the transactions"
-				aria-label="Recalculate wallet balances"
+				title={t().accounts.recalcTitle}
+				aria-label={t().accounts.recalcLabel}
 				onclick={recalculateBalances}
 			>
 				<RefreshIcon />
 			</button>
-			<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add account</button>
+			<button type="button" class="add-btn" onclick={() => openDialog(null)}
+				>{t().accounts.add}</button
+			>
 		</div>
 	</header>
 
@@ -133,14 +146,16 @@
 							<button
 								type="button"
 								class="icon-btn"
-								title="Edit"
-								aria-label={`Edit ${name}`}
+								title={t().common.edit}
+								aria-label={t().common.editItem(name)}
 								onclick={() => openDialog(account)}
 							>
 								<EditIcon />
 							</button>
 						</div>
-						<span class="tile-type">{account.type === 'WALLET' ? 'Wallet' : 'Depot'}</span>
+						<span class="tile-type"
+							>{account.type === 'WALLET' ? t().accounts.wallet : t().accounts.depot}</span
+						>
 						<span class="tile-balance" class:negative={balance < 0}>
 							{formatCurrency(balance)}
 							{#if account.type === 'DEPOT'}
@@ -150,7 +165,7 @@
 										class="tile-gain"
 										class:gain={gain > 0}
 										class:loss={gain < 0}
-										title="Unrealized gain: current value minus the cost of the shares held"
+										title={t().accounts.gainTitle}
 									>
 										({gain > 0 ? '+' : ''}{formatCurrency(gain)})
 									</small>
@@ -162,17 +177,17 @@
 						<!-- The path goes through resolve(); the rule rejects an appended query string. -->
 						{@const href = `${resolve('/transactions')}?wallet_id=${account.wallet.id}`}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-						<a class="tile-link" {href}>Show transactions</a>
+						<a class="tile-link" {href}>{t().accounts.showTransactions}</a>
 					{:else}
 						<a class="tile-link" href={resolve('/depots/[id]', { id: String(account.depot.id) })}>
-							Open depot
+							{t().accounts.openDepot}
 						</a>
 					{/if}
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<p>No accounts yet.</p>
+		<p>{t().accounts.none}</p>
 	{/if}
 </article>
 

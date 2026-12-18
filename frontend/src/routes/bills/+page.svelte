@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
@@ -51,7 +52,10 @@
 
 	async function handleSaved(saved: Bill, isNew: boolean) {
 		await invalidateAll();
-		message = `${isNew ? 'Added' : 'Saved'} "${saved.description}". Next due ${formatDate(dueDay(saved), 'numeric')}.`;
+		message =
+			(isNew ? t().messages.added(saved.description) : t().messages.saved(saved.description)) +
+			' ' +
+			t().common.nextDue(formatDate(dueDay(saved), 'numeric'));
 	}
 
 	const today = localToday();
@@ -69,15 +73,18 @@
 		try {
 			const res = await fetch(`/api/bills/${bill.id}/${action}`, { method: 'POST' });
 			if (!res.ok) {
-				errorMessage = `Could not ${action} "${bill.description}": ${await res.text()}`;
+				errorMessage = (action === 'pay' ? t().bills.payFailed : t().bills.skipFailed)(
+					bill.description,
+					await res.text()
+				);
 				return;
 			}
 			const updated: Bill = await res.json();
 			const next = formatDate(dueDay(updated), 'numeric');
 			message =
 				action === 'pay'
-					? `Paid "${bill.description}" (${formatCurrency(bill.amountInCents)}). Next due ${next}.`
-					: `Skipped "${bill.description}". Next due ${next}.`;
+					? t().bills.paid(bill.description, formatCurrency(bill.amountInCents), next)
+					: t().bills.skipped(bill.description, next);
 			await invalidateAll();
 		} finally {
 			busy.delete(bill.id);
@@ -85,14 +92,14 @@
 	}
 
 	async function deleteBill(bill: Bill) {
-		if (!confirm(`Delete the bill "${bill.description}"?`)) return;
+		if (!confirm(t().bills.deleteConfirm(bill.description))) return;
 		busy.add(bill.id);
 		message = '';
 		errorMessage = '';
 		try {
 			const res = await fetch(`/api/bills/${bill.id}`, { method: 'DELETE' });
 			if (!res.ok) {
-				errorMessage = `Could not delete "${bill.description}": ${await res.text()}`;
+				errorMessage = t().budgets.deleteFailed(bill.description, await res.text());
 				return;
 			}
 			await invalidateAll();
@@ -102,35 +109,35 @@
 	}
 </script>
 
-<h2>Bills</h2>
+<h2>{t().nav.bills}</h2>
 
 {#snippet countIcon()}<ListIcon />{/snippet}
 {#snippet dueIcon()}<TrendDownIcon />{/snippet}
 {#snippet averageIcon()}<CalendarIcon />{/snippet}
 
 <StatRow>
-	<StatTile label="Bills" value={String(bills.length)} icon={countIcon} tone="secondary" />
+	<StatTile label={t().nav.bills} value={String(bills.length)} icon={countIcon} tone="secondary" />
 	<StatTile
-		label="Next month"
+		label={t().common.nextMonth}
 		amountInCents={dueSoonInCents}
 		icon={dueIcon}
 		tone="red"
-		note="overdue included"
-		title={`Payments due before ${formatDate(monthFromToday, 'numeric')}, overdue ones included`}
+		note={t().common.overdueIncluded}
+		title={t().bills.dueSoonTitle(formatDate(monthFromToday, 'numeric'))}
 	/>
 	<StatTile
-		label="Per month"
+		label={t().common.perMonth}
 		amountInCents={averageInCents}
 		icon={averageIcon}
 		tone="red"
-		note="on average"
-		title="Monthly bills, plus quarterly ones divided by 3 and yearly ones by 12"
+		note={t().common.onAverage}
+		title={t().bills.averageTitle}
 	/>
 </StatRow>
 
 <article>
 	<header class="toolbar">
-		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add bill</button>
+		<button type="button" class="add-btn" onclick={() => openDialog(null)}>{t().bills.add}</button>
 	</header>
 
 	{#if message}
@@ -145,12 +152,12 @@
 			<table class="striped">
 				<thead>
 					<tr>
-						<th class="col-date">Due</th>
-						<th class="col-description">Description</th>
-						<th class="col-budget">Budget</th>
-						<th class="col-account">Account</th>
-						<th class="col-amount">Amount</th>
-						<th class="col-actions"><span class="visually-hidden">Actions</span></th>
+						<th class="col-date">{t().common.due}</th>
+						<th class="col-description">{t().common.description}</th>
+						<th class="col-budget">{t().common.budget}</th>
+						<th class="col-account">{t().common.account}</th>
+						<th class="col-amount">{t().common.amount}</th>
+						<th class="col-actions"><span class="visually-hidden">{t().common.actions}</span></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -161,7 +168,11 @@
 								class="col-date"
 								class:overdue={day < today}
 								class:due-today={day === today}
-								title={day < today ? 'Overdue' : day === today ? 'Due today' : undefined}
+								title={day < today
+									? t().dashboard.overdue
+									: day === today
+										? t().common.dueToday
+										: undefined}
 							>
 								<span class="date-long">{formatDate(day, 'numeric')}</span>
 								<span class="date-short">{formatDate(day, '2-digit')}</span>
@@ -185,28 +196,28 @@
 										type="button"
 										class="secondary outline small"
 										disabled={busy.has(bill.id)}
-										title="Move to next month without a transaction"
-										aria-label={`Skip ${bill.description}`}
+										title={t().bills.skipTitle}
+										aria-label={t().bills.skipItem(bill.description)}
 										onclick={() => advance(bill, 'skip')}
 									>
-										Skip
+										{t().common.skip}
 									</button>
 									<button
 										type="button"
 										class="small"
 										disabled={busy.has(bill.id)}
-										title="Book the transaction and move to next month"
-										aria-label={`Pay ${bill.description}`}
+										title={t().bills.payTitle}
+										aria-label={t().bills.payItem(bill.description)}
 										onclick={() => advance(bill, 'pay')}
 									>
-										Pay
+										{t().bills.pay}
 									</button>
 									<button
 										type="button"
 										class="icon-btn"
 										disabled={busy.has(bill.id)}
-										aria-label={`Edit ${bill.description}`}
-										title="Edit"
+										aria-label={t().common.editItem(bill.description)}
+										title={t().common.edit}
 										onclick={() => openDialog(bill)}
 									>
 										<EditIcon />
@@ -215,8 +226,8 @@
 										type="button"
 										class="icon-btn delete"
 										disabled={busy.has(bill.id)}
-										aria-label={`Delete ${bill.description}`}
-										title="Delete"
+										aria-label={t().common.deleteItem(bill.description)}
+										title={t().common.delete}
 										onclick={() => deleteBill(bill)}
 									>
 										<DeleteIcon />
@@ -229,7 +240,7 @@
 			</table>
 		</div>
 	{:else}
-		<p>No bills yet.</p>
+		<p>{t().bills.none}</p>
 	{/if}
 </article>
 

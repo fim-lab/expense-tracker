@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import BudgetIcon from '$lib/components/BudgetIcon.svelte';
 	import TransferForm, { type TransferItem } from '$lib/components/TransferForm.svelte';
@@ -40,13 +41,13 @@
 	<BudgetIcon icon={budgetIcons.get(item.id)} color={item.color} size={1.875} />
 {/snippet}
 
-<h2>Transfer</h2>
+<h2>{t().nav.transfer}</h2>
 
 <TransferForm
 	id="account-transfer"
-	title="Between accounts"
-	description="Books an expense on one account and the matching income on the other."
-	noun="account"
+	title={t().transfer.accountsTitle}
+	description={t().transfer.accountsDescription}
+	kind="account"
 	items={accounts}
 	endpoint="/api/transactions/transfer"
 	fromKey="fromWalletId"
@@ -57,9 +58,9 @@
 
 <TransferForm
 	id="budget-transfer"
-	title="Between budgets"
-	description="Shifts balance from one budget to another. The account balances stay the same."
-	noun="budget"
+	title={t().transfer.budgetsTitle}
+	description={t().transfer.budgetsDescription}
+	kind="budget"
 	items={budgets}
 	endpoint="/api/budgets/transfer"
 	fromKey="fromBudgetId"

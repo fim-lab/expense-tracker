@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
@@ -61,7 +62,10 @@
 
 	async function handleSaved(saved: Income, isNew: boolean) {
 		await invalidateAll();
-		message = `${isNew ? 'Added' : 'Saved'} "${saved.description}". Next due ${formatDay(dueDayOf(saved), 'numeric')}.`;
+		message =
+			(isNew ? t().messages.added(saved.description) : t().messages.saved(saved.description)) +
+			' ' +
+			t().common.nextDue(formatDay(dueDayOf(saved), 'numeric'));
 	}
 
 	const today = localToday();
@@ -79,16 +83,23 @@
 		try {
 			const res = await fetch(`/api/incomes/${income.id}/${action}`, { method: 'POST' });
 			if (!res.ok) {
-				errorMessage = `Could not ${action} "${income.description}": ${await res.text()}`;
+				errorMessage = (action === 'earn' ? t().income.earnFailed : t().bills.skipFailed)(
+					income.description,
+					await res.text()
+				);
 				return;
 			}
 			const updated: Income = await res.json();
 			const next = formatDay(dueDayOf(updated), 'numeric');
-			const budgets = income.shares.length === 1 ? '1 budget' : `${income.shares.length} budgets`;
 			message =
 				action === 'earn'
-					? `Earned "${income.description}" (${formatCurrency(income.amountInCents)}) into ${budgets}. Next due ${next}.`
-					: `Skipped "${income.description}". Next due ${next}.`;
+					? t().income.earned(
+							income.description,
+							formatCurrency(income.amountInCents),
+							income.shares.length,
+							next
+						)
+					: t().bills.skipped(income.description, next);
 			await invalidateAll();
 		} finally {
 			busy.delete(income.id);
@@ -96,14 +107,14 @@
 	}
 
 	async function deleteIncome(income: Income) {
-		if (!confirm(`Delete the income "${income.description}"?`)) return;
+		if (!confirm(t().income.deleteConfirm(income.description))) return;
 		busy.add(income.id);
 		message = '';
 		errorMessage = '';
 		try {
 			const res = await fetch(`/api/incomes/${income.id}`, { method: 'DELETE' });
 			if (!res.ok) {
-				errorMessage = `Could not delete "${income.description}": ${await res.text()}`;
+				errorMessage = t().budgets.deleteFailed(income.description, await res.text());
 				return;
 			}
 			await invalidateAll();
@@ -113,7 +124,7 @@
 	}
 </script>
 
-<h2>Income</h2>
+<h2>{t().nav.income}</h2>
 
 {#snippet countIcon()}<ListIcon />{/snippet}
 {#snippet dueIcon()}<TrendUpIcon />{/snippet}
@@ -121,32 +132,32 @@
 
 <StatRow>
 	<StatTile
-		label="Income sources"
+		label={t().income.sources}
 		value={String(incomes.length)}
 		icon={countIcon}
 		tone="secondary"
 	/>
 	<StatTile
-		label="Next month"
+		label={t().common.nextMonth}
 		amountInCents={dueSoonInCents}
 		icon={dueIcon}
 		tone="green"
-		note="overdue included"
-		title={`Income due before ${formatDay(monthFromToday, 'numeric')}, overdue ones included`}
+		note={t().common.overdueIncluded}
+		title={t().income.dueSoonTitle(formatDay(monthFromToday, 'numeric'))}
 	/>
 	<StatTile
-		label="Per month"
+		label={t().common.perMonth}
 		amountInCents={averageInCents}
 		icon={averageIcon}
 		tone="green"
-		note="on average"
-		title="Monthly incomes, plus quarterly ones divided by 3 and yearly ones by 12"
+		note={t().common.onAverage}
+		title={t().income.averageTitle}
 	/>
 </StatRow>
 
 <article>
 	<header class="toolbar">
-		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add income</button>
+		<button type="button" class="add-btn" onclick={() => openDialog(null)}>{t().income.add}</button>
 	</header>
 
 	{#if message}
@@ -161,12 +172,12 @@
 			<table class="striped">
 				<thead>
 					<tr>
-						<th class="col-date">Due</th>
-						<th class="col-description">Description</th>
-						<th class="col-budget">Budgets</th>
-						<th class="col-account">Account</th>
-						<th class="col-amount">Amount</th>
-						<th class="col-actions"><span class="visually-hidden">Actions</span></th>
+						<th class="col-date">{t().common.due}</th>
+						<th class="col-description">{t().common.description}</th>
+						<th class="col-budget">{t().nav.budgets}</th>
+						<th class="col-account">{t().common.account}</th>
+						<th class="col-amount">{t().common.amount}</th>
+						<th class="col-actions"><span class="visually-hidden">{t().common.actions}</span></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -177,7 +188,11 @@
 								class="col-date"
 								class:overdue={day < today}
 								class:due-today={day === today}
-								title={day < today ? 'Overdue' : day === today ? 'Due today' : undefined}
+								title={day < today
+									? t().dashboard.overdue
+									: day === today
+										? t().common.dueToday
+										: undefined}
 							>
 								<span class="date-long">{formatDay(day, 'numeric')}</span>
 								<span class="date-short">{formatDay(day, '2-digit')}</span>
@@ -201,28 +216,28 @@
 										type="button"
 										class="secondary outline small"
 										disabled={busy.has(income.id)}
-										title="Move to the next due date without a transaction"
-										aria-label={`Skip ${income.description}`}
+										title={t().income.skipTitle}
+										aria-label={t().bills.skipItem(income.description)}
 										onclick={() => advance(income, 'skip')}
 									>
-										Skip
+										{t().common.skip}
 									</button>
 									<button
 										type="button"
 										class="small"
 										disabled={busy.has(income.id)}
-										title="Book one transaction per budget and move to the next due date"
-										aria-label={`Earn ${income.description}`}
+										title={t().income.earnTitle}
+										aria-label={t().income.earnItem(income.description)}
 										onclick={() => advance(income, 'earn')}
 									>
-										Earn
+										{t().income.earn}
 									</button>
 									<button
 										type="button"
 										class="icon-btn"
 										disabled={busy.has(income.id)}
-										aria-label={`Edit ${income.description}`}
-										title="Edit"
+										aria-label={t().common.editItem(income.description)}
+										title={t().common.edit}
 										onclick={() => openDialog(income)}
 									>
 										<EditIcon />
@@ -231,8 +246,8 @@
 										type="button"
 										class="icon-btn delete"
 										disabled={busy.has(income.id)}
-										aria-label={`Delete ${income.description}`}
-										title="Delete"
+										aria-label={t().common.deleteItem(income.description)}
+										title={t().common.delete}
 										onclick={() => deleteIncome(income)}
 									>
 										<DeleteIcon />
@@ -245,7 +260,7 @@
 			</table>
 		</div>
 	{:else}
-		<p>No incomes yet.</p>
+		<p>{t().income.none}</p>
 	{/if}
 </article>
 

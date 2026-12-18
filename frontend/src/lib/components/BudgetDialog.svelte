@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import type { Budget } from '$lib/types';
 	import BudgetIcon from '$lib/components/BudgetIcon.svelte';
@@ -74,11 +75,11 @@
 
 		const limitCents = Math.round((limit ?? 0) * 100);
 		if (!name.trim()) {
-			errorMessage = 'Please enter a name.';
+			errorMessage = t().common.nameMissing;
 			return;
 		}
 		if (limitCents <= 0) {
-			errorMessage = 'Budget must be greater than zero.';
+			errorMessage = t().budgets.limitPositive;
 			return;
 		}
 
@@ -101,7 +102,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the budget: ${await res.text()}`;
+				errorMessage = t().budgets.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(payload.name, isNew);
@@ -115,28 +116,28 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="budget-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="budget-dialog-title">{isNew ? 'Add budget' : 'Edit budget'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="budget-dialog-title">{isNew ? t().budgets.add : t().budgets.edit}</h3>
 		</header>
 
 		<form id="budget-form" onsubmit={handleSubmit}>
 			<div class="name-row">
 				<BudgetIcon {icon} {color} size={2.5} />
 				<label>
-					Name
-					<input type="text" bind:value={name} placeholder="Groceries, rent, ..." required />
+					{t().common.name}
+					<input type="text" bind:value={name} placeholder={t().budgets.namePlaceholder} required />
 				</label>
 			</div>
 
 			<div class="grid">
 				<label>
-					Budget (EUR)
+					{t().budgets.limit}
 					<input type="number" bind:value={limit} step="0.01" min="0.01" required />
 				</label>
 				<label>
-					Parent
+					{t().budgets.parent}
 					<select bind:value={parentId}>
-						<option value={0}>None (top level)</option>
+						<option value={0}>{t().budgets.noParent}</option>
 						{#each parentOptions as node (node.budget.id)}
 							<option value={node.budget.id}>
 								{'   '.repeat(node.depth)}{node.budget.name}
@@ -147,7 +148,7 @@
 			</div>
 
 			<fieldset>
-				<legend>Color</legend>
+				<legend>{t().tags.color}</legend>
 				<div class="swatches">
 					{#each BUDGET_COLORS as swatch (swatch)}
 						<button
@@ -155,7 +156,7 @@
 							class="swatch"
 							class:selected={color.toLowerCase() === swatch}
 							style:background={swatch}
-							aria-label={`Color ${swatch}`}
+							aria-label={t().colors.swatch(swatch)}
 							aria-pressed={color.toLowerCase() === swatch}
 							onclick={() => (color = swatch)}
 						></button>
@@ -163,24 +164,24 @@
 					<label
 						class="swatch custom"
 						class:selected={!isPresetColor}
-						title="Custom color"
+						title={t().colors.custom}
 						style:background={isPresetColor ? undefined : color}
 					>
-						<input type="color" bind:value={color} aria-label="Custom color" />
+						<input type="color" bind:value={color} aria-label={t().colors.custom} />
 					</label>
 				</div>
 			</fieldset>
 
 			<fieldset>
-				<legend>Icon</legend>
+				<legend>{t().budgets.icon}</legend>
 				<div class="icons">
-					{#each Object.entries(BUDGET_ICONS) as [key, option] (key)}
+					{#each Object.keys(BUDGET_ICONS) as key (key)}
 						<button
 							type="button"
 							class="icon-option"
 							class:selected={icon === key}
-							title={option.label}
-							aria-label={option.label}
+							title={t().budgetIcons[key]}
+							aria-label={t().budgetIcons[key]}
 							aria-pressed={icon === key}
 							onclick={() => (icon = key)}
 						>
@@ -196,8 +197,12 @@
 		</form>
 
 		<footer>
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
-			<button type="submit" form="budget-form" disabled={saving} aria-busy={saving}>Save</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
+			<button type="submit" form="budget-form" disabled={saving} aria-busy={saving}
+				>{t().common.save}</button
+			>
 		</footer>
 	</article>
 </dialog>

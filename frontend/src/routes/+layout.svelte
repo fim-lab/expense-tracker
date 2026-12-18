@@ -11,20 +11,21 @@
 	import SettingsDialog from '$lib/components/SettingsDialog.svelte';
 	import { onMount } from 'svelte';
 	import { enableDateWheel } from '$lib/dateWheel';
-	import { storedLanguage } from '$lib/language';
+	import { initLanguage, t } from '$lib/i18n.svelte';
 
+	// label: the key in t().nav.
 	const links = [
-		{ href: '/', label: 'Dashboard', exact: true },
-		{ href: '/transactions', label: 'Transactions', exact: true },
+		{ href: '/', label: 'dashboard', exact: true },
+		{ href: '/transactions', label: 'transactions', exact: true },
 		// Depots are opened from their tile on Accounts.
-		{ href: '/accounts', label: 'Accounts', exact: false, also: ['/depots'] },
-		{ href: '/budgets', label: 'Budgets', exact: false },
-		{ href: '/income', label: 'Income', exact: false },
-		{ href: '/bills', label: 'Bills', exact: false },
-		{ href: '/wallets/transfer', label: 'Transfer', exact: true },
-		{ href: '/debts', label: 'Debts', exact: false },
-		{ href: '/pensions', label: 'Pensions', exact: false },
-		{ href: '/tags', label: 'Tags', exact: false }
+		{ href: '/accounts', label: 'accounts', exact: false, also: ['/depots'] },
+		{ href: '/budgets', label: 'budgets', exact: false },
+		{ href: '/income', label: 'income', exact: false },
+		{ href: '/bills', label: 'bills', exact: false },
+		{ href: '/wallets/transfer', label: 'transfer', exact: true },
+		{ href: '/debts', label: 'debts', exact: false },
+		{ href: '/pensions', label: 'pensions', exact: false },
+		{ href: '/tags', label: 'tags', exact: false }
 	] as const;
 
 	function matches(path: string, href: string, exact: boolean): boolean {
@@ -77,9 +78,7 @@
 	// Mouse wheel over a focused date field steps its day (see dateWheel.ts).
 	onMount(enableDateWheel);
 
-	onMount(() => {
-		document.documentElement.lang = storedLanguage();
-	});
+	onMount(initLanguage);
 
 	let settingsOpen = $state(false);
 
@@ -94,7 +93,7 @@
 			<button
 				class="icon-btn"
 				onclick={() => (menuOpen = !menuOpen)}
-				aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+				aria-label={menuOpen ? t().nav.closeMenu : t().nav.openMenu}
 				aria-expanded={menuOpen}
 				aria-controls="sidebar"
 			>
@@ -109,7 +108,7 @@
 		{#if menuOpen}
 			<button
 				class="backdrop"
-				aria-label="Close menu"
+				aria-label={t().nav.closeMenu}
 				tabindex="-1"
 				onclick={() => (menuOpen = false)}
 			></button>
@@ -121,7 +120,7 @@
 					{#each links as link (link.href)}
 						<li>
 							<a href={resolve(link.href)} aria-current={isActive(link) ? 'page' : undefined}>
-								{link.label}
+								{t().nav[link.label]}
 							</a>
 						</li>
 					{/each}
@@ -131,8 +130,8 @@
 						<button
 							class="icon-btn"
 							onclick={() => (settingsOpen = true)}
-							aria-label="Settings"
-							title="Settings"
+							aria-label={t().nav.settings}
+							title={t().nav.settings}
 						>
 							<SettingsIcon />
 						</button>
@@ -141,8 +140,8 @@
 						<button
 							class="icon-btn"
 							onclick={toggleTheme}
-							aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-							title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+							aria-label={isDarkMode ? t().nav.lightMode : t().nav.darkMode}
+							title={isDarkMode ? t().nav.lightMode : t().nav.darkMode}
 						>
 							{#if isDarkMode}
 								<SunIcon />
@@ -152,7 +151,12 @@
 						</button>
 					</li>
 					<li>
-						<button class="icon-btn" onclick={handleLogout} aria-label="Logout" title="Logout">
+						<button
+							class="icon-btn"
+							onclick={handleLogout}
+							aria-label={t().nav.logout}
+							title={t().nav.logout}
+						>
 							<LogoutIcon />
 						</button>
 					</li>

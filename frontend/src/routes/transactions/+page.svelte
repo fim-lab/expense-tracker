@@ -11,6 +11,7 @@
 	import { formatCurrency, updateParams } from '$lib/utils';
 	import { tagsFor } from '$lib/tags';
 	import type { Tag, TransactionDTO, Wallet } from '$lib/types';
+	import { t } from '$lib/i18n.svelte';
 
 	let { data } = $props();
 
@@ -59,7 +60,7 @@
 				body: JSON.stringify({ tagId: tag.id, transactionIds: [...selected], assign })
 			});
 			if (!res.ok) {
-				alert(`Could not change the tag: ${await res.text()}`);
+				alert(t().transactions.tagFailed(await res.text()));
 				return;
 			}
 			await invalidateAll();
@@ -99,31 +100,30 @@
 	}
 
 	async function deleteTransaction(id: number) {
-		if (!confirm('Are you sure you want to delete this transaction?')) return;
+		if (!confirm(t().transactions.deleteConfirm)) return;
 
 		const res = await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
 		if (res.ok) {
 			await invalidateAll();
 		} else {
-			alert('Failed to delete transaction');
+			alert(t().transactions.deleteFailed);
 		}
 	}
 </script>
 
-<h2>Transactions</h2>
+<h2>{t().nav.transactions}</h2>
 
 <TransactionFilterBar budgets={data.budgets} wallets={data.wallets} {tags} />
 
 <article>
 	<header class="toolbar">
 		<span class="summary">
-			{data.total}
-			{data.total === 1 ? 'transaction' : 'transactions'} · Sum
+			{t().transactions.count(data.total)} · {t().transactions.sum}
 			<strong>{formatCurrency(data.sumInCents)}</strong>
 		</span>
 		<div class="toolbar-actions">
 			<label class="page-size">
-				Per page
+				{t().transactions.perPage}
 				<select
 					value={data.pageSize}
 					onchange={(e) => updateParams({ pageSize: Number(e.currentTarget.value) })}
@@ -133,14 +133,16 @@
 					{/each}
 				</select>
 			</label>
-			<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add Tx</button>
+			<button type="button" class="add-btn" onclick={() => openDialog(null)}
+				>{t().transactions.addShort}</button
+			>
 		</div>
 	</header>
 
 	{#if selected.size > 0}
 		<div class="bulk-bar" aria-busy={tagging}>
-			<span class="bulk-count">{selected.size} selected</span>
-			{#if tags.length > 0}<span class="bulk-hint">Click a tag to add or remove it:</span>{/if}
+			<span class="bulk-count">{t().transactions.selected(selected.size)}</span>
+			{#if tags.length > 0}<span class="bulk-hint">{t().transactions.bulkHint}</span>{/if}
 			{#if tags.length > 0}
 				<!-- No role="group": Pico styles that as a joined button group. -->
 				<div class="bulk-tags">
@@ -151,16 +153,21 @@
 							size="sm"
 							selected={all}
 							title={all
-								? `Remove ${tag.name} from the selected transactions`
-								: `Add ${tag.name} to the selected transactions`}
+								? t().transactions.bulkRemove(tag.name)
+								: t().transactions.bulkAdd(tag.name)}
 							onclick={() => !tagging && toggleTagOnSelection(tag)}
 						/>
 					{/each}
 				</div>
 			{:else}
-				<small><a href={resolve('/tags')}>Create tags</a> to label the selection.</small>
+				<small
+					><a href={resolve('/tags')}>{t().transactions.createTags}</a>
+					{t().transactions.createTagsAfter}</small
+				>
 			{/if}
-			<button type="button" class="link-btn" onclick={() => selected.clear()}>Clear</button>
+			<button type="button" class="link-btn" onclick={() => selected.clear()}
+				>{t().filters.clear}</button
+			>
 		</div>
 	{/if}
 
@@ -172,20 +179,20 @@
 						<th class="col-select">
 							<input
 								type="checkbox"
-								aria-label="Select all transactions on this page"
+								aria-label={t().transactions.selectAll}
 								checked={allSelected}
 								indeterminate={someSelected}
 								onchange={toggleAll}
 							/>
 						</th>
-						<th class="col-date">Date</th>
-						<th class="col-description">Description</th>
-						<th class="col-tags">Tags</th>
-						<th class="col-budget">Budget</th>
-						<th class="col-account">Account</th>
-						<th class="col-amount">Amount</th>
-						<th class="col-action"><span class="visually-hidden">Edit</span></th>
-						<th class="col-action"><span class="visually-hidden">Delete</span></th>
+						<th class="col-date">{t().common.date}</th>
+						<th class="col-description">{t().common.description}</th>
+						<th class="col-tags">{t().common.tags}</th>
+						<th class="col-budget">{t().common.budget}</th>
+						<th class="col-account">{t().common.account}</th>
+						<th class="col-amount">{t().common.amount}</th>
+						<th class="col-action"><span class="visually-hidden">{t().common.edit}</span></th>
+						<th class="col-action"><span class="visually-hidden">{t().common.delete}</span></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -195,7 +202,7 @@
 							<td class="col-select">
 								<input
 									type="checkbox"
-									aria-label={`Select ${tx.description}`}
+									aria-label={t().transactions.select(tx.description)}
 									checked={selected.has(tx.id)}
 									onchange={() => toggle(tx.id)}
 								/>
@@ -211,9 +218,9 @@
 										title={tag.name}
 									></span>{/each}
 								{tx.description}
-								{#if tx.isPending}<small class="badge">pending</small>{/if}
+								{#if tx.isPending}<small class="badge">{t().transactions.pending}</small>{/if}
 							</td>
-							<td class="col-tags" title={txTags.map((t) => t.name).join(', ')}>
+							<td class="col-tags" title={txTags.map((tag) => tag.name).join(', ')}>
 								<span class="tag-list">
 									{#each txTags as tag (tag.id)}
 										<TagChip {tag} size="sm" />
@@ -234,8 +241,8 @@
 								<button
 									type="button"
 									class="icon-btn"
-									aria-label={`Edit ${tx.description}`}
-									title="Edit"
+									aria-label={t().common.editItem(tx.description)}
+									title={t().common.edit}
 									onclick={() => openDialog(tx.id)}
 								>
 									<EditIcon />
@@ -245,8 +252,8 @@
 								<button
 									type="button"
 									class="icon-btn delete"
-									aria-label={`Delete ${tx.description}`}
-									title="Delete"
+									aria-label={t().common.deleteItem(tx.description)}
+									title={t().common.delete}
 									onclick={() => deleteTransaction(tx.id)}
 								>
 									<DeleteIcon />
@@ -258,7 +265,7 @@
 			</table>
 		</div>
 	{:else}
-		<p>No transactions found.</p>
+		<p>{t().transactions.none}</p>
 	{/if}
 
 	{#if totalPages > 1}

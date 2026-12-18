@@ -10,6 +10,7 @@
 	import { formatCurrency } from '$lib/utils';
 	import type { BudgetNode } from '$lib/budgets';
 	import type { BudgetInsights } from '$lib/types';
+	import { locale, t } from '$lib/i18n.svelte';
 
 	interface Props {
 		node: BudgetNode;
@@ -66,7 +67,7 @@
 
 	function formatMonth(month: string): string {
 		const [y, m] = month.split('-').map(Number);
-		return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', {
+		return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(locale(), {
 			month: 'short',
 			year: 'numeric',
 			timeZone: 'UTC'
@@ -89,24 +90,27 @@
 		<div class="title">
 			<h3 id="budget-details-title">{budget.name}</h3>
 			<small class="path">
-				{path.length > 0 ? path.join(' › ') : 'Top level'}
+				{path.length > 0 ? path.join(' › ') : t().budgets.topLevel}
 				{#if node.children.length > 0}
-					· includes {node.children.length}
-					{node.children.length === 1 ? 'sub-budget' : 'sub-budgets'}
+					· {t().budgets.includesChildren(node.children.length)}
 				{/if}
 			</small>
 		</div>
 		<div class="head-actions">
-			<button type="button" class="icon-btn" title="Edit" aria-label="Edit" onclick={onedit}>
+			<button
+				type="button"
+				class="icon-btn"
+				title={t().common.edit}
+				aria-label={t().common.edit}
+				onclick={onedit}
+			>
 				<EditIcon />
 			</button>
 			<button
 				type="button"
 				class="icon-btn"
-				title={budget.visible
-					? 'Hide: not offered when booking transactions'
-					: 'Hidden: click to offer it again when booking'}
-				aria-label={budget.visible ? 'Hide budget' : 'Show budget'}
+				title={budget.visible ? t().budgets.hideTitle : t().budgets.hiddenTitle}
+				aria-label={budget.visible ? t().budgets.hide : t().budgets.show}
 				aria-pressed={!budget.visible}
 				disabled={busy}
 				onclick={ontogglevisibility}
@@ -121,48 +125,56 @@
 				type="button"
 				class="icon-btn delete"
 				title={deleteTitle}
-				aria-label="Delete"
+				aria-label={t().common.delete}
 				disabled={busy || !budget.canDelete}
 				onclick={ondelete}
 			>
 				<DeleteIcon />
 			</button>
-			<button type="button" class="icon-btn" title="Close" aria-label="Close" onclick={onclose}>
+			<button
+				type="button"
+				class="icon-btn"
+				title={t().common.close}
+				aria-label={t().common.close}
+				onclick={onclose}
+			>
 				<CloseIcon />
 			</button>
 		</div>
 	</header>
 
 	{#if loadError}
-		<p class="error-message" role="alert">Could not load the details: {loadError}</p>
+		<p class="error-message" role="alert">{t().budgets.detailsFailed(loadError)}</p>
 	{:else}
 		<div class="tiles" aria-busy={current === null}>
 			<div class="tile">
 				<span class="tile-value">{current ? current.transactionCount : '–'}</span>
-				<span class="tile-label">Transactions</span>
+				<span class="tile-label">{t().nav.transactions}</span>
 			</div>
 			<div class="tile">
 				<span class="tile-value">{current ? formatCurrency(current.totalSpentInCents) : '–'}</span>
-				<span class="tile-label">Total spent</span>
+				<span class="tile-label">{t().budgets.totalSpent}</span>
 			</div>
 			<div
 				class="tile"
 				title={current?.firstMonth
-					? `Total spent spread over the months since ${formatMonth(current.firstMonth)}`
+					? t().budgets.averageTitle(formatMonth(current.firstMonth))
 					: undefined}
 			>
 				<span class="tile-value">
 					{current ? formatCurrency(current.averagePerMonthInCents) : '–'}
 				</span>
 				<span class="tile-label">
-					Average per month
-					{#if current?.firstMonth}<br /><small>since {formatMonth(current.firstMonth)}</small>{/if}
+					{t().budgets.averagePerMonth}
+					{#if current?.firstMonth}<br /><small
+							>{t().budgets.since(formatMonth(current.firstMonth))}</small
+						>{/if}
 				</span>
 			</div>
 		</div>
 
 		<section>
-			<h4>Last 6 months</h4>
+			<h4>{t().budgets.lastMonths}</h4>
 			{#if current}
 				<BudgetSpendingChart
 					months={current.months}
@@ -175,7 +187,7 @@
 		</section>
 
 		<section>
-			<h4>Recent transactions</h4>
+			<h4>{t().budgets.recent}</h4>
 			{#if current && current.recent.length > 0}
 				<ul class="recent">
 					{#each current.recent as tx (tx.id)}
@@ -196,10 +208,10 @@
 				<!-- The path goes through resolve(); the rule rejects an appended query string. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a href={`${resolve('/transactions')}?budget_id=${String(budget.id)}`}
-					>View all transactions →</a
+					>{t().budgets.viewAll} →</a
 				>
 			{:else if current}
-				<p class="muted">No transactions in this budget yet.</p>
+				<p class="muted">{t().budgets.noTransactions}</p>
 			{/if}
 		</section>
 	{/if}
