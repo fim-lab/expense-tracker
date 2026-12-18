@@ -158,6 +158,20 @@ type PensionService interface {
 	DeletePension(userID int, id int) error
 }
 
+// AssetService manages assets: things the user owns, valued by hand, that
+// only count towards total wealth.
+type AssetService interface {
+	CreateAsset(userID int, a domain.Asset) (domain.Asset, error)
+	GetAsset(userID int, id int) (domain.Asset, error)
+	// GetAssets returns the user's assets in their order.
+	GetAssets(userID int) ([]domain.Asset, error)
+	UpdateAsset(userID int, a domain.Asset) (domain.Asset, error)
+	DeleteAsset(userID int, id int) error
+	// ReorderAssets gives the assets, which must be the user's, the order of
+	// the list.
+	ReorderAssets(userID int, assetIDs []int) error
+}
+
 // GoalService manages savings goals. Their balances only move through
 // transactions booked on them and through Transfer.
 type GoalService interface {
@@ -380,6 +394,17 @@ type PensionRepository interface {
 	DeleteAllByUser(userID int) error
 }
 
+type AssetRepository interface {
+	SaveAsset(a domain.Asset) (int, error)
+	GetAssetByID(id int) (domain.Asset, error)
+	FindAssetsByUser(userID int) ([]domain.Asset, error)
+	UpdateAsset(a domain.Asset) error
+	DeleteAsset(id int) error
+	// SetAssetOrder sets each asset's SortOrder to its index in ids.
+	SetAssetOrder(ids []int) error
+	DeleteAllByUser(userID int) error
+}
+
 type Repositories interface {
 	UserRepository() UserRepository
 	SessionRepository() SessionRepository
@@ -393,6 +418,7 @@ type Repositories interface {
 	IncomeRepository() IncomeRepository
 	DebtRepository() DebtRepository
 	PensionRepository() PensionRepository
+	AssetRepository() AssetRepository
 	GoalRepository() GoalRepository
 	TagRepository() TagRepository
 	StockRepository() StockRepository

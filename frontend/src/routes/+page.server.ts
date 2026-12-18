@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { Bill, Goal, Income, Tag } from '$lib/types';
+import type { Asset, Bill, Goal, Income, Tag } from '$lib/types';
+import { assetTotalInCents } from '$lib/assets';
 
 // How many of the newest transactions the dashboard shows; the full list,
 // with search, sums and paging, is the Transactions page.
@@ -22,19 +23,31 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	};
 
 	// All at once: the requests do not depend on each other.
-	const [walletsRes, depots, budgets, goals, recent, debts, pensions, incomes, bills, tags] =
-		await Promise.all([
-			fetch('/api/wallets', { headers: { Cookie: cookieHeader } }),
-			apiFetch('/depots'),
-			apiFetch('/budgets'),
-			apiFetch('/goals'),
-			apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`),
-			apiFetch('/debts'),
-			apiFetch('/pensions'),
-			apiFetch('/incomes'),
-			apiFetch('/bills'),
-			apiFetch('/tags')
-		]);
+	const [
+		walletsRes,
+		depots,
+		budgets,
+		goals,
+		recent,
+		debts,
+		pensions,
+		assets,
+		incomes,
+		bills,
+		tags
+	] = await Promise.all([
+		fetch('/api/wallets', { headers: { Cookie: cookieHeader } }),
+		apiFetch('/depots'),
+		apiFetch('/budgets'),
+		apiFetch('/goals'),
+		apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`),
+		apiFetch('/debts'),
+		apiFetch('/pensions'),
+		apiFetch('/assets'),
+		apiFetch('/incomes'),
+		apiFetch('/bills'),
+		apiFetch('/tags')
+	]);
 	if (walletsRes.status === 401) {
 		throw redirect(302, '/login');
 	}
@@ -52,6 +65,8 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		bills: (bills ?? []) as Bill[],
 		tags: (tags ?? []) as Tag[],
 		pensionTotalInCents: (pensions?.totalBalanceInCents ?? 0) as number,
-		hasPensions: (pensions?.pensions?.length ?? 0) > 0
+		hasPensions: (pensions?.pensions?.length ?? 0) > 0,
+		// Assets only count towards total wealth; they get no row of their own.
+		assetTotalInCents: assetTotalInCents((assets ?? []) as Asset[])
 	};
 };

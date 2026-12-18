@@ -64,7 +64,25 @@
 		depots.reduce((sum, d) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0), 0)
 	);
 	const accountsInCents = $derived(cashInCents + depotsInCents);
-	const totalWealth = $derived(accountsInCents + debtNetInCents + pensionTotalInCents);
+	// Assets (a flat, a car) count with their last valuation, without a row.
+	const assetTotalInCents: number = $derived(page.data?.assetTotalInCents ?? 0);
+	const totalWealth = $derived(
+		accountsInCents + debtNetInCents + pensionTotalInCents + assetTotalInCents
+	);
+	// The tooltip of the wealth tile: one line per part that is not 0.
+	const wealthBreakdown = $derived.by(() => {
+		const parts: [string, number][] = [
+			[t().accounts.wallets, cashInCents],
+			[t().accounts.depots, depotsInCents],
+			[t().dashboard.debtsNet, debtNetInCents],
+			[t().nav.pensions, pensionTotalInCents],
+			[t().nav.assets, assetTotalInCents]
+		];
+		const lines = parts
+			.filter(([, cents]) => cents !== 0)
+			.map(([label, cents]) => `${label}: ${formatCurrency(cents)}`);
+		return lines.length > 0 ? lines.join('\n') : t().dashboard.wealthTitle;
+	});
 
 	// Rolling month, overdue items included: the same figures as on the
 	// Income and Bills pages.
@@ -152,7 +170,7 @@
 		label={t().dashboard.wealth}
 		amountInCents={totalWealth}
 		icon={wealthIcon}
-		title={t().dashboard.wealthTitle}
+		title={wealthBreakdown}
 	/>
 	<StatTile
 		label={t().nav.accounts}

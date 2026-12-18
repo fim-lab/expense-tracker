@@ -54,6 +54,7 @@ func main() {
 	incomeService := services.NewIncomeService(repos.IncomeRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.GoalRepository(), transactionService)
 	debtService := services.NewDebtService(repos.DebtRepository(), repos.WalletRepository())
 	pensionService := services.NewPensionService(repos.PensionRepository(), repos.UserRepository(), depotService)
+	assetService := services.NewAssetService(repos.AssetRepository())
 	goalService := services.NewGoalService(repos.GoalRepository(), repos.BudgetRepository(), repos.IncomeRepository(), repos.TagRepository())
 	tagService := services.NewTagService(repos.TagRepository(), repos.TransactionRepository())
 	importService := services.NewImportService(
@@ -68,6 +69,7 @@ func main() {
 		repos.IncomeRepository(),
 		repos.DebtRepository(),
 		repos.PensionRepository(),
+		repos.AssetRepository(),
 		repos.GoalRepository(),
 		repos.TagRepository(),
 		stockService,
@@ -79,7 +81,7 @@ func main() {
 
 	// Mount routers
 	router.Mount("/auth", authRouter(&userService, &sessionService))
-	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &debtService, &pensionService, &goalService, &tagService, &importService, &stockService))
+	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &debtService, &pensionService, &assetService, &goalService, &tagService, &importService, &stockService))
 
 	log.Printf("Start Server on port %s in %s mode", DefaultPort, env)
 	if err := http.ListenAndServe(":"+DefaultPort, router); err != nil {
@@ -96,7 +98,7 @@ func authRouter(userService *ports.UserService, sessionService *ports.SessionSer
 	return r
 }
 
-func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, debtService *ports.DebtService, pensionService *ports.PensionService, goalService *ports.GoalService, tagService *ports.TagService, importService *ports.ImportService, stockService *ports.StockService) http.Handler {
+func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, debtService *ports.DebtService, pensionService *ports.PensionService, assetService *ports.AssetService, goalService *ports.GoalService, tagService *ports.TagService, importService *ports.ImportService, stockService *ports.StockService) http.Handler {
 	r := chi.NewRouter()
 
 	// Middleware
@@ -121,6 +123,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	incomeHandler := httpadapter.NewIncomeHandler(*incomeService)
 	debtHandler := httpadapter.NewDebtHandler(*debtService)
 	pensionHandler := httpadapter.NewPensionHandler(*pensionService)
+	assetHandler := httpadapter.NewAssetHandler(*assetService)
 	goalHandler := httpadapter.NewGoalHandler(*goalService)
 	tagHandler := httpadapter.NewTagHandler(*tagService)
 	stockHandler := httpadapter.NewStockHandler(*stockService)
@@ -185,6 +188,13 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Post("/pensions", pensionHandler.CreatePension)
 	r.Put("/pensions/{id}", pensionHandler.UpdatePension)
 	r.Delete("/pensions/{id}", pensionHandler.DeletePension)
+
+	r.Get("/assets", assetHandler.GetAssets)
+	r.Get("/assets/{id}", assetHandler.GetAsset)
+	r.Post("/assets", assetHandler.CreateAsset)
+	r.Put("/assets/order", assetHandler.ReorderAssets)
+	r.Put("/assets/{id}", assetHandler.UpdateAsset)
+	r.Delete("/assets/{id}", assetHandler.DeleteAsset)
 
 	r.Get("/goals", goalHandler.GetGoals)
 	r.Post("/goals", goalHandler.CreateGoal)

@@ -97,6 +97,7 @@ const tree = {
 		transfer: tr('Transfer', 'Umbuchung'),
 		debts: tr('Debts', 'Schulden'),
 		pensions: tr('Pensions', 'Altersvorsorge'),
+		assets: tr('Assets', 'Sachwerte'),
 		goals: tr('Savings goals', 'Sparziele'),
 		tags: tr('Tags', 'Tags'),
 		settings: tr('Settings', 'Einstellungen'),
@@ -471,6 +472,59 @@ const tree = {
 		depotHint: tr(
 			'A depot meant for retirement can be added here too: tick "Count towards retirement" when editing it on the Accounts page.',
 			'Ein Depot für die Rente kann hier ebenfalls erscheinen: Setze beim Bearbeiten auf der Seite Konten das Häkchen „Zur Altersvorsorge zählen“.'
+		)
+	},
+
+	assets: {
+		add: tr('Add asset', 'Sachwert hinzufügen'),
+		edit: tr('Edit asset', 'Sachwert bearbeiten'),
+		total: tr('Total value', 'Gesamtwert'),
+		totalTitle: tr(
+			'The last valuations of all assets; they count towards total wealth on the dashboard.',
+			'Die letzten Bewertungen aller Sachwerte; sie zählen auf der Übersicht zum Gesamtvermögen.'
+		),
+		type: tr('Type', 'Art'),
+		types: {
+			REAL_ESTATE: tr('Real estate', 'Immobilie'),
+			VEHICLE: tr('Vehicle', 'Fahrzeug'),
+			OTHER: tr('Other', 'Sonstiges')
+		},
+		descriptionPlaceholder: tr('Flat in Berlin, car, ...', 'Wohnung in Berlin, Auto, …'),
+		value: tr('Value (EUR)', 'Wert (EUR)'),
+		valueHint: tr(
+			'What it would fetch today, by your own estimate.',
+			'Was es heute einbringen würde, nach deiner Schätzung.'
+		),
+		valuationDate: tr('Valued on', 'Bewertet am'),
+		valueNegative: tr('The value cannot be negative.', 'Der Wert darf nicht negativ sein.'),
+		valuationDateMissing: tr(
+			'Please enter the date of the valuation.',
+			'Bitte gib das Datum der Bewertung ein.'
+		),
+		saveFailed: tr(
+			(error: string) => `Could not save the asset: ${error}`,
+			(error) => `Der Sachwert konnte nicht gespeichert werden: ${error}`
+		),
+		deleteConfirm: tr(
+			(name: string) => `Delete the asset "${name}"?`,
+			(name) => `Den Sachwert „${name}“ löschen?`
+		),
+		deleteFailed: tr(
+			(error: string) => `Could not delete the asset: ${error}`,
+			(error) => `Der Sachwert konnte nicht gelöscht werden: ${error}`
+		),
+		dragHint: tr(
+			'Drag an asset to change the order.',
+			'Ziehe einen Sachwert, um die Reihenfolge zu ändern.'
+		),
+		dragToReorder: tr('Drag to reorder', 'Ziehen zum Sortieren'),
+		orderFailed: tr(
+			(error: string) => `Could not save the order: ${error}`,
+			(error) => `Die Reihenfolge konnte nicht gespeichert werden: ${error}`
+		),
+		none: tr(
+			'No assets yet. Add a property, a vehicle or anything else of value you own: it counts towards your total wealth.',
+			'Noch keine Sachwerte. Füge eine Immobilie, ein Fahrzeug oder etwas anderes von Wert hinzu: Es zählt zu deinem Gesamtvermögen.'
 		)
 	},
 
@@ -1090,9 +1144,10 @@ const tree = {
 		),
 		importFailed: tr('Failed to import test data', 'Die Testdaten konnten nicht importiert werden'),
 		wealth: tr('Wealth', 'Vermögen'),
+		debtsNet: tr('Debts (net)', 'Schulden (Saldo)'),
 		wealthTitle: tr(
-			'Accounts, open debts and pensions',
-			'Konten, offene Schulden und Altersvorsorge'
+			'Accounts, open debts, pensions and assets',
+			'Konten, offene Schulden, Altersvorsorge und Sachwerte'
 		),
 		accountsTitle: tr('Wallets and depots', 'Konten und Depots'),
 		cash: tr('Cash', 'Guthaben'),

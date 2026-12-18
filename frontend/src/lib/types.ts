@@ -316,6 +316,22 @@ export interface Stock {
 	newPriceEuros?: number;
 }
 
+export type AssetType = 'REAL_ESTATE' | 'VEHICLE' | 'OTHER';
+
+/** Something the user owns, valued by hand; it only counts towards total wealth. */
+export interface Asset {
+	id: number;
+	userId: number;
+	description: string;
+	type: AssetType;
+	/** The value as of valuationDate. */
+	valueInCents: number;
+	/** ISO timestamp pinned to 12:00 UTC. */
+	valuationDate: string;
+	/** Position among the user's assets, lowest first. */
+	sortOrder: number;
+}
+
 /** A retirement account known only by its last reported balance. */
 export interface Pension {
 	id: number;

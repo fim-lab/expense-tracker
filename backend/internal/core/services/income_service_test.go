@@ -457,6 +457,7 @@ func TestDeleteAllUserDataRemovesIncomes(t *testing.T) {
 		f.repos.IncomeRepository(),
 		f.repos.DebtRepository(),
 		f.repos.PensionRepository(),
+		f.repos.AssetRepository(),
 		f.repos.GoalRepository(),
 		f.repos.TagRepository(),
 		NewStockService(f.repos.StockRepository(), f.repos.TradeRepository(), nil),
