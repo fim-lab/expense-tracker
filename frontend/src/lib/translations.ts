@@ -1144,6 +1144,7 @@ const tree = {
 		),
 		importFailed: tr('Failed to import test data', 'Die Testdaten konnten nicht importiert werden'),
 		wealth: tr('Wealth', 'Vermögen'),
+		debtsNet: tr('Debts (net)', 'Schulden (Saldo)'),
 		wealthTitle: tr(
 			'Accounts, open debts, pensions and assets',
 			'Konten, offene Schulden, Altersvorsorge und Sachwerte'
