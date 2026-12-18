@@ -67,6 +67,9 @@ type WalletService interface {
 	GetTotalOfWallets(userID int) (int, error)
 	DeleteWallet(userID int, id int) error
 	RecalculateWalletBalances(userID int) ([]domain.Wallet, error)
+	// ReorderWallets gives the wallets, which must be the user's, the order
+	// of the list.
+	ReorderWallets(userID int, walletIDs []int) error
 }
 
 type UserService interface {
@@ -88,6 +91,9 @@ type DepotService interface {
 	GetDepotByID(userID int, id int) (domain.Depot, error)
 	UpdateDepot(userID int, d domain.Depot) error
 	DeleteDepot(userID int, id int) error
+	// ReorderDepots gives the depots, which must be the user's, the order of
+	// the list.
+	ReorderDepots(userID int, depotIDs []int) error
 }
 
 type TradeService interface {
@@ -210,6 +216,8 @@ type WalletRepository interface {
 	UpdateWallet(wallet domain.Wallet) error
 	FindWalletsByUser(userID int) ([]domain.Wallet, error)
 	DeleteWallet(id int) error
+	// SetWalletOrder sets each wallet's SortOrder to its index in ids.
+	SetWalletOrder(ids []int) error
 	DeleteAllByUser(userID int) error
 	RecalculateWalletBalances(userID int) ([]domain.Wallet, error)
 }
@@ -220,6 +228,8 @@ type DepotRepository interface {
 	UpdateDepot(d domain.Depot) error
 	FindDepotsByUser(userID int) ([]domain.Depot, error)
 	DeleteDepot(id int) error
+	// SetDepotOrder sets each depot's SortOrder to its index in ids.
+	SetDepotOrder(ids []int) error
 	DeleteAllByUser(userID int) error
 }
 

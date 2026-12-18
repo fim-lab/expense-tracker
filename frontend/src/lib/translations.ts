@@ -768,6 +768,15 @@ const tree = {
 		),
 		showTransactions: tr('Show transactions', 'Buchungen anzeigen'),
 		openDepot: tr('Open depot', 'Depot öffnen'),
+		dragHint: tr(
+			'Drag a wallet or depot to change the order, here and on the dashboard.',
+			'Ziehe ein Konto oder Depot, um die Reihenfolge zu ändern – hier und auf der Übersicht.'
+		),
+		dragToReorder: tr('Drag to reorder', 'Ziehen zum Sortieren'),
+		orderFailed: tr(
+			(error: string) => `Could not save the order: ${error}`,
+			(error) => `Die Reihenfolge konnte nicht gespeichert werden: ${error}`
+		),
 		none: tr('No accounts yet.', 'Noch keine Konten.'),
 		cannotDelete: tr(
 			'Only an empty wallet without transactions or incomes can be deleted',

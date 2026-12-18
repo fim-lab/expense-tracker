@@ -207,3 +207,30 @@ func (h *WalletHandler) UpdateWallet(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// ReorderWallets takes {"walletIds": [...]}: the user's wallets in their new order.
+func (h *WalletHandler) ReorderWallets(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("userID").(int)
+	if !ok {
+		http.Error(w, "Unauthorized: Invalid user ID session", http.StatusUnauthorized)
+		return
+	}
+	var req struct {
+		WalletIDs []int `json:"walletIds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if err := h.service.ReorderWallets(userID, req.WalletIDs); err != nil {
+		log.Printf("Error reordering wallets for user %d: %v", userID, err)
+		switch err {
+		case domain.ErrWalletNotFound:
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		default:
+			http.Error(w, "Could not reorder wallets", http.StatusInternalServerError)
+		}
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

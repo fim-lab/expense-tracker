@@ -171,3 +171,30 @@ func (h *DepotHandler) DeleteDepot(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// ReorderDepots takes {"depotIds": [...]}: the user's depots in their new order.
+func (h *DepotHandler) ReorderDepots(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("userID").(int)
+	if !ok {
+		http.Error(w, "Unauthorized: Invalid user ID session", http.StatusUnauthorized)
+		return
+	}
+	var req struct {
+		DepotIDs []int `json:"depotIds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if err := h.service.ReorderDepots(userID, req.DepotIDs); err != nil {
+		log.Printf("Error reordering depots for user %d: %v", userID, err)
+		switch err {
+		case domain.ErrDepotNotFound:
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		default:
+			http.Error(w, "Could not reorder depots", http.StatusInternalServerError)
+		}
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

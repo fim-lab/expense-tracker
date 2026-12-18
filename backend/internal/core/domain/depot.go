@@ -16,6 +16,9 @@ type Depot struct {
 	CountsTowardsRetirement bool `json:"countsTowardsRetirement"`
 	// Color is a "#rrggbb" hex value, or "" for none.
 	Color string `json:"color"`
+	// SortOrder places the depot among the user's depots, lowest first;
+	// ties are sorted by name.
+	SortOrder int `json:"sortOrder"`
 }
 
 type DepotDTO struct {
@@ -29,4 +32,5 @@ type DepotDTO struct {
 	ExpectedGrowthBasisPoints  int    `json:"expectedGrowthBasisPoints"`
 	CountsTowardsRetirement    bool   `json:"countsTowardsRetirement"`
 	Color                      string `json:"color"`
+	SortOrder                  int    `json:"sortOrder"`
 }

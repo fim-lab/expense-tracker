@@ -84,6 +84,8 @@ export interface Wallet {
 	canDelete: boolean;
 	/** "#rrggbb", or "" for none. */
 	color?: string;
+	/** Position among the user's wallets, lowest first; the API returns them in this order. */
+	sortOrder?: number;
 	isEditing?: boolean;
 	newName?: string;
 }
@@ -142,6 +144,8 @@ export interface Depot {
 	countsTowardsRetirement?: boolean;
 	/** "#rrggbb", or "" for none. */
 	color?: string;
+	/** Position among the user's depots, lowest first; the API returns them in this order. */
+	sortOrder?: number;
 	isEditing?: boolean;
 	newName?: string;
 	newWalletId?: number;

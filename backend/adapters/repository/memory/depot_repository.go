@@ -47,6 +47,18 @@ func (r *DepotRepository) FindDepotsByUser(userID int) ([]domain.Depot, error) {
 	return results, nil
 }
 
+func (r *DepotRepository) SetDepotOrder(ids []int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	for i, id := range ids {
+		if d, ok := r.repo.depots[id]; ok {
+			d.SortOrder = i
+			r.repo.depots[id] = d
+		}
+	}
+	return nil
+}
+
 func (r *DepotRepository) DeleteDepot(id int) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
