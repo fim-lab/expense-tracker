@@ -1,4 +1,12 @@
 /* Imported after Pico in +layout.svelte, so these win over its defaults. */
 :root {
 	--pico-form-element-spacing-vertical: 0.2rem;
+	/* Room for the notch, status bar and home indicator of the installed app
+	   (viewport-fit=cover); 0 in a normal browser tab. */
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+body {
+	padding-bottom: var(--safe-bottom);
 }

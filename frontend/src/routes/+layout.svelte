@@ -60,11 +60,31 @@
 			(!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
 	}
 
+	/** Gives the system bars (theme-color) Pico's page background; same values as in app.html. */
+	function syncThemeColor() {
+		document
+			.querySelector('meta[name="theme-color"]')
+			?.setAttribute('content', isDarkMode ? '#13171f' : '#ffffff');
+	}
+
+	// Without a stored choice the theme follows the system, so the bars must too.
+	onMount(() => {
+		const query = window.matchMedia('(prefers-color-scheme: dark)');
+		const onChange = () => {
+			if (document.documentElement.hasAttribute('data-theme')) return;
+			isDarkMode = query.matches;
+			syncThemeColor();
+		};
+		query.addEventListener('change', onChange);
+		return () => query.removeEventListener('change', onChange);
+	});
+
 	function toggleTheme() {
 		isDarkMode = !isDarkMode;
 		const theme = isDarkMode ? 'dark' : 'light';
 		document.documentElement.setAttribute('data-theme', theme);
 		localStorage.setItem('theme', theme);
+		syncThemeColor();
 	}
 
 	// Mobile only: on desktop the sidebar is always visible and this flag is ignored by the CSS.
@@ -174,7 +194,7 @@
 
 	<SettingsDialog bind:open={settingsOpen} showImport={data.showImport} />
 {:else}
-	<main class="container">{@render children()}</main>
+	<main class="container login">{@render children()}</main>
 {/if}
 
 <style>
@@ -191,7 +211,7 @@
 		left: 0;
 		z-index: 20;
 		width: var(--sidebar-width);
-		padding: 1.5rem 1rem;
+		padding: calc(1.5rem + var(--safe-top)) 1rem calc(1.5rem + var(--safe-bottom));
 		overflow-y: auto;
 		background: var(--pico-background-color);
 		border-right: 1px solid var(--pico-muted-border-color);
@@ -252,8 +272,12 @@
 
 	.content {
 		margin-left: var(--sidebar-width);
-		padding-top: 2rem;
+		padding-top: calc(2rem + var(--safe-top));
 		max-width: calc(100% - var(--sidebar-width));
+	}
+
+	.login {
+		margin-top: var(--safe-top);
 	}
 
 	.mobile-bar,
@@ -284,14 +308,17 @@
 			z-index: 30;
 			display: flex;
 			align-items: center;
-			height: var(--bar-height);
-			padding: 0 1rem;
+			/* Reaches under the status bar of the installed iOS app, so the bar
+			   colours it in the page background. */
+			height: calc(var(--bar-height) + var(--safe-top));
+			padding: var(--safe-top) 1rem 0;
 			background: var(--pico-background-color);
 			border-bottom: 1px solid var(--pico-muted-border-color);
 		}
 
 		.sidebar {
-			top: var(--bar-height);
+			top: calc(var(--bar-height) + var(--safe-top));
+			padding-top: 1.5rem;
 			transform: translateX(-100%);
 			transition: transform 0.2s ease;
 			box-shadow: none;
