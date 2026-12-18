@@ -1,7 +1,14 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import type { Budget, Frequency, Income, Wallet } from '$lib/types';
-	import { FREQUENCIES, QUARTERLY_CYCLES, YEARLY_MONTHS, normalizeDueMonth } from '$lib/recurrence';
+	import {
+		FREQUENCIES,
+		frequencyLabel,
+		normalizeDueMonth,
+		quarterlyCycles,
+		yearlyMonths
+	} from '$lib/recurrence';
 	import { formatCurrency } from '$lib/utils';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 
@@ -40,7 +47,7 @@
 
 	const isNew = $derived(income === null);
 	const monthOptions = $derived(
-		frequency === 'QUARTERLY' ? QUARTERLY_CYCLES : frequency === 'YEARLY' ? YEARLY_MONTHS : []
+		frequency === 'QUARTERLY' ? quarterlyCycles() : frequency === 'YEARLY' ? yearlyMonths() : []
 	);
 
 	const toCents = (euros: number | null) => Math.round((euros ?? 0) * 100);
@@ -122,38 +129,38 @@
 		errorMessage = '';
 
 		if (totalInCents <= 0) {
-			errorMessage = 'Amount must be greater than zero.';
+			errorMessage = t().common.amountPositive;
 			return;
 		}
 		if (!dueDay || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
-			errorMessage = 'Due day must be a whole number between 1 and 31.';
+			errorMessage = t().common.dueDayInvalid;
 			return;
 		}
 		if (frequency !== 'MONTHLY' && !dueMonth) {
-			errorMessage = 'Please select the month the income is due in.';
+			errorMessage = t().income.selectMonthError;
 			return;
 		}
 		if (!walletId) {
-			errorMessage = 'Please select an account.';
+			errorMessage = t().common.selectAccountError;
 			return;
 		}
 		if (shares.length === 0) {
-			errorMessage = 'Please add at least one budget.';
+			errorMessage = t().income.noShares;
 			return;
 		}
 		if (shares.some((s) => !s.budgetId)) {
-			errorMessage = 'Please select a budget for every share.';
+			errorMessage = t().income.shareBudgetMissing;
 			return;
 		}
 		if (shares.some((s) => toCents(s.amount) <= 0)) {
-			errorMessage = 'Every share must be greater than zero.';
+			errorMessage = t().income.sharePositive;
 			return;
 		}
 		if (unassignedInCents !== 0) {
 			errorMessage =
 				unassignedInCents > 0
-					? `${formatCurrency(unassignedInCents)} is not assigned to a budget yet.`
-					: `The shares are ${formatCurrency(-unassignedInCents)} more than the amount.`;
+					? t().income.unassignedError(formatCurrency(unassignedInCents))
+					: t().income.overError(formatCurrency(-unassignedInCents));
 			return;
 		}
 
@@ -176,7 +183,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the income: ${await res.text()}`;
+				errorMessage = t().income.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(await res.json(), isNew);
@@ -190,30 +197,30 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="income-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="income-dialog-title">{isNew ? 'Add income' : 'Edit income'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="income-dialog-title">{isNew ? t().income.add : t().income.edit}</h3>
 		</header>
 
 		<form id="income-form" onsubmit={handleSubmit}>
 			<label>
-				Description
+				{t().common.description}
 				<input
 					type="text"
 					bind:value={description}
-					placeholder="Salary, rent received, ..."
+					placeholder={t().income.descriptionPlaceholder}
 					required
 				/>
 			</label>
 
 			<div class="grid">
 				<label>
-					Amount (EUR)
+					{t().common.amountEur}
 					<input type="number" bind:value={amount} step="0.01" min="0.01" required />
 				</label>
 				<label>
-					Account
+					{t().common.account}
 					<select bind:value={walletId} required>
-						<option value={0} disabled>Select account</option>
+						<option value={0} disabled>{t().common.selectAccount}</option>
 						{#each wallets as wallet (wallet.id)}
 							<option value={wallet.id}>{wallet.name}</option>
 						{/each}
@@ -223,18 +230,18 @@
 
 			<div class="grid">
 				<label>
-					Frequency
+					{t().common.frequency}
 					<select bind:value={frequency} onchange={handleFrequencyChange}>
 						{#each FREQUENCIES as option (option.value)}
-							<option value={option.value}>{option.label}</option>
+							<option value={option.value}>{frequencyLabel(option.value)}</option>
 						{/each}
 					</select>
 				</label>
 				{#if frequency !== 'MONTHLY'}
 					<label>
-						{frequency === 'QUARTERLY' ? 'Due in' : 'Due month'}
+						{frequency === 'QUARTERLY' ? t().common.dueIn : t().common.dueMonth}
 						<select bind:value={dueMonth} required>
-							<option value={0} disabled>Select month</option>
+							<option value={0} disabled>{t().common.selectMonth}</option>
 							{#each monthOptions as option (option.value)}
 								<option value={option.value}>{option.label}</option>
 							{/each}
@@ -242,17 +249,21 @@
 					</label>
 				{/if}
 				<label>
-					Due day
+					{t().common.dueDay}
 					<input type="number" bind:value={dueDay} min="1" max="31" step="1" required />
 				</label>
 			</div>
 
 			<fieldset class="shares">
-				<legend>Split across budgets</legend>
+				<legend>{t().income.split}</legend>
 				{#each shares as row, index (row.key)}
 					<div class="share-row">
-						<select bind:value={row.budgetId} aria-label={`Budget of share ${index + 1}`} required>
-							<option value={0} disabled>Select budget</option>
+						<select
+							bind:value={row.budgetId}
+							aria-label={t().income.shareBudget(index + 1)}
+							required
+						>
+							<option value={0} disabled>{t().common.selectBudget}</option>
 							{#each visibleBudgets as budget (budget.id)}
 								<option value={budget.id} disabled={takenByOtherRow(row, budget)}>
 									{budget.name}
@@ -265,25 +276,23 @@
 							step="0.01"
 							min="0.01"
 							placeholder="0,00"
-							aria-label={`Amount of share ${index + 1}`}
+							aria-label={t().income.shareAmount(index + 1)}
 							required
 						/>
 						<button
 							type="button"
 							class="secondary outline small"
 							disabled={unassignedInCents === 0}
-							title={unassignedInCents >= 0
-								? 'Add the unassigned rest to this share'
-								: 'Take the excess out of this share'}
+							title={unassignedInCents >= 0 ? t().income.restAdd : t().income.restTake}
 							onclick={() => assignRest(row)}
 						>
-							Rest
+							{t().income.rest}
 						</button>
 						<button
 							type="button"
 							class="icon-btn delete"
-							aria-label={`Remove share ${index + 1}`}
-							title="Remove"
+							aria-label={t().income.removeShare(index + 1)}
+							title={t().income.remove}
 							onclick={() => removeShare(row)}
 						>
 							<DeleteIcon />
@@ -298,7 +307,7 @@
 						disabled={!canAddShare}
 						onclick={addShare}
 					>
-						Add budget
+						{t().income.addShare}
 					</button>
 					<span
 						class="unassigned"
@@ -307,11 +316,11 @@
 						role="status"
 					>
 						{#if unassignedInCents === 0}
-							All assigned
+							{t().income.allAssigned}
 						{:else if unassignedInCents > 0}
-							Unassigned <strong>{formatCurrency(unassignedInCents)}</strong>
+							{t().income.unassigned} <strong>{formatCurrency(unassignedInCents)}</strong>
 						{:else}
-							Over by <strong>{formatCurrency(-unassignedInCents)}</strong>
+							{t().income.overBy} <strong>{formatCurrency(-unassignedInCents)}</strong>
 						{/if}
 					</span>
 				</div>
@@ -323,15 +332,17 @@
 		</form>
 
 		<footer>
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
 			<button
 				type="submit"
 				form="income-form"
 				disabled={saving || unassignedInCents !== 0}
-				title={unassignedInCents !== 0 ? 'Assign the whole amount to budgets first' : undefined}
+				title={unassignedInCents !== 0 ? t().income.assignFirst : undefined}
 				aria-busy={saving}
 			>
-				Save
+				{t().common.save}
 			</button>
 		</footer>
 	</article>

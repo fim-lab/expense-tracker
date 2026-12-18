@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
@@ -25,16 +26,8 @@
 	const retirementYear = $derived(overview.retirementYear);
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
-	const incomeExplanation = $derived(
-		`Rule of thumb: ${withdrawalRate} of the value at retirement can be withdrawn per year without ` +
-			`running out of money for about 30 years. Shown here divided by 12 months.`
-	);
-	const projectionExplanation = $derived(
-		`Estimated from each pension's last known balance and each depot's value today until ` +
-			`1 January ${retirementYear ?? ''}: each year ` +
-			`the monthly contributions are added and then the value grows once by the expected rate. ` +
-			`The months of an incomplete last year only add their contributions.`
-	);
+	const incomeExplanation = $derived(t().pensions.incomeExplanation(withdrawalRate));
+	const projectionExplanation = $derived(t().pensions.projectionExplanation(retirementYear));
 
 	let message = $state('');
 
@@ -50,16 +43,16 @@
 
 	async function handleSaved(saved: Pension, isNew: boolean) {
 		await invalidateAll();
-		message = `${isNew ? 'Added' : 'Saved'} "${saved.name}".`;
+		message = isNew ? t().messages.added(saved.name) : t().messages.saved(saved.name);
 	}
 
 	async function handleDeleted(deleted: Pension) {
 		await invalidateAll();
-		message = `Deleted "${deleted.name}".`;
+		message = t().messages.deleted(deleted.name);
 	}
 </script>
 
-<h2>Pensions</h2>
+<h2>{t().nav.pensions}</h2>
 
 {#snippet currentIcon()}<LandmarkIcon />{/snippet}
 {#snippet projectedIcon()}<HourglassIcon />{/snippet}
@@ -67,25 +60,25 @@
 
 <StatRow>
 	<StatTile
-		label="Current"
+		label={t().pensions.current}
 		amountInCents={currentInCents}
 		icon={currentIcon}
-		title="Last known pension balances plus the depots' value today"
+		title={t().pensions.currentTitle}
 	/>
 	{#if retirementYear !== null && overview.totalProjectedValueInCents !== null}
 		<StatTile
-			label="At retirement"
+			label={t().pensions.atRetirement}
 			amountInCents={overview.totalProjectedValueInCents}
 			icon={projectedIcon}
-			note={`estimated for ${retirementYear}`}
+			note={t().pensions.estimatedFor(retirementYear)}
 			title={projectionExplanation}
 		/>
 		<StatTile
-			label="Monthly income"
+			label={t().pensions.monthlyIncome}
 			amountInCents={overview.totalMonthlyIncomeInCents ?? 0}
 			icon={incomeIcon}
 			tone="green"
-			note="expected"
+			note={t().pensions.expected}
 			title={incomeExplanation}
 		/>
 	{/if}
@@ -93,7 +86,9 @@
 
 <article>
 	<header class="toolbar">
-		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add pension</button>
+		<button type="button" class="add-btn" onclick={() => openDialog(null)}
+			>{t().pensions.add}</button
+		>
 	</header>
 
 	{#if message}
@@ -103,8 +98,7 @@
 	{#if hasEntries}
 		{#if retirementYear === null || overview.totalProjectedValueInCents === null}
 			<p class="hint">
-				Set your retirement year in the settings (gear icon) to see what your savings are estimated
-				to be worth at retirement and what monthly income they could pay.
+				{t().pensions.setYearHint}
 			</p>
 		{/if}
 
@@ -117,34 +111,36 @@
 							<button
 								type="button"
 								class="icon-btn"
-								title="Edit"
-								aria-label={`Edit ${pension.name}`}
+								title={t().common.edit}
+								aria-label={t().common.editItem(pension.name)}
 								onclick={() => openDialog(pension)}
 							>
 								<EditIcon />
 							</button>
 						</div>
 						<span class="tile-sub">
-							as of {formatDay(pension.balanceDate.slice(0, 10), 'numeric')}
+							{t().stocks.asOf(formatDay(pension.balanceDate.slice(0, 10), 'numeric'))}
 						</span>
 						<span class="tile-balance">{formatCurrency(pension.balanceInCents)}</span>
 						<span class="tile-sub">
 							{#if pension.monthlyContributionInCents > 0}
-								+{formatCurrency(pension.monthlyContributionInCents)} / month ·
+								+{formatCurrency(pension.monthlyContributionInCents)} / {t().pensions.month} ·
 							{/if}
-							{percent(pension.expectedGrowthBasisPoints)} p.a.
+							{percent(pension.expectedGrowthBasisPoints)}
+							{t().pensions.perYear}
 						</span>
 					</div>
 					{#if pension.projectedValueInCents !== null}
 						<dl class="tile-projection">
 							<div>
-								<dt>At retirement</dt>
+								<dt>{t().pensions.atRetirement}</dt>
 								<dd>{formatCurrency(pension.projectedValueInCents)}</dd>
 							</div>
 							<div>
 								<dt>
-									Monthly income
-									<span class="info" data-tooltip={`${withdrawalRate} per year / 12`}>ⓘ</span>
+									{t().pensions.monthlyIncome}
+									<span class="info" data-tooltip={t().pensions.rateTooltip(withdrawalRate)}>ⓘ</span
+									>
 								</dt>
 								<dd>{formatCurrency(pension.monthlyIncomeInCents ?? 0)}</dd>
 							</div>
@@ -158,47 +154,47 @@
 						<div class="tile-head">
 							<span class="tile-name" title={depot.name}>{depot.name}</span>
 						</div>
-						<span class="tile-sub">Depot · market value today</span>
+						<span class="tile-sub">{t().pensions.depotValue}</span>
 						<span class="tile-balance">{formatCurrency(depot.currentValueInCents)}</span>
 						<span class="tile-sub">
 							{#if depot.monthlyContributionInCents > 0}
-								+{formatCurrency(depot.monthlyContributionInCents)} / month ·
+								+{formatCurrency(depot.monthlyContributionInCents)} / {t().pensions.month} ·
 							{/if}
-							{percent(depot.expectedGrowthBasisPoints)} p.a.
+							{percent(depot.expectedGrowthBasisPoints)}
+							{t().pensions.perYear}
 						</span>
 					</div>
 					{#if depot.projectedValueInCents !== null}
 						<dl class="tile-projection">
 							<div>
-								<dt>At retirement</dt>
+								<dt>{t().pensions.atRetirement}</dt>
 								<dd>{formatCurrency(depot.projectedValueInCents)}</dd>
 							</div>
 							<div>
 								<dt>
-									Monthly payout
-									<span class="info" data-tooltip={`${withdrawalRate} per year / 12`}>ⓘ</span>
+									{t().pensions.monthlyPayout}
+									<span class="info" data-tooltip={t().pensions.rateTooltip(withdrawalRate)}>ⓘ</span
+									>
 								</dt>
 								<dd>{formatCurrency(depot.monthlyIncomeInCents ?? 0)}</dd>
 							</div>
 						</dl>
 					{/if}
 					<a class="tile-link" href={resolve('/depots/[id]', { id: String(depot.id) })}>
-						Open depot
+						{t().accounts.openDepot}
 					</a>
 				</li>
 			{/each}
 		</ul>
 		{#if depots.length > 0}
 			<p class="hint footnote">
-				Depots are already part of total wealth on the dashboard; here they only add to the
-				estimate. Their plan and the checkbox are edited on the Accounts page.
+				{t().pensions.depotsFootnote}
 			</p>
 		{/if}
 	{:else}
-		<p>No pensions yet.</p>
+		<p>{t().pensions.none}</p>
 		<p class="hint">
-			A depot meant for retirement can be added here too: tick "Count towards retirement" when
-			editing it on the Accounts page.
+			{t().pensions.depotHint}
 		</p>
 	{/if}
 </article>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import type { Debt, DebtDirection, Wallet } from '$lib/types';
 
@@ -56,11 +57,11 @@
 
 		const amountInCents = Math.round((amount ?? 0) * 100);
 		if (amountInCents <= 0) {
-			errorMessage = 'Amount must be greater than zero.';
+			errorMessage = t().common.amountPositive;
 			return;
 		}
 		if (!walletId) {
-			errorMessage = 'Please select an account.';
+			errorMessage = t().common.selectAccountError;
 			return;
 		}
 
@@ -81,7 +82,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the debt: ${await res.text()}`;
+				errorMessage = t().debts.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(await res.json(), isNew);
@@ -95,56 +96,54 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="debt-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="debt-dialog-title">{isNew ? 'Add debt' : 'Edit debt'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="debt-dialog-title">{isNew ? t().debts.add : t().debts.edit}</h3>
 		</header>
 
 		<form id="debt-form" onsubmit={handleSubmit}>
 			<fieldset class="direction">
-				<legend>Direction</legend>
+				<legend>{t().debts.direction}</legend>
 				<label>
 					<input type="radio" bind:group={direction} value="OWED_TO_ME" />
-					I lent money <span class="hint">(owed to me)</span>
+					{t().debts.lent} <span class="hint">{t().debts.lentHint}</span>
 				</label>
 				<label>
 					<input type="radio" bind:group={direction} value="OWED_BY_ME" />
-					I borrowed money <span class="hint">(I owe)</span>
+					{t().debts.borrowed} <span class="hint">{t().debts.borrowedHint}</span>
 				</label>
 			</fieldset>
 
 			<label>
-				Description
+				{t().common.description}
 				<input
 					type="text"
 					bind:value={description}
-					placeholder="Who and what for, e.g. Julia, concert tickets"
+					placeholder={t().debts.descriptionPlaceholder}
 					required
 				/>
 			</label>
 
 			<div class="grid">
 				<label>
-					Amount (EUR)
+					{t().common.amountEur}
 					<input type="number" bind:value={amount} step="0.01" min="0.01" required />
 				</label>
 				<label>
-					Due date <small>(optional)</small>
+					{t().common.dueDate} <small>{t().common.optional}</small>
 					<input type="date" bind:value={dueDate} />
 				</label>
 			</div>
 
 			<label>
-				{direction === 'OWED_TO_ME' ? 'Paid from account' : 'Paid into account'}
+				{direction === 'OWED_TO_ME' ? t().debts.paidFrom : t().debts.paidInto}
 				<select bind:value={walletId} required>
-					<option value={0} disabled>Select account</option>
+					<option value={0} disabled>{t().common.selectAccount}</option>
 					{#each wallets as wallet (wallet.id)}
 						<option value={wallet.id}>{wallet.name}</option>
 					{/each}
 				</select>
 				<small>
-					{direction === 'OWED_TO_ME'
-						? 'The amount is taken from this account until the debt is settled.'
-						: 'The amount is added to this account until the debt is settled.'}
+					{direction === 'OWED_TO_ME' ? t().debts.paidFromHint : t().debts.paidIntoHint}
 				</small>
 			</label>
 
@@ -154,8 +153,12 @@
 		</form>
 
 		<footer>
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
-			<button type="submit" form="debt-form" disabled={saving} aria-busy={saving}>Save</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
+			<button type="submit" form="debt-form" disabled={saving} aria-busy={saving}
+				>{t().common.save}</button
+			>
 		</footer>
 	</article>
 </dialog>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import ColorSwatches from '$lib/components/ColorSwatches.svelte';
 	import { untrack } from 'svelte';
 	import type { Account, AccountType, Budget, Wallet } from '$lib/types';
@@ -85,11 +86,11 @@
 
 		const trimmed = name.trim();
 		if (!trimmed) {
-			errorMessage = 'Please enter a name.';
+			errorMessage = t().common.nameMissing;
 			return;
 		}
 		if (type === 'DEPOT' && (!walletId || !budgetId)) {
-			errorMessage = 'Please select a linked wallet and a linked budget.';
+			errorMessage = t().accounts.linkMissing;
 			return;
 		}
 
@@ -97,11 +98,11 @@
 		const contributionInCents = Math.round(Number(contribution || 0) * 100);
 		const growthBasisPoints = Math.round(Number(growth || 0) * 100);
 		if (type === 'DEPOT' && contributionInCents < 0) {
-			errorMessage = 'The monthly contribution cannot be negative.';
+			errorMessage = t().pensions.contributionNegative;
 			return;
 		}
 		if (type === 'DEPOT' && (growthBasisPoints < -5000 || growthBasisPoints > 5000)) {
-			errorMessage = 'The expected growth must be between -50 % and 50 %.';
+			errorMessage = t().pensions.growthInvalid;
 			return;
 		}
 
@@ -126,7 +127,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the account: ${await res.text()}`;
+				errorMessage = t().accounts.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(trimmed, isNew);
@@ -139,13 +140,13 @@
 	async function handleDelete() {
 		if (!account) return;
 		const current = account.type === 'WALLET' ? account.wallet.name : account.depot.name;
-		if (!confirm(`Delete the account "${current}"?`)) return;
+		if (!confirm(t().accounts.deleteConfirm(current))) return;
 		errorMessage = '';
 		saving = true;
 		try {
 			const res = await fetch(endpoint(), { method: 'DELETE' });
 			if (!res.ok) {
-				errorMessage = `Could not delete the account: ${await res.text()}`;
+				errorMessage = t().accounts.deleteFailed(await res.text());
 				return;
 			}
 			await ondeleted(current);
@@ -159,13 +160,13 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="account-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="account-dialog-title">{isNew ? 'Add account' : 'Edit account'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="account-dialog-title">{isNew ? t().accounts.add : t().accounts.edit}</h3>
 		</header>
 
 		<form id="account-form" onsubmit={handleSubmit}>
 			<fieldset>
-				<legend>Type</legend>
+				<legend>{t().accounts.type}</legend>
 				<label>
 					<input
 						type="radio"
@@ -174,7 +175,7 @@
 						bind:group={type}
 						disabled={!isNew}
 					/>
-					Wallet
+					{t().accounts.wallet}
 				</label>
 				<label>
 					<input
@@ -184,44 +185,46 @@
 						bind:group={type}
 						disabled={!isNew}
 					/>
-					Depot
+					{t().accounts.depot}
 				</label>
 				{#if !isNew}
-					<small>The type of an existing account cannot be changed.</small>
+					<small>{t().accounts.typeFixed}</small>
 				{/if}
 			</fieldset>
 
 			<label>
-				Name
+				{t().common.name}
 				<input
 					type="text"
 					bind:value={name}
-					placeholder={type === 'WALLET' ? 'Cash, Revolut, Sparkasse, ...' : 'My depot'}
+					placeholder={type === 'WALLET'
+						? t().accounts.walletPlaceholder
+						: t().accounts.depotPlaceholder}
 					required
 				/>
 			</label>
 
 			<fieldset>
-				<legend>Color</legend>
+				<legend>{t().tags.color}</legend>
 				<ColorSwatches bind:value={color} allowNone />
-				<small>Shown as a subtle accent wherever the account appears.</small>
+				<small>{t().accounts.colorHint}</small>
 			</fieldset>
 
 			{#if type === 'DEPOT'}
 				<div class="grid">
 					<label>
-						Linked wallet
+						{t().accounts.linkedWallet}
 						<select bind:value={walletId} required>
-							<option value={0} disabled>Select wallet</option>
+							<option value={0} disabled>{t().accounts.selectWallet}</option>
 							{#each wallets as wallet (wallet.id)}
 								<option value={wallet.id}>{wallet.name}</option>
 							{/each}
 						</select>
 					</label>
 					<label>
-						Linked budget
+						{t().accounts.linkedBudget}
 						<select bind:value={budgetId} required>
-							<option value={0} disabled>Select budget</option>
+							<option value={0} disabled>{t().common.selectBudget}</option>
 							{#each budgetOptions as budget (budget.id)}
 								<option value={budget.id}>{budget.name}</option>
 							{/each}
@@ -230,17 +233,17 @@
 				</div>
 				<div class="grid">
 					<label>
-						Monthly contribution (EUR)
+						{t().pensions.contribution}
 						<input
 							type="number"
 							bind:value={contribution}
 							step="0.01"
 							min="0"
-							placeholder="Optional"
+							placeholder={t().pensions.optionalPlaceholder}
 						/>
 					</label>
 					<label>
-						Expected annual growth (%)
+						{t().pensions.growth}
 						<input
 							type="number"
 							bind:value={growth}
@@ -251,13 +254,13 @@
 						/>
 					</label>
 				</div>
-				<small class="hint">Only used for the estimate at retirement shown on the depot.</small>
+				<small class="hint">{t().accounts.estimateHint}</small>
 				<label>
 					<input type="checkbox" role="switch" bind:checked={countsTowardsRetirement} />
-					Count towards retirement
+					{t().accounts.countsTowardsRetirement}
 				</label>
 				<small class="hint">
-					Lists the depot on the Pensions page and adds its estimate to the totals there.
+					{t().accounts.countsTowardsRetirementHint}
 				</small>
 			{/if}
 
@@ -273,15 +276,17 @@
 					class="secondary outline delete"
 					onclick={handleDelete}
 					disabled={saving || !canDelete}
-					title={canDelete
-						? 'Delete this account'
-						: 'Only an empty wallet without transactions or incomes can be deleted'}
+					title={canDelete ? t().accounts.deleteTitle : t().accounts.cannotDelete}
 				>
-					Delete
+					{t().common.delete}
 				</button>
 			{/if}
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
-			<button type="submit" form="account-form" disabled={saving} aria-busy={saving}>Save</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
+			<button type="submit" form="account-form" disabled={saving} aria-busy={saving}
+				>{t().common.save}</button
+			>
 		</footer>
 	</article>
 </dialog>

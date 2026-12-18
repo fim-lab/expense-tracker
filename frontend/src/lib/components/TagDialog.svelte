@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import TagChip from '$lib/components/TagChip.svelte';
@@ -62,7 +63,7 @@
 				body: JSON.stringify({ name: name.trim(), color })
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the tag: ${await res.text()}`;
+				errorMessage = t().tags.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(await res.json(), isNew);
@@ -74,17 +75,13 @@
 
 	async function handleDelete() {
 		if (!tag) return;
-		const usage =
-			tag.transactionCount > 0
-				? ` It is removed from ${tag.transactionCount} ${tag.transactionCount === 1 ? 'transaction' : 'transactions'}.`
-				: '';
-		if (!confirm(`Delete the tag "${tag.name}"?${usage}`)) return;
+		if (!confirm(t().tags.deleteConfirm(tag.name, tag.transactionCount))) return;
 		errorMessage = '';
 		saving = true;
 		try {
 			const res = await fetch(`/api/tags/${tag.id}`, { method: 'DELETE' });
 			if (!res.ok) {
-				errorMessage = `Could not delete the tag: ${await res.text()}`;
+				errorMessage = t().tags.deleteFailed(await res.text());
 				return;
 			}
 			await ondeleted(tag);
@@ -98,22 +95,22 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="tag-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="tag-dialog-title">{isNew ? 'Add tag' : 'Edit tag'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="tag-dialog-title">{isNew ? t().tags.add : t().tags.edit}</h3>
 		</header>
 
 		<form id="tag-form" onsubmit={handleSubmit}>
 			<div class="preview">
-				<TagChip tag={{ name: name.trim() || 'Tag', color }} />
+				<TagChip tag={{ name: name.trim() || t().tags.previewName, color }} />
 			</div>
 
 			<label>
-				Name
-				<input type="text" bind:value={name} placeholder="Holiday, Car, Gifts, ..." required />
+				{t().common.name}
+				<input type="text" bind:value={name} placeholder={t().tags.namePlaceholder} required />
 			</label>
 
 			<fieldset>
-				<legend>Color</legend>
+				<legend>{t().tags.color}</legend>
 				<div class="swatches">
 					{#each BUDGET_COLORS as swatch (swatch)}
 						<button
@@ -121,7 +118,7 @@
 							class="swatch"
 							class:selected={color.toLowerCase() === swatch}
 							style:background={swatch}
-							aria-label={`Color ${swatch}`}
+							aria-label={t().colors.swatch(swatch)}
 							aria-pressed={color.toLowerCase() === swatch}
 							onclick={() => (color = swatch)}
 						></button>
@@ -129,10 +126,10 @@
 					<label
 						class="swatch custom"
 						class:selected={!isPresetColor}
-						title="Custom color"
+						title={t().colors.custom}
 						style:background={isPresetColor ? undefined : color}
 					>
-						<input type="color" bind:value={color} aria-label="Custom color" />
+						<input type="color" bind:value={color} aria-label={t().colors.custom} />
 					</label>
 				</div>
 			</fieldset>
@@ -140,13 +137,14 @@
 			{#if tag}
 				<p class="usage">
 					{#if tag.transactionCount > 0}
-						Used by {tag.transactionCount}
-						{tag.transactionCount === 1 ? 'transaction' : 'transactions'}.
+						{t().tags.usedBy(tag.transactionCount)}
 						<!-- The path goes through resolve(); the rule rejects an appended query string. -->
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-						<a href={`${resolve('/transactions')}?tag_id=${String(tag.id)}`}>Show them →</a>
+						<a href={`${resolve('/transactions')}?tag_id=${String(tag.id)}`}
+							>{t().tags.showThem} →</a
+						>
 					{:else}
-						Not used by any transaction yet.
+						{t().tags.unused}
 					{/if}
 				</p>
 			{/if}
@@ -164,11 +162,15 @@
 					onclick={handleDelete}
 					disabled={saving}
 				>
-					Delete
+					{t().common.delete}
 				</button>
 			{/if}
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
-			<button type="submit" form="tag-form" disabled={saving} aria-busy={saving}>Save</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
+			<button type="submit" form="tag-form" disabled={saving} aria-busy={saving}
+				>{t().common.save}</button
+			>
 		</footer>
 	</article>
 </dialog>

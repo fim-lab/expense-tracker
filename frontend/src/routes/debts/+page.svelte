@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
@@ -41,11 +42,11 @@
 
 	async function handleSaved(saved: Debt, isNew: boolean) {
 		await invalidateAll();
-		message = `${isNew ? 'Added' : 'Saved'} "${saved.description}".`;
+		message = isNew ? t().messages.added(saved.description) : t().messages.saved(saved.description);
 	}
 
 	function walletName(debt: Debt): string {
-		return walletNames.get(debt.walletId) ?? 'its account';
+		return walletNames.get(debt.walletId) ?? t().debts.itsAccount;
 	}
 
 	/** Signed: a claim counts positive, a liability negative. */
@@ -57,19 +58,19 @@
 		const amount = formatCurrency(debt.amountInCents);
 		const effect =
 			debt.direction === 'OWED_TO_ME'
-				? `${amount} goes back into ${walletName(debt)}.`
-				: `${amount} is taken out of ${walletName(debt)}.`;
-		if (!confirm(`Settle and remove "${debt.description}"? ${effect}`)) return;
+				? t().debts.goesBack(amount, walletName(debt))
+				: t().debts.takenOut(amount, walletName(debt));
+		if (!confirm(`${t().debts.settleConfirm(debt.description)} ${effect}`)) return;
 		busy.add(debt.id);
 		message = '';
 		errorMessage = '';
 		try {
 			const res = await fetch(`/api/debts/${debt.id}`, { method: 'DELETE' });
 			if (!res.ok) {
-				errorMessage = `Could not settle "${debt.description}": ${await res.text()}`;
+				errorMessage = t().debts.settleFailed(debt.description, await res.text());
 				return;
 			}
-			message = `Settled "${debt.description}".`;
+			message = t().debts.settled(debt.description);
 			await invalidateAll();
 		} finally {
 			busy.delete(debt.id);
@@ -77,7 +78,7 @@
 	}
 </script>
 
-<h2>Debts</h2>
+<h2>{t().nav.debts}</h2>
 
 {#snippet owedToMeIcon()}<ArrowDownLeftIcon />{/snippet}
 {#snippet owedByMeIcon()}<ArrowUpRightIcon />{/snippet}
@@ -85,35 +86,39 @@
 
 <StatRow>
 	<StatTile
-		label="Credit"
+		label={t().debts.credit}
 		amountInCents={totals.owedToMeInCents}
 		icon={owedToMeIcon}
 		tone="green"
 	/>
-	<StatTile label="Debt" amountInCents={totals.owedByMeInCents} icon={owedByMeIcon} tone="red" />
 	<StatTile
-		label="Net"
+		label={t().debts.debt}
+		amountInCents={totals.owedByMeInCents}
+		icon={owedByMeIcon}
+		tone="red"
+	/>
+	<StatTile
+		label={t().debts.net}
 		amountInCents={totals.netInCents}
 		icon={netIcon}
 		tone={totals.netInCents > 0 ? 'green' : totals.netInCents < 0 ? 'red' : 'primary'}
-		title="Credit minus debt: what the debts add to the total wealth"
+		title={t().debts.netTitle}
 	/>
 </StatRow>
 
 <article>
 	<header class="toolbar">
 		<span class="summary">
-			{debts.length}
-			{debts.length === 1 ? 'open debt' : 'open debts'}
+			{t().debts.count(debts.length)}
 		</span>
 		<button
 			type="button"
 			class="add-btn"
 			onclick={() => openDialog(null)}
 			disabled={data.wallets.length === 0}
-			title={data.wallets.length === 0 ? 'Add an account first' : undefined}
+			title={data.wallets.length === 0 ? t().debts.accountFirst : undefined}
 		>
-			Add debt
+			{t().debts.add}
 		</button>
 	</header>
 
@@ -129,12 +134,12 @@
 			<table class="striped">
 				<thead>
 					<tr>
-						<th class="col-date">Due</th>
-						<th class="col-description">Description</th>
-						<th class="col-direction">Direction</th>
-						<th class="col-account">Account</th>
-						<th class="col-amount">Amount</th>
-						<th class="col-actions"><span class="visually-hidden">Actions</span></th>
+						<th class="col-date">{t().common.due}</th>
+						<th class="col-description">{t().common.description}</th>
+						<th class="col-direction">{t().debts.direction}</th>
+						<th class="col-account">{t().common.account}</th>
+						<th class="col-amount">{t().common.amount}</th>
+						<th class="col-actions"><span class="visually-hidden">{t().common.actions}</span></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -146,11 +151,11 @@
 								class:overdue={day !== null && day < today}
 								class:due-today={day === today}
 								title={day === null
-									? 'No due date'
+									? t().debts.noDueDate
 									: day < today
-										? 'Overdue'
+										? t().dashboard.overdue
 										: day === today
-											? 'Due today'
+											? t().common.dueToday
 											: undefined}
 							>
 								{#if day}
@@ -164,7 +169,7 @@
 								{debt.description}
 							</td>
 							<td class="col-direction">
-								{debt.direction === 'OWED_TO_ME' ? 'Owed to me' : 'I owe'}
+								{debt.direction === 'OWED_TO_ME' ? t().debts.owedToMe : t().debts.iOwe}
 							</td>
 							<td class="col-account" title={walletNames.get(debt.walletId)}>
 								{walletNames.get(debt.walletId) ?? '–'}
@@ -182,8 +187,8 @@
 										type="button"
 										class="icon-btn"
 										disabled={busy.has(debt.id)}
-										aria-label={`Edit ${debt.description}`}
-										title="Edit"
+										aria-label={t().common.editItem(debt.description)}
+										title={t().common.edit}
 										onclick={() => openDialog(debt)}
 									>
 										<EditIcon />
@@ -192,8 +197,8 @@
 										type="button"
 										class="icon-btn delete"
 										disabled={busy.has(debt.id)}
-										aria-label={`Settle ${debt.description}`}
-										title="Settle and remove"
+										aria-label={t().debts.settleItem(debt.description)}
+										title={t().debts.settleTitle}
 										onclick={() => settleDebt(debt)}
 									>
 										<DeleteIcon />
@@ -206,7 +211,7 @@
 			</table>
 		</div>
 	{:else}
-		<p>No open debts.</p>
+		<p>{t().debts.none}</p>
 	{/if}
 </article>
 

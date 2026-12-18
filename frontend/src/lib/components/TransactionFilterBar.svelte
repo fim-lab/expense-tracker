@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import type { Budget, Tag, TransactionType, Wallet } from '$lib/types';
@@ -25,7 +26,7 @@
 	const FILTER_KEYS = ['q', 'from', 'until', 'budget_id', 'wallet_id', 'tag_id', 'type'];
 	const activeCount = $derived(FILTER_KEYS.filter((k) => params.get(k)).length);
 
-	const ranges = quickRanges();
+	const ranges = $derived(quickRanges());
 	let rangeMenuOpen = $state(false);
 
 	// The search waits until typing pauses: SEARCH_DELAY after the last change,
@@ -122,14 +123,14 @@
 	onclick={() => (mobileOpen = !mobileOpen)}
 >
 	<span class="caret">{mobileOpen ? '▾' : '▸'}</span>
-	Filters{#if activeCount > 0}&nbsp;<span class="count">{activeCount}</span>{/if}
+	{t().filters.toggle}{#if activeCount > 0}&nbsp;<span class="count">{activeCount}</span>{/if}
 </button>
 
 <form
 	id="transaction-filters"
 	class="filter-bar"
 	class:collapsed={!mobileOpen}
-	aria-label="Filter transactions"
+	aria-label={t().filters.label}
 	onsubmit={(e) => e.preventDefault()}
 >
 	<div class="row">
@@ -137,9 +138,9 @@
 			class="search"
 			type="search"
 			value={query}
-			placeholder="Search description…"
-			aria-label="Search description"
-			title="Combine terms with AND, OR and NOT (all capitals), e.g. 'coffee AND NOT starbucks'. Precedence: NOT > AND > OR."
+			placeholder={t().filters.searchPlaceholder}
+			aria-label={t().filters.search}
+			title={t().filters.searchHint}
 			oninput={handleSearchInput}
 			onkeydown={handleSearchKeydown}
 			onkeyup={handleSearchKeyup}
@@ -150,21 +151,23 @@
 			<input
 				type="date"
 				value={from}
-				aria-label="From date"
-				title="From"
+				aria-label={t().filters.fromDate}
+				title={t().filters.from}
 				oninput={(e) => updateParams({ from: e.currentTarget.value })}
 			/>
 			<span class="sep" aria-hidden="true">–</span>
 			<input
 				type="date"
 				value={until}
-				aria-label="Until date"
-				title="Until"
+				aria-label={t().filters.untilDate}
+				title={t().filters.until}
 				oninput={(e) => updateParams({ until: e.currentTarget.value })}
 			/>
 		</div>
 		<details class="dropdown range-menu" bind:open={rangeMenuOpen}>
-			<summary aria-label="Quick date range" title="Quick date range">Range</summary>
+			<summary aria-label={t().filters.quickRange} title={t().filters.quickRange}
+				>{t().filters.range}</summary
+			>
 			<ul dir="rtl">
 				{#each ranges as range (range.label)}
 					<li dir="ltr">
@@ -183,28 +186,28 @@
 
 	<div class="row">
 		<select
-			aria-label="Budget"
+			aria-label={t().common.budget}
 			value={budgetId}
 			onchange={(e) =>
 				updateParams({
 					budget_id: e.currentTarget.value ? Number(e.currentTarget.value) : undefined
 				})}
 		>
-			<option value="">All budgets</option>
+			<option value="">{t().filters.allBudgets}</option>
 			{#each visibleBudgets as budget (budget.id)}
 				<option value={String(budget.id)}>{budget.name}</option>
 			{/each}
 		</select>
 
 		<select
-			aria-label="Wallet"
+			aria-label={t().common.account}
 			value={walletId}
 			onchange={(e) =>
 				updateParams({
 					wallet_id: e.currentTarget.value ? Number(e.currentTarget.value) : undefined
 				})}
 		>
-			<option value="">All wallets</option>
+			<option value="">{t().filters.allAccounts}</option>
 			{#each wallets as wallet (wallet.id)}
 				<option value={String(wallet.id)}>{wallet.name}</option>
 			{/each}
@@ -212,14 +215,14 @@
 
 		{#if tags.length > 0 || tagId}
 			<select
-				aria-label="Tag"
+				aria-label={t().filters.tag}
 				value={tagId}
 				onchange={(e) =>
 					updateParams({
 						tag_id: e.currentTarget.value ? Number(e.currentTarget.value) : undefined
 					})}
 			>
-				<option value="">All tags</option>
+				<option value="">{t().filters.allTags}</option>
 				{#each tags as tag (tag.id)}
 					<option value={String(tag.id)}>{tag.name}</option>
 				{/each}
@@ -227,18 +230,20 @@
 		{/if}
 
 		<select
-			aria-label="Type"
+			aria-label={t().transactions.type}
 			value={type}
 			onchange={(e) =>
 				updateParams({ type: (e.currentTarget.value || undefined) as TransactionType | undefined })}
 		>
-			<option value="">All types</option>
-			<option value="INCOME">Income</option>
-			<option value="EXPENSE">Expense</option>
+			<option value="">{t().filters.allTypes}</option>
+			<option value="INCOME">{t().transactions.income}</option>
+			<option value="EXPENSE">{t().transactions.expense}</option>
 		</select>
 
 		{#if activeCount > 0}
-			<button type="button" class="clear secondary outline" onclick={clearFilters}>Clear</button>
+			<button type="button" class="clear secondary outline" onclick={clearFilters}
+				>{t().filters.clear}</button
+			>
 		{/if}
 	</div>
 </form>

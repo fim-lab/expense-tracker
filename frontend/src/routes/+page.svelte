@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -59,7 +60,7 @@
 	// Income and Bills pages.
 	const today = localToday();
 	const monthFromToday = addMonths(today, 1);
-	const dueUntil = `until ${formatDay(monthFromToday, 'numeric')}, overdue included`;
+	const dueUntil = $derived(t().dashboard.dueUntil(formatDay(monthFromToday, 'numeric')));
 	const incomingInCents = $derived(dueBeforeInCents(incomes, monthFromToday));
 	const outgoingInCents = $derived(dueBeforeInCents(bills, monthFromToday));
 
@@ -82,7 +83,7 @@
 	}
 
 	async function deleteTransaction(id: number) {
-		if (!confirm('Are you sure you want to delete this transaction?')) return;
+		if (!confirm(t().transactions.deleteConfirm)) return;
 
 		const res = await fetch(`/api/transactions/${id}`, {
 			method: 'DELETE'
@@ -91,7 +92,7 @@
 		if (res && res.ok) {
 			await invalidateAll();
 		} else {
-			alert('Failed to delete transaction');
+			alert(t().transactions.deleteFailed);
 		}
 	}
 
@@ -103,7 +104,7 @@
 		if (res && res.ok) {
 			await invalidateAll();
 		} else {
-			alert('Failed to import test data');
+			alert(t().dashboard.importFailed);
 		}
 	}
 
@@ -135,51 +136,54 @@
 
 <StatRow>
 	<StatTile
-		label="Wealth"
+		label={t().dashboard.wealth}
 		amountInCents={totalWealth}
 		icon={wealthIcon}
-		title="Accounts, open debts and pensions"
+		title={t().dashboard.wealthTitle}
 	/>
 	<StatTile
-		label="Accounts"
+		label={t().nav.accounts}
 		amountInCents={accountsInCents}
 		icon={accountsIcon}
 		tone="secondary"
 		href={resolve('/accounts')}
-		title="Wallets and depots"
+		title={t().dashboard.accountsTitle}
 	/>
 	<StatTile
-		label="Cash"
+		label={t().dashboard.cash}
 		amountInCents={cashInCents}
 		icon={cashIcon}
 		tone="secondary"
 		href={resolve('/accounts')}
-		title="All wallets"
+		title={t().dashboard.cashTitle}
 	/>
 	<StatTile
-		label="Incoming"
+		label={t().dashboard.incoming}
 		amountInCents={incomingInCents}
 		icon={incomingIcon}
 		tone="green"
-		note="next month"
+		note={t().dashboard.nextMonth}
 		href={resolve('/income')}
-		title={`Income due ${dueUntil}`}
+		title={t().dashboard.incomeDue(dueUntil)}
 	/>
 	<StatTile
-		label="Outgoing"
+		label={t().dashboard.outgoing}
 		amountInCents={outgoingInCents}
 		icon={outgoingIcon}
 		tone="red"
-		note="next month"
+		note={t().dashboard.nextMonth}
 		href={resolve('/bills')}
-		title={`Bills due ${dueUntil}`}
+		title={t().dashboard.billsDue(dueUntil)}
 	/>
 </StatRow>
 
 <div class="panels">
 	<div class="column wide">
 		<div class="budgets">
-			<DashboardPanel title="Budgets" links={[{ href: resolve('/budgets'), label: 'Details' }]}>
+			<DashboardPanel
+				title={t().nav.budgets}
+				links={[{ href: resolve('/budgets'), label: t().dashboard.details }]}
+			>
 				{#if budgetTree.length > 0}
 					<div class="budget-grid">
 						{#each budgetTree as node (node.budget.id)}
@@ -188,7 +192,7 @@
 					</div>
 				{:else}
 					<p class="empty">
-						No budgets to show. <a href={resolve('/budgets')}>Set one up</a>.
+						{t().dashboard.noBudgets} <a href={resolve('/budgets')}>{t().dashboard.setOneUp}</a>.
 					</p>
 				{/if}
 			</DashboardPanel>
@@ -196,8 +200,8 @@
 
 		<div class="transactions">
 			<DashboardPanel
-				title="Recent transactions"
-				links={[{ href: resolve('/transactions'), label: 'View all' }]}
+				title={t().budgets.recent}
+				links={[{ href: resolve('/transactions'), label: t().dashboard.viewAll }]}
 			>
 				{#if transactions.length > 0}
 					<ul class="list">
@@ -212,9 +216,9 @@
 						{/each}
 					</ul>
 				{:else}
-					<p class="empty">No transactions yet.</p>
+					<p class="empty">{t().dashboard.noTransactions}</p>
 					<button type="button" class="secondary outline small" onclick={importTestData}
-						>Import test data</button
+						>{t().dashboard.importTestData}</button
 					>
 				{/if}
 			</DashboardPanel>
@@ -223,12 +227,15 @@
 
 	<div class="column narrow">
 		<div class="accounts">
-			<DashboardPanel title="Accounts" links={[{ href: resolve('/accounts'), label: 'Manage' }]}>
+			<DashboardPanel
+				title={t().nav.accounts}
+				links={[{ href: resolve('/accounts'), label: t().dashboard.manage }]}
+			>
 				{#if hasAccounts}
 					{#each wallets as wallet (wallet.id)}
 						<AccountRow
 							name={wallet.name}
-							subtitle="Wallet"
+							subtitle={t().accounts.wallet}
 							color={wallet.color}
 							amountInCents={wallet.balanceCents}
 							icon={accountsIcon}
@@ -238,7 +245,7 @@
 					{#each depots as depot (depot.id)}
 						<AccountRow
 							name={depot.name}
-							subtitle={`Depot on ${walletName(depot.walletId)}`}
+							subtitle={t().dashboard.depotOn(walletName(depot.walletId))}
 							color={depot.color}
 							amountInCents={depot.currentValueInCents ?? depot.investedInCents ?? 0}
 							icon={depotIcon}
@@ -248,8 +255,8 @@
 					{/each}
 					{#if hasDebts}
 						<AccountRow
-							name="Debts"
-							subtitle="Net of the open debts"
+							name={t().nav.debts}
+							subtitle={t().dashboard.debtsSubtitle}
 							amountInCents={debtNetInCents}
 							icon={debtIcon}
 							tone="secondary"
@@ -258,8 +265,8 @@
 					{/if}
 					{#if hasPensions}
 						<AccountRow
-							name="Pensions"
-							subtitle="Last reported balances"
+							name={t().nav.pensions}
+							subtitle={t().dashboard.pensionsSubtitle}
 							amountInCents={pensionTotalInCents}
 							icon={pensionIcon}
 							tone="green"
@@ -268,7 +275,9 @@
 					{/if}
 				{:else}
 					<p class="empty">
-						No accounts yet. <a href={resolve('/accounts')}>Add a wallet</a> to start.
+						{t().dashboard.noAccounts}
+						<a href={resolve('/accounts')}>{t().dashboard.addWallet}</a>
+						{t().dashboard.toStart}
 					</p>
 				{/if}
 			</DashboardPanel>
@@ -276,10 +285,10 @@
 
 		<div class="coming-up">
 			<DashboardPanel
-				title="Coming up"
+				title={t().dashboard.comingUp}
 				links={[
-					{ href: resolve('/income'), label: 'Income' },
-					{ href: resolve('/bills'), label: 'Bills' }
+					{ href: resolve('/income'), label: t().nav.income },
+					{ href: resolve('/bills'), label: t().nav.bills }
 				]}
 			>
 				{#if comingUp.length > 0}
@@ -291,9 +300,9 @@
 									class="date"
 									class:overdue
 									datetime={entry.day}
-									title={overdue ? 'Overdue' : undefined}
+									title={overdue ? t().dashboard.overdue : undefined}
 									>{formatDay(entry.day, '2-digit')}{#if overdue}<span class="visually-hidden"
-											>, overdue</span
+											>, {t().dashboard.overdueLower}</span
 										>{/if}</time
 								>
 								<span class="due-name">{entry.item.description}</span>
@@ -306,10 +315,10 @@
 						{/each}
 					</ul>
 					{#if comingUp.length > COMING_UP}
-						<p class="more">{comingUp.length - COMING_UP} more due this month</p>
+						<p class="more">{t().dashboard.moreDue(comingUp.length - COMING_UP)}</p>
 					{/if}
 				{:else}
-					<p class="empty">Nothing due until {formatDay(monthFromToday, 'numeric')}.</p>
+					<p class="empty">{t().dashboard.nothingDue(formatDay(monthFromToday, 'numeric'))}</p>
 				{/if}
 			</DashboardPanel>
 		</div>

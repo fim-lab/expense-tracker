@@ -3,12 +3,13 @@
  * the date maths the pages need. The API owns the authoritative version in
  * backend/internal/core/domain/schedule.go.
  */
+import { locale, t } from './i18n.svelte';
 import type { Frequency, Recurring } from './types';
 
-export const FREQUENCIES: { value: Frequency; label: string; months: number }[] = [
-	{ value: 'MONTHLY', label: 'Monthly', months: 1 },
-	{ value: 'QUARTERLY', label: 'Quarterly', months: 3 },
-	{ value: 'YEARLY', label: 'Yearly', months: 12 }
+export const FREQUENCIES: { value: Frequency; months: number }[] = [
+	{ value: 'MONTHLY', months: 1 },
+	{ value: 'QUARTERLY', months: 3 },
+	{ value: 'YEARLY', months: 12 }
 ];
 
 export function frequencyMonths(frequency: Frequency): number {
@@ -16,23 +17,27 @@ export function frequencyMonths(frequency: Frequency): number {
 }
 
 export function frequencyLabel(frequency: Frequency): string {
-	return FREQUENCIES.find((f) => f.value === frequency)?.label ?? frequency;
+	return t().frequency[frequency] ?? frequency;
 }
 
 const monthName = (month: number, style: 'long' | 'short') =>
-	new Date(2000, month - 1, 1).toLocaleDateString('en-GB', { month: style });
+	new Date(2000, month - 1, 1).toLocaleDateString(locale(), { month: style });
 
 /** Options for a yearly item: every month. */
-export const YEARLY_MONTHS = Array.from({ length: 12 }, (_, i) => ({
-	value: i + 1,
-	label: monthName(i + 1, 'long')
-}));
+export function yearlyMonths() {
+	return Array.from({ length: 12 }, (_, i) => ({
+		value: i + 1,
+		label: monthName(i + 1, 'long')
+	}));
+}
 
 /** Options for a quarterly item: the three cycles, stored as their first month (1-3). */
-export const QUARTERLY_CYCLES = [1, 2, 3].map((start) => ({
-	value: start,
-	label: [0, 3, 6, 9].map((offset) => monthName(start + offset, 'short')).join(', ')
-}));
+export function quarterlyCycles() {
+	return [1, 2, 3].map((start) => ({
+		value: start,
+		label: [0, 3, 6, 9].map((offset) => monthName(start + offset, 'short')).join(', ')
+	}));
+}
 
 /** The canonical due month for a frequency, as the API stores it. */
 export function normalizeDueMonth(frequency: Frequency, month: number): number {

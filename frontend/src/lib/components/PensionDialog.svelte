@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import { localToday } from '$lib/recurrence';
 	import type { Pension } from '$lib/types';
@@ -66,21 +67,21 @@
 
 		const balanceValue = numberOrNull(balance);
 		if (balanceValue === null || balanceValue < 0) {
-			errorMessage = 'The balance cannot be negative.';
+			errorMessage = t().pensions.balanceNegative;
 			return;
 		}
 		if (!balanceDate) {
-			errorMessage = 'Please enter the date of the balance.';
+			errorMessage = t().pensions.balanceDateMissing;
 			return;
 		}
 		const contributionInCents = Math.round((numberOrNull(contribution) ?? 0) * 100);
 		if (contributionInCents < 0) {
-			errorMessage = 'The monthly contribution cannot be negative.';
+			errorMessage = t().pensions.contributionNegative;
 			return;
 		}
 		const growthBasisPoints = Math.round((numberOrNull(growth) ?? 0) * 100);
 		if (growthBasisPoints < -5000 || growthBasisPoints > 5000) {
-			errorMessage = 'The expected growth must be between -50 % and 50 %.';
+			errorMessage = t().pensions.growthInvalid;
 			return;
 		}
 
@@ -100,7 +101,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the pension: ${await res.text()}`;
+				errorMessage = t().pensions.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(await res.json(), isNew);
@@ -112,13 +113,13 @@
 
 	async function handleDelete() {
 		if (!pension) return;
-		if (!confirm(`Delete the pension "${pension.name}"?`)) return;
+		if (!confirm(t().pensions.deleteConfirm(pension.name))) return;
 		errorMessage = '';
 		saving = true;
 		try {
 			const res = await fetch(`/api/pensions/${pension.id}`, { method: 'DELETE' });
 			if (!res.ok) {
-				errorMessage = `Could not delete the pension: ${await res.text()}`;
+				errorMessage = t().pensions.deleteFailed(await res.text());
 				return;
 			}
 			await ondeleted(pension);
@@ -132,46 +133,41 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="pension-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="pension-dialog-title">{isNew ? 'Add pension' : 'Edit pension'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="pension-dialog-title">{isNew ? t().pensions.add : t().pensions.edit}</h3>
 		</header>
 
 		<form id="pension-form" onsubmit={handleSubmit}>
 			<label>
-				Name
-				<input
-					type="text"
-					bind:value={name}
-					placeholder="Company pension, private pension, ..."
-					required
-				/>
+				{t().common.name}
+				<input type="text" bind:value={name} placeholder={t().pensions.namePlaceholder} required />
 			</label>
 
 			<div class="grid">
 				<label>
-					Current balance (EUR)
+					{t().pensions.balance}
 					<input type="number" bind:value={balance} step="0.01" min="0" required />
-					<small>The last value you know, e.g. from the yearly statement.</small>
+					<small>{t().pensions.balanceHint}</small>
 				</label>
 				<label>
-					Balance as of
+					{t().pensions.balanceDate}
 					<input type="date" bind:value={balanceDate} required />
 				</label>
 			</div>
 
 			<div class="grid">
 				<label>
-					Monthly contribution (EUR)
+					{t().pensions.contribution}
 					<input
 						type="number"
 						bind:value={contribution}
 						step="0.01"
 						min="0"
-						placeholder="Optional"
+						placeholder={t().pensions.optionalPlaceholder}
 					/>
 				</label>
 				<label>
-					Expected annual growth (%)
+					{t().pensions.growth}
 					<input type="number" bind:value={growth} step="0.01" min="-50" max="50" placeholder="0" />
 				</label>
 			</div>
@@ -189,11 +185,15 @@
 					onclick={handleDelete}
 					disabled={saving}
 				>
-					Delete
+					{t().common.delete}
 				</button>
 			{/if}
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
-			<button type="submit" form="pension-form" disabled={saving} aria-busy={saving}>Save</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
+			<button type="submit" form="pension-form" disabled={saving} aria-busy={saving}
+				>{t().common.save}</button
+			>
 		</footer>
 	</article>
 </dialog>

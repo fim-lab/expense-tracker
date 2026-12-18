@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -15,21 +16,16 @@
 	const contributionInCents = $derived(data.depot.monthlyContributionInCents ?? 0);
 	const growthBasisPoints = $derived(data.depot.expectedGrowthBasisPoints ?? 0);
 	const planLabel = $derived(
-		(contributionInCents > 0 ? `+${formatCurrency(contributionInCents)} / month · ` : '') +
-			`${formatPercent(growthBasisPoints)} p.a.`
+		(contributionInCents > 0
+			? `+${formatCurrency(contributionInCents)} / ${t().pensions.month} · `
+			: '') + `${formatPercent(growthBasisPoints)} ${t().pensions.perYear}`
 	);
 	const projectionExplanation = $derived(
-		retirement
-			? `Today's value until 1 January ${retirement.retirementYear}: each year the monthly ` +
-					`contributions are added and then the value grows once by the expected rate ` +
-					`(${planLabel}). Set both on the Accounts page.`
-			: ''
+		retirement ? t().depot.projectionExplanation(retirement.retirementYear, planLabel) : ''
 	);
 	const incomeExplanation = $derived(
 		retirement
-			? `Rule of thumb: ${formatPercent(retirement.withdrawalRateBasisPoints)} of the value at ` +
-					`retirement can be withdrawn per year without running out of money for about 30 ` +
-					`years. Shown here divided by 12 months.`
+			? t().pensions.incomeExplanation(formatPercent(retirement.withdrawalRateBasisPoints))
 			: ''
 	);
 
@@ -55,11 +51,12 @@
 	const typeFilter = $derived(tradeParams.get('type') ?? '');
 	const wknFilter = $derived(tradeParams.get('wkn') ?? '');
 	const tradedWKNs = $derived(
-		[...new Set(data.trades.map((t: TradeDTO) => t.wkn))].sort() as string[]
+		[...new Set(data.trades.map((trade: TradeDTO) => trade.wkn))].sort() as string[]
 	);
 	const filteredTrades = $derived(
 		data.trades.filter(
-			(t: TradeDTO) => (!typeFilter || t.type === typeFilter) && (!wknFilter || t.wkn === wknFilter)
+			(trade: TradeDTO) =>
+				(!typeFilter || trade.type === typeFilter) && (!wknFilter || trade.wkn === wknFilter)
 		) as TradeDTO[]
 	);
 	const totalTradePages = $derived(Math.max(1, Math.ceil(filteredTrades.length / TRADES_PER_PAGE)));
@@ -109,19 +106,19 @@
 		const stock = res.ok
 			? ((await res.json()) as Stock[]).find((s) => s.wkn === stockWKN.toUpperCase())
 			: undefined;
-		if (!stock) return `Could not find ${stockWKN} to save its ticker.`;
+		if (!stock) return t().depot.stockNotFound(stockWKN);
 		const put = await fetch(`/api/stocks/${stock.id}`, {
 			method: 'PUT',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ ...stock, ticker })
 		});
-		if (!put.ok) return `The trade is saved, but not the ticker: ${await put.text()}`;
+		if (!put.ok) return t().depot.tickerNotSaved(await put.text());
 		const refresh = await fetch(`/api/stocks/${stock.id}/refresh`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: '{}'
 		});
-		return refresh.ok ? '' : `Saved ticker ${ticker}, but could not fetch its price yet.`;
+		return refresh.ok ? '' : t().depot.priceNotFetched(ticker);
 	}
 	let expandedWKNs = $state<string[]>([]);
 
@@ -142,7 +139,7 @@
 	function lotLabel(lot: Lot) {
 		return lot.remaining === lot.quantity
 			? `${lot.quantity}`
-			: `${lot.remaining} of ${lot.quantity}`;
+			: t().depot.lotOf(lot.remaining, lot.quantity);
 	}
 
 	async function submitTrade(event: Event) {
@@ -150,7 +147,7 @@
 		errorMessage = '';
 
 		if (!quantity || !total) {
-			errorMessage = 'Quantity and total are required.';
+			errorMessage = t().depot.quantityTotalRequired;
 			return;
 		}
 
@@ -174,7 +171,7 @@
 		isSubmitting = false;
 
 		if (!res.ok) {
-			errorMessage = (await res.text()) || 'Could not save the trade.';
+			errorMessage = (await res.text()) || t().depot.saveFailed;
 			return;
 		}
 
@@ -186,12 +183,12 @@
 	}
 
 	async function deleteTrade(id: number) {
-		if (!confirm('Delete this trade? Its wallet transaction is removed as well.')) return;
+		if (!confirm(t().depot.deleteConfirm)) return;
 
 		deleteError = '';
 		const res = await fetch(`/api/trades/${id}`, { method: 'DELETE' });
 		if (!res.ok) {
-			deleteError = (await res.text()) || 'Could not delete the trade.';
+			deleteError = (await res.text()) || t().depot.deleteFailed;
 			return;
 		}
 		await invalidateAll();
@@ -201,18 +198,18 @@
 <h2 class="title">
 	{data.depot.name}
 	<small class="muted">
-		{#if data.wallet}settled via {data.wallet.name}{/if}
-		{#if data.budget}· budget {data.budget.name}{/if}
+		{#if data.wallet}{t().depot.settledVia(data.wallet.name)}{/if}
+		{#if data.budget}· {t().depot.budget(data.budget.name)}{/if}
 	</small>
 </h2>
 
 <div class="totals">
 	<div class="total">
-		<span class="total-label">Invested</span>
+		<span class="total-label">{t().depot.invested}</span>
 		<span class="total-amount">{formatCurrency(data.portfolio.investedInCents)}</span>
 	</div>
 	<div class="total">
-		<span class="total-label">Realized</span>
+		<span class="total-label">{t().depot.realized}</span>
 		<span
 			class="total-amount"
 			class:gain={data.portfolio.realizedGainInCents > 0}
@@ -224,14 +221,14 @@
 	{#if retirement}
 		<div class="total estimate">
 			<span class="total-label">
-				At retirement ({retirement.retirementYear})
+				{t().pensions.atRetirement} ({retirement.retirementYear})
 				<span class="info" data-tooltip={projectionExplanation} data-placement="bottom">ⓘ</span>
 			</span>
 			<span class="total-amount">{formatCurrency(retirement.projectedValueInCents)}</span>
 		</div>
 		<div class="total estimate">
 			<span class="total-label">
-				Monthly payout
+				{t().pensions.monthlyPayout}
 				<span class="info" data-tooltip={incomeExplanation} data-placement="bottom">ⓘ</span>
 			</span>
 			<span class="total-amount">{formatCurrency(retirement.monthlyIncomeInCents)}</span>
@@ -240,13 +237,13 @@
 </div>
 
 <article>
-	<header><strong>New trade</strong></header>
+	<header><strong>{t().depot.newTrade}</strong></header>
 	<form class="trade-form" onsubmit={submitTrade}>
 		<label class="field-type">
-			Type
+			{t().transactions.type}
 			<select bind:value={tradeType}>
-				<option value="BUY">Buy</option>
-				<option value="SELL">Sell</option>
+				<option value="BUY">{t().depot.buy}</option>
+				<option value="SELL">{t().depot.sell}</option>
 			</select>
 		</label>
 		<label class="field-wkn">
@@ -260,8 +257,8 @@
 		</label>
 		{#if isNewStock}
 			<label class="field-ticker">
-				<span title="New stock: its ticker fetches the current price"
-					>Ticker <small>(optional)</small></span
+				<span title={t().depot.newStockTitle}
+					>{t().stocks.ticker} <small>{t().common.optional}</small></span
 				>
 				<input
 					type="text"
@@ -273,19 +270,19 @@
 			</label>
 		{/if}
 		<label class="field-number">
-			Quantity
+			{t().depot.quantity}
 			<input type="number" step="0.000001" bind:value={quantity} required />
 		</label>
 		<label class="field-number">
-			Total (€)
+			{t().depot.totalEur}
 			<input type="number" step="0.01" bind:value={total} required />
 		</label>
 		<label class="field-date">
-			Date
+			{t().common.date}
 			<input type="date" bind:value={date} required />
 		</label>
 		<button type="submit" class="submit-btn" aria-busy={isSubmitting}>
-			{tradeType === 'BUY' ? 'Buy' : 'Sell'}
+			{tradeType === 'BUY' ? t().depot.buy : t().depot.sell}
 		</button>
 	</form>
 	{#if errorMessage}
@@ -296,10 +293,9 @@
 <article>
 	<header class="toolbar">
 		<span class="summary">
-			<strong>Positions</strong>
+			<strong>{t().depot.positions}</strong>
 			{#if hasPositions}
-				· {data.portfolio.positions.length}
-				{data.portfolio.positions.length === 1 ? 'position' : 'positions'}
+				· {t().depot.positionCount(data.portfolio.positions.length)}
 			{/if}
 		</span>
 	</header>
@@ -311,15 +307,13 @@
 			<table class="striped">
 				<thead>
 					<tr>
-						<th
-							title="Click a position to show its lots, oldest first - the order a sale consumes them"
-						>
-							Position
+						<th title={t().depot.positionTitle}>
+							{t().depot.position}
 						</th>
-						<th class="num">Quantity</th>
-						<th class="num">Avg. price</th>
-						<th class="num">Invested</th>
-						<th class="num">Value</th>
+						<th class="num">{t().depot.quantity}</th>
+						<th class="num">{t().depot.avgPrice}</th>
+						<th class="num">{t().depot.invested}</th>
+						<th class="num">{t().depot.value}</th>
 						<th class="num">+/-</th>
 					</tr>
 				</thead>
@@ -344,12 +338,10 @@
 										class:missing={!stock.ticker}
 										class:active={editingStockId === stock.id}
 										aria-expanded={editingStockId === stock.id}
-										title={stock.ticker
-											? 'Edit ticker and price'
-											: 'Add a ticker to fetch the current price'}
+										title={stock.ticker ? t().depot.editTicker : t().depot.addTickerTitle}
 										onclick={() => editStock(stock.id)}
 									>
-										{stock.ticker || 'Add ticker'}
+										{stock.ticker || t().depot.addTicker}
 									</button>
 								{/if}
 							</td>
@@ -390,36 +382,35 @@
 			</table>
 		</div>
 	{:else}
-		<p>No shares held in this depot.</p>
+		<p>{t().depot.noPositions}</p>
 	{/if}
 </article>
 
 <article>
 	<header class="toolbar">
 		<span class="summary">
-			<strong>Trades</strong>
+			<strong>{t().depot.trades}</strong>
 			{#if hasTrades}
-				· {filteredTrades.length}
-				{filteredTrades.length === 1 ? 'trade' : 'trades'}
+				· {t().depot.tradeCount(filteredTrades.length)}
 			{/if}
 		</span>
 		{#if hasTrades}
 			<div class="filters">
 				<select
-					aria-label="Filter by type"
+					aria-label={t().depot.filterType}
 					value={typeFilter}
 					onchange={(e) => setTradeFilter('type', e.currentTarget.value)}
 				>
-					<option value="">All types</option>
-					<option value="BUY">Buy</option>
-					<option value="SELL">Sell</option>
+					<option value="">{t().filters.allTypes}</option>
+					<option value="BUY">{t().depot.buy}</option>
+					<option value="SELL">{t().depot.sell}</option>
 				</select>
 				<select
-					aria-label="Filter by WKN"
+					aria-label={t().depot.filterWkn}
 					value={wknFilter}
 					onchange={(e) => setTradeFilter('wkn', e.currentTarget.value)}
 				>
-					<option value="">All WKNs</option>
+					<option value="">{t().depot.allWkns}</option>
 					{#each tradedWKNs as option (option)}
 						<option value={option}>{option}</option>
 					{/each}
@@ -435,20 +426,20 @@
 			<table class="striped">
 				<thead>
 					<tr>
-						<th>Date</th>
-						<th>Type</th>
+						<th>{t().common.date}</th>
+						<th>{t().transactions.type}</th>
 						<th>WKN</th>
-						<th class="num">Quantity</th>
-						<th class="num">Total</th>
-						<th class="num">Realized</th>
-						<th class="col-action"><span class="visually-hidden">Delete</span></th>
+						<th class="num">{t().depot.quantity}</th>
+						<th class="num">{t().common.total}</th>
+						<th class="num">{t().depot.realized}</th>
+						<th class="col-action"><span class="visually-hidden">{t().common.delete}</span></th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each visibleTrades as trade (trade.id)}
 						<tr>
 							<td>{formatDay(trade.timestamp.slice(0, 10), 'numeric')}</td>
-							<td>{trade.type === 'BUY' ? 'Buy' : 'Sell'}</td>
+							<td>{trade.type === 'BUY' ? t().depot.buy : t().depot.sell}</td>
 							<td>{trade.wkn}</td>
 							<td class="num">{trade.quantity}</td>
 							<td class="num">{formatCurrency(trade.totalInCents)}</td>
@@ -463,8 +454,10 @@
 								<button
 									type="button"
 									class="icon-btn delete"
-									aria-label={`Delete ${trade.type === 'BUY' ? 'buy' : 'sell'} of ${trade.wkn}`}
-									title={trade.canDelete ? 'Delete' : 'Shares from this buy have already been sold'}
+									aria-label={trade.type === 'BUY'
+										? t().depot.deleteBuy(trade.wkn)
+										: t().depot.deleteSell(trade.wkn)}
+									title={trade.canDelete ? t().common.delete : t().depot.cannotDelete}
 									disabled={!trade.canDelete}
 									onclick={() => deleteTrade(trade.id)}
 								>
@@ -477,9 +470,9 @@
 			</table>
 		</div>
 	{:else if hasTrades}
-		<p>No trades match these filters.</p>
+		<p>{t().depot.noMatch}</p>
 	{:else}
-		<p>No trades yet.</p>
+		<p>{t().depot.none}</p>
 	{/if}
 	{#if totalTradePages > 1}
 		<footer>

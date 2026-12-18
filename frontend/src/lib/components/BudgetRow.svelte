@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { resolve } from '$app/paths';
 	import { formatCurrency } from '$lib/utils';
 	import { DEFAULT_BUDGET_COLOR } from '$lib/budgetIcons';
@@ -29,8 +30,8 @@
 
 	const amountTitle = $derived(
 		bar.over > 0
-			? `${percent}% of the budget: ${formatCurrency(balance - limit)} above it`
-			: `${percent}% of the budget left`
+			? t().budgetRow.over(percent, formatCurrency(balance - limit))
+			: t().budgetRow.left(percent)
 	);
 </script>
 
@@ -68,7 +69,9 @@
 				class="toggle"
 				class:expanded
 				aria-expanded={expanded}
-				aria-label={`${expanded ? 'Hide' : 'Show'} the sub-budgets of ${budget.name}`}
+				aria-label={expanded
+					? t().budgetRow.hideChildren(budget.name)
+					: t().budgetRow.showChildren(budget.name)}
 				onclick={() => (expanded = !expanded)}
 			>
 				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

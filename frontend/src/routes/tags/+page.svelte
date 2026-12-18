@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import TagChip from '$lib/components/TagChip.svelte';
 	import TagDialog from '$lib/components/TagDialog.svelte';
@@ -22,23 +23,23 @@
 
 	async function handleSaved(saved: Tag, isNew: boolean) {
 		await invalidateAll();
-		message = `${isNew ? 'Added' : 'Saved'} "${saved.name}".`;
+		message = isNew ? t().messages.added(saved.name) : t().messages.saved(saved.name);
 	}
 
 	async function handleDeleted(deleted: Tag) {
 		await invalidateAll();
-		message = `Deleted "${deleted.name}".`;
+		message = t().messages.deleted(deleted.name);
 	}
 </script>
 
-<h2>Tags</h2>
+<h2>{t().nav.tags}</h2>
 
 <article>
 	<header class="toolbar">
 		<span class="summary">
-			Tags label transactions across budgets and accounts. Click a tag to edit it.
+			{t().tags.intro}
 		</span>
-		<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add tag</button>
+		<button type="button" class="add-btn" onclick={() => openDialog(null)}>{t().tags.add}</button>
 	</header>
 
 	{#if tags.length > 0}
@@ -48,14 +49,14 @@
 					<TagChip
 						{tag}
 						suffix={String(tag.transactionCount)}
-						title={`${tag.transactionCount} ${tag.transactionCount === 1 ? 'transaction' : 'transactions'}`}
+						title={t().transactions.count(tag.transactionCount)}
 						onclick={() => openDialog(tag)}
 					/>
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<p class="empty">No tags yet. Add one, then pick it when booking or editing a transaction.</p>
+		<p class="empty">{t().tags.none}</p>
 	{/if}
 
 	{#if message}

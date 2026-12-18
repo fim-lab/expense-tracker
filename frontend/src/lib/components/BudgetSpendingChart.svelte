@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatCurrency } from '$lib/utils';
+	import { locale, t } from '$lib/i18n.svelte';
 
 	interface Props {
 		/** Oldest first. */
@@ -25,7 +26,7 @@
 
 	function monthLabel(month: string, long = false): string {
 		const [y, m] = month.split('-').map(Number);
-		return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', {
+		return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(locale(), {
 			month: long ? 'long' : 'short',
 			year: long ? 'numeric' : undefined,
 			timeZone: 'UTC'
@@ -63,11 +64,7 @@
 </script>
 
 <div class="chart">
-	<svg
-		viewBox={`0 0 ${width} ${height}`}
-		role="img"
-		aria-label="Monthly spending compared to the limit"
-	>
+	<svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t().chart.label}>
 		{#each scale.ticks as tick (tick)}
 			<line class="grid" x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} />
 			<text class="axis" x={pad.left - 6} y={y(tick)} text-anchor="end" dominant-baseline="middle">
@@ -118,24 +115,30 @@
 			style:top={`${(Math.min(y(m.spentInCents), y(limitCents)) / height) * 100}%`}
 		>
 			<strong>{monthLabel(m.month, true)}</strong>
-			<span>Spent {formatCurrency(m.spentInCents)}</span>
-			<span>Limit {formatCurrency(limitCents)}</span>
+			<span>{t().chart.spent} {formatCurrency(m.spentInCents)}</span>
+			<span>{t().chart.limit} {formatCurrency(limitCents)}</span>
 			{#if over > 0}
-				<span class="over">Over by {formatCurrency(over)}</span>
+				<span class="over">{t().chart.overBy} {formatCurrency(over)}</span>
 			{:else}
-				<span class="muted">{formatCurrency(-over)} left</span>
+				<span class="muted">{t().chart.left(formatCurrency(-over))}</span>
 			{/if}
 		</div>
 	{/if}
 
 	<p class="legend">
-		<span class="key bar-key" style:background={color}></span> Spent
-		<span class="key limit-key"></span> Limit {formatCurrency(limitCents)}
+		<span class="key bar-key" style:background={color}></span>
+		{t().chart.spent}
+		<span class="key limit-key"></span>
+		{t().chart.limit}
+		{formatCurrency(limitCents)}
 	</p>
 
 	<table class="visually-hidden">
-		<caption>Monthly spending</caption>
-		<thead><tr><th>Month</th><th>Spent</th><th>Limit</th></tr></thead>
+		<caption>{t().chart.caption}</caption>
+		<thead
+			><tr><th>{t().chart.month}</th><th>{t().chart.spent}</th><th>{t().chart.limit}</th></tr
+			></thead
+		>
 		<tbody>
 			{#each months as m (m.month)}
 				<tr>

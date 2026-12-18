@@ -1,7 +1,14 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import type { Bill, Budget, Frequency, Wallet } from '$lib/types';
-	import { FREQUENCIES, QUARTERLY_CYCLES, YEARLY_MONTHS, normalizeDueMonth } from '$lib/recurrence';
+	import {
+		FREQUENCIES,
+		frequencyLabel,
+		normalizeDueMonth,
+		quarterlyCycles,
+		yearlyMonths
+	} from '$lib/recurrence';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -30,7 +37,7 @@
 
 	const isNew = $derived(bill === null);
 	const monthOptions = $derived(
-		frequency === 'QUARTERLY' ? QUARTERLY_CYCLES : frequency === 'YEARLY' ? YEARLY_MONTHS : []
+		frequency === 'QUARTERLY' ? quarterlyCycles() : frequency === 'YEARLY' ? yearlyMonths() : []
 	);
 
 	// Keep the chosen month when switching frequency, starting from the
@@ -74,19 +81,19 @@
 
 		const amountInCents = Math.round((amount ?? 0) * 100);
 		if (amountInCents <= 0) {
-			errorMessage = 'Amount must be greater than zero.';
+			errorMessage = t().common.amountPositive;
 			return;
 		}
 		if (!dueDay || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
-			errorMessage = 'Due day must be a whole number between 1 and 31.';
+			errorMessage = t().common.dueDayInvalid;
 			return;
 		}
 		if (frequency !== 'MONTHLY' && !dueMonth) {
-			errorMessage = 'Please select the month the bill is due in.';
+			errorMessage = t().bills.selectMonthError;
 			return;
 		}
 		if (!budgetId || !walletId) {
-			errorMessage = 'Please select a budget and an account.';
+			errorMessage = t().common.selectBudgetAndAccount;
 			return;
 		}
 
@@ -111,7 +118,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the bill: ${await res.text()}`;
+				errorMessage = t().bills.saveFailed(await res.text());
 				return;
 			}
 			await onsaved(await res.json(), isNew);
@@ -125,26 +132,31 @@
 <dialog bind:this={dialog} onclose={close} aria-labelledby="bill-dialog-title">
 	<article>
 		<header>
-			<button type="button" class="close" aria-label="Close" onclick={close}></button>
-			<h3 id="bill-dialog-title">{isNew ? 'Add bill' : 'Edit bill'}</h3>
+			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
+			<h3 id="bill-dialog-title">{isNew ? t().bills.add : t().bills.edit}</h3>
 		</header>
 
 		<form id="bill-form" onsubmit={handleSubmit}>
 			<label>
-				Description
-				<input type="text" bind:value={description} placeholder="Rent, phone, ..." required />
+				{t().common.description}
+				<input
+					type="text"
+					bind:value={description}
+					placeholder={t().bills.descriptionPlaceholder}
+					required
+				/>
 			</label>
 
 			<div class="grid">
 				<label>
-					Amount (EUR)
+					{t().common.amountEur}
 					<input type="number" bind:value={amount} step="0.01" min="0.01" required />
 				</label>
 				<label>
-					Frequency
+					{t().common.frequency}
 					<select bind:value={frequency} onchange={handleFrequencyChange}>
 						{#each FREQUENCIES as option (option.value)}
-							<option value={option.value}>{option.label}</option>
+							<option value={option.value}>{frequencyLabel(option.value)}</option>
 						{/each}
 					</select>
 				</label>
@@ -153,9 +165,9 @@
 			<div class="grid">
 				{#if frequency !== 'MONTHLY'}
 					<label>
-						{frequency === 'QUARTERLY' ? 'Due in' : 'Due month'}
+						{frequency === 'QUARTERLY' ? t().common.dueIn : t().common.dueMonth}
 						<select bind:value={dueMonth} required>
-							<option value={0} disabled>Select month</option>
+							<option value={0} disabled>{t().common.selectMonth}</option>
 							{#each monthOptions as option (option.value)}
 								<option value={option.value}>{option.label}</option>
 							{/each}
@@ -163,25 +175,25 @@
 					</label>
 				{/if}
 				<label>
-					Due day
+					{t().common.dueDay}
 					<input type="number" bind:value={dueDay} min="1" max="31" step="1" required />
 				</label>
 			</div>
 
 			<div class="grid">
 				<label>
-					Budget
+					{t().common.budget}
 					<select bind:value={budgetId} required>
-						<option value={0} disabled>Select budget</option>
+						<option value={0} disabled>{t().common.selectBudget}</option>
 						{#each budgetOptions as budget (budget.id)}
 							<option value={budget.id}>{budget.name}</option>
 						{/each}
 					</select>
 				</label>
 				<label>
-					Account
+					{t().common.account}
 					<select bind:value={walletId} required>
-						<option value={0} disabled>Select account</option>
+						<option value={0} disabled>{t().common.selectAccount}</option>
 						{#each wallets as wallet (wallet.id)}
 							<option value={wallet.id}>{wallet.name}</option>
 						{/each}
@@ -195,8 +207,12 @@
 		</form>
 
 		<footer>
-			<button type="button" class="secondary" onclick={close} disabled={saving}>Cancel</button>
-			<button type="submit" form="bill-form" disabled={saving} aria-busy={saving}>Save</button>
+			<button type="button" class="secondary" onclick={close} disabled={saving}
+				>{t().common.cancel}</button
+			>
+			<button type="submit" form="bill-form" disabled={saving} aria-busy={saving}
+				>{t().common.save}</button
+			>
 		</footer>
 	</article>
 </dialog>

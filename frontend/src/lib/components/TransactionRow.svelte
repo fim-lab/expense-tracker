@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { formatCurrency } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
 	import { DEFAULT_BUDGET_COLOR } from '$lib/budgetIcons';
@@ -63,8 +64,8 @@
 			type="button"
 			class="action"
 			onclick={() => onedit(transaction.id)}
-			aria-label={`Edit ${transaction.description}`}
-			title="Edit"
+			aria-label={t().common.editItem(transaction.description)}
+			title={t().common.edit}
 		>
 			<EditIcon />
 		</button>
@@ -72,8 +73,8 @@
 			type="button"
 			class="action delete"
 			onclick={() => ondelete(transaction.id)}
-			aria-label={`Delete ${transaction.description}`}
-			title="Delete"
+			aria-label={t().common.deleteItem(transaction.description)}
+			title={t().common.delete}
 		>
 			<DeleteIcon />
 		</button>

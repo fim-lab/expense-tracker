@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
@@ -85,7 +86,7 @@
 	async function handleSaved(name: string, isNew: boolean) {
 		await invalidateAll();
 		refreshKey++;
-		message = `${isNew ? 'Added' : 'Saved'} "${name}".`;
+		message = isNew ? t().messages.added(name) : t().messages.saved(name);
 	}
 
 	function toggle(id: number) {
@@ -96,13 +97,13 @@
 	// Shown as the row's tooltip when the figure includes children.
 	function breakdown(node: BudgetNode, own: number, total: number): string | undefined {
 		if (node.children.length === 0) return undefined;
-		return `Own ${formatCurrency(own)} + sub-budgets ${formatCurrency(total - own)}`;
+		return t().budgets.breakdown(formatCurrency(own), formatCurrency(total - own));
 	}
 
 	function deleteTitle(node: BudgetNode): string {
-		if (node.budget.canDelete) return 'Delete';
-		if (node.children.length > 0) return 'Move or delete its sub-budgets first';
-		return 'Only an empty budget without transactions or recurring income can be deleted';
+		if (node.budget.canDelete) return t().common.delete;
+		if (node.children.length > 0) return t().budgets.childrenFirst;
+		return t().budgets.cannotDelete;
 	}
 
 	// Hidden budgets stay here but are not offered when booking.
@@ -117,11 +118,11 @@
 				body: JSON.stringify({ visible: !budget.visible })
 			});
 			if (!res.ok) {
-				errorMessage = `Could not change "${budget.name}": ${await res.text()}`;
+				errorMessage = t().budgets.changeFailed(budget.name, await res.text());
 				return;
 			}
 			await invalidateAll();
-			message = `${budget.visible ? 'Hid' : 'Showed'} "${budget.name}".`;
+			message = budget.visible ? t().budgets.hid(budget.name) : t().budgets.showed(budget.name);
 		} finally {
 			busy.delete(budget.id);
 		}
@@ -131,19 +132,19 @@
 
 	// Repair tool: rebuilds every budget balance from its transactions.
 	async function recalculateBalances() {
-		if (!confirm('Recalculate all budget balances from the transactions?')) return;
+		if (!confirm(t().budgets.recalcConfirm)) return;
 		message = '';
 		errorMessage = '';
 		recalculating = true;
 		try {
 			const res = await fetch('/api/budgets/recalculate', { method: 'POST' });
 			if (!res.ok) {
-				errorMessage = `Could not recalculate the balances: ${await res.text()}`;
+				errorMessage = t().accounts.recalcFailed(await res.text());
 				return;
 			}
 			await invalidateAll();
 			refreshKey++;
-			message = 'Recalculated all budget balances.';
+			message = t().budgets.recalculated;
 		} finally {
 			recalculating = false;
 		}
@@ -214,7 +215,7 @@
 				body: JSON.stringify({ budgetIds: ids })
 			});
 			if (!res.ok) {
-				errorMessage = `Could not save the order: ${await res.text()}`;
+				errorMessage = t().budgets.orderFailed(await res.text());
 				return;
 			}
 			await invalidateAll();
@@ -224,14 +225,14 @@
 	}
 
 	async function deleteBudget(budget: Budget) {
-		if (!confirm(`Delete the budget "${budget.name}"?`)) return;
+		if (!confirm(t().budgets.deleteConfirm(budget.name))) return;
 		busy.add(budget.id);
 		message = '';
 		errorMessage = '';
 		try {
 			const res = await fetch(`/api/budgets/${budget.id}`, { method: 'DELETE' });
 			if (!res.ok) {
-				errorMessage = `Could not delete "${budget.name}": ${await res.text()}`;
+				errorMessage = t().budgets.deleteFailed(budget.name, await res.text());
 				return;
 			}
 			if (selectedId === budget.id) selectedId = null;
@@ -242,22 +243,27 @@
 	}
 </script>
 
-<h2>Budgets</h2>
+<h2>{t().nav.budgets}</h2>
 
 {#snippet countIcon()}<ListIcon />{/snippet}
 {#snippet limitIcon()}<PieChartIcon />{/snippet}
 {#snippet balanceIcon()}<BanknoteIcon />{/snippet}
 
 <StatRow>
-	<StatTile label="Budgets" value={String(data.budgets.length)} icon={countIcon} tone="secondary" />
 	<StatTile
-		label="Budget"
-		amountInCents={totalLimitCents}
-		icon={limitIcon}
-		title="The limits of all budgets"
+		label={t().nav.budgets}
+		value={String(data.budgets.length)}
+		icon={countIcon}
+		tone="secondary"
 	/>
 	<StatTile
-		label="Balance"
+		label={t().common.budget}
+		amountInCents={totalLimitCents}
+		icon={limitIcon}
+		title={t().budgets.limitsTitle}
+	/>
+	<StatTile
+		label={t().budgets.balance}
 		amountInCents={totalBalanceCents}
 		icon={balanceIcon}
 		tone={totalBalanceCents < 0 ? 'red' : 'green'}
@@ -268,7 +274,7 @@
 	<article class="list">
 		<header class="toolbar">
 			{#if canDrag && rows.length > 1}
-				<small class="drag-hint">Drag a budget by its handle to move it among its siblings.</small>
+				<small class="drag-hint">{t().budgets.dragHint}</small>
 			{/if}
 			<div class="toolbar-actions">
 				<button
@@ -276,13 +282,15 @@
 					class="recalc-btn"
 					disabled={recalculating}
 					aria-busy={recalculating}
-					title="Recalculate budget balances from the transactions"
-					aria-label="Recalculate budget balances"
+					title={t().budgets.recalcTitle}
+					aria-label={t().budgets.recalcLabel}
 					onclick={recalculateBalances}
 				>
 					<RefreshIcon />
 				</button>
-				<button type="button" class="add-btn" onclick={() => openDialog(null)}>Add budget</button>
+				<button type="button" class="add-btn" onclick={() => openDialog(null)}
+					>{t().budgets.add}</button
+				>
 			</div>
 		</header>
 
@@ -299,11 +307,11 @@
 					<thead>
 						<tr>
 							{#if canDrag}
-								<th class="col-drag"><span class="visually-hidden">Move</span></th>
+								<th class="col-drag"><span class="visually-hidden">{t().budgets.move}</span></th>
 							{/if}
-							<th class="col-name">Name</th>
-							<th class="col-amount">Budget</th>
-							<th class="col-amount">Balance</th>
+							<th class="col-name">{t().common.name}</th>
+							<th class="col-amount">{t().common.budget}</th>
+							<th class="col-amount">{t().budgets.balance}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -328,7 +336,7 @@
 								onclick={() => select(budget.id)}
 							>
 								{#if canDrag}
-									<td class="col-drag" title="Drag to reorder" aria-hidden="true">
+									<td class="col-drag" title={t().budgets.dragToReorder} aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16">
 											<circle cx="9" cy="6" r="1.6" fill="currentColor" />
 											<circle cx="15" cy="6" r="1.6" fill="currentColor" />
@@ -347,7 +355,9 @@
 												class="toggle"
 												class:collapsed={collapsed.has(budget.id)}
 												aria-expanded={!collapsed.has(budget.id)}
-												aria-label={`${collapsed.has(budget.id) ? 'Expand' : 'Collapse'} ${budget.name}`}
+												aria-label={collapsed.has(budget.id)
+													? t().budgets.expand(budget.name)
+													: t().budgets.collapse(budget.name)}
 												onclick={(e) => {
 													e.stopPropagation();
 													toggle(budget.id);
@@ -375,7 +385,7 @@
 											{budget.name}
 										</button>
 										{#if !budget.visible}
-											<small class="hidden-label">hidden</small>
+											<small class="hidden-label">{t().budgets.hidden}</small>
 										{/if}
 									</div>
 								</td>
@@ -398,7 +408,7 @@
 				</table>
 			</div>
 		{:else}
-			<p>No budgets yet.</p>
+			<p>{t().budgets.none}</p>
 		{/if}
 	</article>
 
