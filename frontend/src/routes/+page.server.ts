@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { Bill, Income, Tag } from '$lib/types';
+import type { Bill, Goal, Income, Tag } from '$lib/types';
 
 // How many of the newest transactions the dashboard shows; the full list,
 // with search, sums and paging, is the Transactions page.
@@ -22,11 +22,12 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	};
 
 	// All at once: the requests do not depend on each other.
-	const [walletsRes, depots, budgets, recent, debts, pensions, incomes, bills, tags] =
+	const [walletsRes, depots, budgets, goals, recent, debts, pensions, incomes, bills, tags] =
 		await Promise.all([
 			fetch('/api/wallets', { headers: { Cookie: cookieHeader } }),
 			apiFetch('/depots'),
 			apiFetch('/budgets'),
+			apiFetch('/goals'),
 			apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`),
 			apiFetch('/debts'),
 			apiFetch('/pensions'),
@@ -45,6 +46,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		wallets,
 		depots: depots ?? [],
 		budgets: budgets ?? [],
+		goals: (goals ?? []) as Goal[],
 		debts: debts ?? [],
 		incomes: (incomes ?? []) as Income[],
 		bills: (bills ?? []) as Bill[],

@@ -9,6 +9,7 @@ type TransactionDTO struct {
 	AmountInCents int             `json:"amountInCents"`
 	Type          TransactionType `json:"type"`
 	BudgetName    string          `json:"budgetName"`
+	GoalName      string          `json:"goalName"`
 	WalletName    string          `json:"walletName"`
 	IsPending     bool            `json:"isPending"`
 	TagIDs        []int           `json:"tagIds"`
@@ -23,6 +24,7 @@ type TransactionSearchCriteria struct {
 	// budget and all its sub-budgets.
 	BudgetIDs []int
 	WalletID  *int
+	GoalID    *int
 	TagID     *int
 	Type      *TransactionType
 	Page      int

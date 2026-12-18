@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
-	import type { Budget, Frequency, Income, Wallet } from '$lib/types';
+	import type { Budget, Frequency, Goal, Income, Wallet } from '$lib/types';
+	import { budgetKey, goalKey, parseTargetKey, targetKey, type TargetKey } from '$lib/goals';
 	import {
 		FREQUENCIES,
 		frequencyLabel,
@@ -18,17 +19,20 @@
 		/** The income to edit, or null to add a new one. */
 		income: Income | null;
 		budgets: Budget[];
+		/** Savings goals a share can pay into instead of a budget. */
+		goals?: Goal[];
 		wallets: Wallet[];
 		/** Called after a successful save, before the dialog closes. */
 		onsaved: (saved: Income, isNew: boolean) => Promise<void> | void;
 	}
 
-	let { open = $bindable(), income, budgets, wallets, onsaved }: Props = $props();
+	let { open = $bindable(), income, budgets, goals = [], wallets, onsaved }: Props = $props();
 
 	/** One row of the share list; key keeps rows stable while editing. */
 	interface ShareRow {
 		key: number;
-		budgetId: number;
+		/** The budget or goal, "b:<id>" / "g:<id>", or "" before one is chosen. */
+		target: TargetKey;
 		amount: number | null;
 	}
 
@@ -61,20 +65,20 @@
 	const visibleBudgets = $derived(budgets.filter((b) => b.visible || usedBefore.has(b.id)));
 
 	/**
-	 * Whether another row already uses the budget. Such budgets are disabled
-	 * rather than left out: removing options from a bound <select> makes the
-	 * browser drop its selection while the state keeps the old value.
+	 * Whether another row already uses the budget or goal. Such options are
+	 * disabled rather than left out: removing options from a bound <select>
+	 * makes the browser drop its selection while the state keeps the old value.
 	 */
-	function takenByOtherRow(row: ShareRow, budget: Budget): boolean {
-		return shares.some((s) => s !== row && s.budgetId === budget.id);
+	function takenByOtherRow(row: ShareRow, key: TargetKey): boolean {
+		return shares.some((s) => s !== row && s.target === key);
 	}
 
-	const canAddShare = $derived(shares.length < visibleBudgets.length);
+	const canAddShare = $derived(shares.length < visibleBudgets.length + goals.length);
 
 	function addShare() {
 		// A new row starts with whatever is still unassigned.
 		const rest = unassignedInCents > 0 ? unassignedInCents / 100 : null;
-		shares.push({ key: nextKey++, budgetId: 0, amount: rest });
+		shares.push({ key: nextKey++, target: '', amount: rest });
 	}
 
 	function removeShare(row: ShareRow) {
@@ -102,10 +106,10 @@
 		shares = income
 			? income.shares.map((s) => ({
 					key: nextKey++,
-					budgetId: s.budgetId,
+					target: targetKey(s.budgetId, s.goalId),
 					amount: s.amountInCents / 100
 				}))
-			: [{ key: nextKey++, budgetId: 0, amount: null }];
+			: [{ key: nextKey++, target: '', amount: null }];
 		errorMessage = '';
 		saving = false;
 	}
@@ -148,7 +152,7 @@
 			errorMessage = t().income.noShares;
 			return;
 		}
-		if (shares.some((s) => !s.budgetId)) {
+		if (shares.some((s) => !s.target)) {
 			errorMessage = t().income.shareBudgetMissing;
 			return;
 		}
@@ -172,7 +176,10 @@
 			dueDay,
 			dueMonth: normalizeDueMonth(frequency, dueMonth),
 			walletId,
-			shares: shares.map((s) => ({ budgetId: s.budgetId, amountInCents: toCents(s.amount) }))
+			shares: shares.map((s) => {
+				const { budgetId, goalId } = parseTargetKey(s.target);
+				return { budgetId: budgetId ?? 0, goalId: goalId ?? 0, amountInCents: toCents(s.amount) };
+			})
 		};
 
 		saving = true;
@@ -258,17 +265,37 @@
 				<legend>{t().income.split}</legend>
 				{#each shares as row, index (row.key)}
 					<div class="share-row">
-						<select
-							bind:value={row.budgetId}
-							aria-label={t().income.shareBudget(index + 1)}
-							required
-						>
-							<option value={0} disabled>{t().common.selectBudget}</option>
-							{#each visibleBudgets as budget (budget.id)}
-								<option value={budget.id} disabled={takenByOtherRow(row, budget)}>
-									{budget.name}
-								</option>
-							{/each}
+						<select bind:value={row.target} aria-label={t().income.shareBudget(index + 1)} required>
+							<option value="" disabled>
+								{goals.length > 0 ? t().income.selectTarget : t().common.selectBudget}
+							</option>
+							{#snippet budgetOptions()}
+								{#each visibleBudgets as budget (budget.id)}
+									<option
+										value={budgetKey(budget.id)}
+										disabled={takenByOtherRow(row, budgetKey(budget.id))}
+									>
+										{budget.name}
+									</option>
+								{/each}
+							{/snippet}
+							{#if goals.length > 0}
+								<optgroup label={t().transfer.budgetsGroup}>
+									{@render budgetOptions()}
+								</optgroup>
+								<optgroup label={t().transfer.goalsGroup}>
+									{#each goals as goal (goal.id)}
+										<option
+											value={goalKey(goal.id)}
+											disabled={takenByOtherRow(row, goalKey(goal.id))}
+										>
+											{goal.name}
+										</option>
+									{/each}
+								</optgroup>
+							{:else}
+								{@render budgetOptions()}
+							{/if}
 						</select>
 						<input
 							type="number"

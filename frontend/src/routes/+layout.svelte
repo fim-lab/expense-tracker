@@ -20,6 +20,7 @@
 		// Depots are opened from their tile on Accounts.
 		{ href: '/accounts', label: 'accounts', exact: false, also: ['/depots'] },
 		{ href: '/budgets', label: 'budgets', exact: false },
+		{ href: '/goals', label: 'goals', exact: false },
 		{ href: '/income', label: 'income', exact: false },
 		{ href: '/bills', label: 'bills', exact: false },
 		{ href: '/wallets/transfer', label: 'transfer', exact: true },

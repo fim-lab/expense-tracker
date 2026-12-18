@@ -24,7 +24,7 @@ func newTagFixture(t *testing.T) tagFixture {
 	f := tagFixture{
 		repos:    repos,
 		tagSvc:   NewTagService(repos.TagRepository(), repos.TransactionRepository()),
-		txSvc:    NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository()),
+		txSvc:    NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository()),
 		userID:   1,
 		walletID: 100,
 	}

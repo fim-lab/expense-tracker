@@ -14,6 +14,7 @@ type incomeService struct {
 	incomeRepo         ports.IncomeRepository
 	walletRepo         ports.WalletRepository
 	budgetRepo         ports.BudgetRepository
+	goalRepo           ports.GoalRepository
 	transactionService ports.TransactionService
 	now                func() time.Time
 }
@@ -22,12 +23,14 @@ func NewIncomeService(
 	incomeRepo ports.IncomeRepository,
 	walletRepo ports.WalletRepository,
 	budgetRepo ports.BudgetRepository,
+	goalRepo ports.GoalRepository,
 	transactionService ports.TransactionService,
 ) ports.IncomeService {
 	return &incomeService{
 		incomeRepo:         incomeRepo,
 		walletRepo:         walletRepo,
 		budgetRepo:         budgetRepo,
+		goalRepo:           goalRepo,
 		transactionService: transactionService,
 		now:                time.Now,
 	}
@@ -121,8 +124,8 @@ func (s *incomeService) EarnIncome(userID int, id int) (domain.RecurringIncome, 
 	if err != nil {
 		return domain.RecurringIncome{}, err
 	}
-	// The budgets were checked when the income was saved; check again, a
-	// budget may have changed hands or vanished since.
+	// The budgets and goals were checked when the income was saved; check
+	// again, one may have changed hands or vanished since.
 	if err := s.validate(userID, income); err != nil {
 		return domain.RecurringIncome{}, err
 	}
@@ -131,17 +134,23 @@ func (s *incomeService) EarnIncome(userID int, id int) (domain.RecurringIncome, 
 	date := domain.CalendarDate(today.Year(), today.Month(), today.Day())
 	transactions := make([]domain.Transaction, 0, len(income.Shares))
 	for _, share := range income.Shares {
-		budgetID := share.BudgetID
 		isPending := false
-		transactions = append(transactions, domain.Transaction{
+		transaction := domain.Transaction{
 			Date:          date,
-			BudgetID:      &budgetID,
 			WalletID:      income.WalletID,
 			Description:   income.Description,
 			AmountInCents: share.AmountInCents,
 			Type:          domain.Income,
 			IsPending:     &isPending,
-		})
+		}
+		if share.GoalID > 0 {
+			goalID := share.GoalID
+			transaction.GoalID = &goalID
+		} else {
+			budgetID := share.BudgetID
+			transaction.BudgetID = &budgetID
+		}
+		transactions = append(transactions, transaction)
 	}
 	transactionIDs, err := s.transactionService.CreateTransactions(userID, transactions)
 	if err != nil {
@@ -182,8 +191,8 @@ func (s *incomeService) advance(income domain.RecurringIncome) (domain.Recurring
 	return income, nil
 }
 
-// validate checks the income itself, and that the wallet and every budget of
-// its shares belong to the user.
+// validate checks the income itself, and that the wallet and every budget and
+// goal of its shares belong to the user.
 func (s *incomeService) validate(userID int, i domain.RecurringIncome) error {
 	if err := i.Validate(); err != nil {
 		return err
@@ -193,6 +202,13 @@ func (s *incomeService) validate(userID int, i domain.RecurringIncome) error {
 		return domain.ErrWalletNotFound
 	}
 	for _, share := range i.Shares {
+		if share.GoalID > 0 {
+			goal, err := s.goalRepo.GetGoalByID(share.GoalID)
+			if err != nil || goal.UserID != userID {
+				return domain.ErrGoalNotFound
+			}
+			continue
+		}
 		budget, err := s.budgetRepo.GetBudgetByID(share.BudgetID)
 		if err != nil || budget.UserID != userID {
 			return domain.ErrBudgetNotFound

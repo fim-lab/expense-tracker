@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { Bill, Budget, Frequency, Wallet } from '$lib/types';
 	import {
 		FREQUENCIES,
@@ -24,6 +24,7 @@
 	let { open = $bindable(), bill, budgets, wallets, onsaved }: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
+	let amountInput: HTMLInputElement | undefined = $state();
 
 	let description = $state('');
 	let amount: number | null = $state(null);
@@ -66,6 +67,14 @@
 		if (open && !dialog.open) {
 			untrack(reset);
 			dialog.showModal();
+			// Amounts change from month to month: when editing, select the amount
+			// so a new one can be typed right away.
+			if (bill) {
+				tick().then(() => {
+					amountInput?.focus();
+					amountInput?.select();
+				});
+			}
 		} else if (!open && dialog.open) {
 			dialog.close();
 		}
@@ -150,7 +159,14 @@
 			<div class="grid">
 				<label>
 					{t().common.amountEur}
-					<input type="number" bind:value={amount} step="0.01" min="0.01" required />
+					<input
+						type="number"
+						bind:this={amountInput}
+						bind:value={amount}
+						step="0.01"
+						min="0.01"
+						required
+					/>
 				</label>
 				<label>
 					{t().common.frequency}

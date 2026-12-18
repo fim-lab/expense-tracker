@@ -45,7 +45,7 @@ func loadShares(db *sql.DB, incomes []domain.RecurringIncome, filter string, arg
 		incomes[n].Shares = []domain.IncomeShare{}
 	}
 	rows, err := db.Query(`
-		SELECT s.income_id, s.budget_id, s.amount_in_cents
+		SELECT s.income_id, COALESCE(s.budget_id, 0), COALESCE(s.goal_id, 0), s.amount_in_cents
 		FROM income_shares s
 		JOIN incomes i ON i.id = s.income_id
 		WHERE `+filter+`
@@ -57,7 +57,7 @@ func loadShares(db *sql.DB, incomes []domain.RecurringIncome, filter string, arg
 	for rows.Next() {
 		var incomeID int
 		var share domain.IncomeShare
-		if err := rows.Scan(&incomeID, &share.BudgetID, &share.AmountInCents); err != nil {
+		if err := rows.Scan(&incomeID, &share.BudgetID, &share.GoalID, &share.AmountInCents); err != nil {
 			return fmt.Errorf("error scanning income share: %w", err)
 		}
 		if n, ok := index[incomeID]; ok {
@@ -70,8 +70,8 @@ func loadShares(db *sql.DB, incomes []domain.RecurringIncome, filter string, arg
 func insertShares(tx *sql.Tx, incomeID int, shares []domain.IncomeShare) error {
 	for position, share := range shares {
 		_, err := tx.Exec(`
-			INSERT INTO income_shares (income_id, position, budget_id, amount_in_cents)
-			VALUES ($1, $2, $3, $4)`, incomeID, position, share.BudgetID, share.AmountInCents)
+			INSERT INTO income_shares (income_id, position, budget_id, goal_id, amount_in_cents)
+			VALUES ($1, $2, $3, $4, $5)`, incomeID, position, nullableID(share.BudgetID), nullableID(share.GoalID), share.AmountInCents)
 		if err != nil {
 			return fmt.Errorf("error saving income share: %w", err)
 		}
@@ -203,6 +203,23 @@ func (r *IncomeRepository) CountIncomesByBudgetID(budgetID int) (int, error) {
 		return 0, fmt.Errorf("error counting incomes by budget: %w", err)
 	}
 	return count, nil
+}
+
+func (r *IncomeRepository) CountIncomesByGoalID(goalID int) (int, error) {
+	var count int
+	err := r.db.QueryRow(`SELECT COUNT(DISTINCT income_id) FROM income_shares WHERE goal_id = $1`, goalID).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("error counting incomes by goal: %w", err)
+	}
+	return count, nil
+}
+
+// nullableID stores an id of 0 (none) as NULL.
+func nullableID(id int) any {
+	if id == 0 {
+		return nil
+	}
+	return id
 }
 
 func (r *IncomeRepository) CountIncomesByWalletID(walletID int) (int, error) {

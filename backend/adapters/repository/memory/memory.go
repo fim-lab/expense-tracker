@@ -23,6 +23,7 @@ type inMemoryRepositories struct {
 	incomes      map[int]domain.RecurringIncome
 	debts        map[int]domain.Debt
 	pensions     map[int]domain.Pension
+	goals        map[int]domain.Goal
 	tags         map[int]domain.Tag
 	stocks       map[int]domain.Stock
 	lastID       int
@@ -52,6 +53,7 @@ func NewInMemoryRepositories() *inMemoryRepositories {
 		incomes:      make(map[int]domain.RecurringIncome),
 		debts:        make(map[int]domain.Debt),
 		pensions:     make(map[int]domain.Pension),
+		goals:        make(map[int]domain.Goal),
 		tags:         make(map[int]domain.Tag),
 		stocks:       make(map[int]domain.Stock),
 		lastID:       0,
@@ -126,6 +128,10 @@ func (r *inMemoryRepositories) DebtRepository() ports.DebtRepository {
 
 func (r *inMemoryRepositories) PensionRepository() ports.PensionRepository {
 	return &PensionRepository{repo: r}
+}
+
+func (r *inMemoryRepositories) GoalRepository() ports.GoalRepository {
+	return &GoalRepository{repo: r}
 }
 
 func (r *inMemoryRepositories) TagRepository() ports.TagRepository {

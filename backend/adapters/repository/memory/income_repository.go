@@ -94,6 +94,21 @@ func (r *IncomeRepository) CountIncomesByBudgetID(budgetID int) (int, error) {
 	return count, nil
 }
 
+func (r *IncomeRepository) CountIncomesByGoalID(goalID int) (int, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
+	count := 0
+	for _, i := range r.repo.incomes {
+		for _, share := range i.Shares {
+			if share.GoalID == goalID {
+				count++
+				break
+			}
+		}
+	}
+	return count, nil
+}
+
 func (r *IncomeRepository) CountIncomesByWalletID(walletID int) (int, error) {
 	r.repo.mu.RLock()
 	defer r.repo.mu.RUnlock()

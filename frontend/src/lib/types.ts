@@ -6,6 +6,7 @@ export interface TransactionSearchCriteria {
 	until?: string;
 	budget_id?: number;
 	wallet_id?: number;
+	goal_id?: number;
 	tag_id?: number;
 	type?: TransactionType;
 	page?: number;
@@ -16,7 +17,10 @@ export interface Transaction {
 	id: number;
 	userId: number;
 	date: string;
-	budgetId: number;
+	/** null when the transaction is booked on a savings goal (or on nothing). */
+	budgetId: number | null;
+	/** The savings goal it is booked on instead of a budget, or null. */
+	goalId: number | null;
 	walletId: number;
 	description: string;
 	amountInCents: number;
@@ -33,6 +37,8 @@ export interface TransactionDTO {
 	amountInCents: number;
 	type: TransactionType;
 	budgetName: string;
+	/** Set instead of budgetName for a transaction on a savings goal. */
+	goalName: string;
 	walletName: string;
 	isPending: boolean;
 	tagIds: number[];
@@ -177,12 +183,37 @@ export interface Bill extends Recurring {
 	walletId: number;
 }
 
+/** Goes to one budget or one savings goal: exactly one of the ids is set, the other is 0. */
 export interface IncomeShare {
 	budgetId: number;
+	goalId: number;
 	amountInCents: number;
 }
 
-/** A recurring income, split across budgets; the shares add up to amountInCents. */
+/** A savings goal: an envelope like a budget that money is saved up in. */
+export interface Goal {
+	id: number;
+	userId: number;
+	name: string;
+	targetCents: number;
+	/** Moved only by transfers and by transactions booked on the goal. */
+	balanceCents: number;
+	/** "2027-06-01T12:00:00Z", or null for no target date. */
+	targetDate: string | null;
+	/** "#rrggbb" */
+	color: string;
+	tagIds: number[];
+	/** False while the goal holds money or an income pays into it. */
+	canDelete: boolean;
+}
+
+/** One side of a transfer between budgets and savings goals. */
+export interface Envelope {
+	kind: 'BUDGET' | 'GOAL';
+	id: number;
+}
+
+/** A recurring income, split across budgets and goals; the shares add up to amountInCents. */
 export interface Income extends Recurring {
 	id: number;
 	userId: number;

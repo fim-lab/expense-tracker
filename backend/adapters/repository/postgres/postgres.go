@@ -23,6 +23,7 @@ type postgresRepositoryCollection struct {
 	incomeRepo      *IncomeRepository
 	debtRepo        *DebtRepository
 	pensionRepo     *PensionRepository
+	goalRepo        *GoalRepository
 	tagRepo         *TagRepository
 	stockRepo       *StockRepository
 }
@@ -42,6 +43,7 @@ func NewPostgresRepositoryCollection() (*sql.DB, ports.Repositories) {
 		incomeRepo:      NewIncomeRepository(db),
 		debtRepo:        NewDebtRepository(db),
 		pensionRepo:     NewPensionRepository(db),
+		goalRepo:        NewGoalRepository(db),
 		tagRepo:         NewTagRepository(db),
 		stockRepo:       NewStockRepository(db),
 	}
@@ -111,6 +113,10 @@ func (prc *postgresRepositoryCollection) DebtRepository() ports.DebtRepository {
 
 func (prc *postgresRepositoryCollection) PensionRepository() ports.PensionRepository {
 	return prc.pensionRepo
+}
+
+func (prc *postgresRepositoryCollection) GoalRepository() ports.GoalRepository {
+	return prc.goalRepo
 }
 
 func (prc *postgresRepositoryCollection) TagRepository() ports.TagRepository {

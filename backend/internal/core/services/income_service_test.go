@@ -44,8 +44,8 @@ func newIncomeFixtureWith(t *testing.T, repos ports.Repositories, incomeRepo por
 		t.Fatalf("could not seed: %v", err)
 	}
 
-	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
-	svc := NewIncomeService(incomeRepo, repos.WalletRepository(), repos.BudgetRepository(), txSvc)
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
+	svc := NewIncomeService(incomeRepo, repos.WalletRepository(), repos.BudgetRepository(), repos.GoalRepository(), txSvc)
 	svc.(*incomeService).now = func() time.Time { return today }
 
 	return incomeFixture{repos: repos, incomeSvc: svc, txSvc: txSvc, userID: 1, walletID: 1, livingID: 2, carID: 5, foreignWalletID: 3, foreignBudgetID: 4}
@@ -457,6 +457,7 @@ func TestDeleteAllUserDataRemovesIncomes(t *testing.T) {
 		f.repos.IncomeRepository(),
 		f.repos.DebtRepository(),
 		f.repos.PensionRepository(),
+		f.repos.GoalRepository(),
 		f.repos.TagRepository(),
 		NewStockService(f.repos.StockRepository(), f.repos.TradeRepository(), nil),
 	)

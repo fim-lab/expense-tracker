@@ -39,7 +39,7 @@ func newStockFixture(t *testing.T) stockFixture {
 
 	stockSvc := NewStockService(repos.StockRepository(), repos.TradeRepository(), nil)
 	depotSvc := NewDepotService(repos.DepotRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.TradeRepository(), stockSvc)
-	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
 
 	return stockFixture{
 		repos:        repos,

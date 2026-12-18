@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { TagDTO } from '$lib/types';
+import type { Goal, TagDTO } from '$lib/types';
 
 const PAGE_SIZES = [25, 50, 100] as const;
 const DEFAULT_PAGE_SIZE = 25;
@@ -29,9 +29,10 @@ export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
 	const params = new URLSearchParams(url.searchParams);
 	params.set('pageSize', String(pageSize));
 
-	const [wallets, budgets, tags, result] = await Promise.all([
+	const [wallets, budgets, goals, tags, result] = await Promise.all([
 		authedApiFetch('/wallets'),
 		authedApiFetch('/budgets'),
+		authedApiFetch('/goals'),
 		authedApiFetch('/tags'),
 		authedApiFetch(`/transactions/search?${params}`)
 	]);
@@ -39,6 +40,7 @@ export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
 	return {
 		wallets: wallets ?? [],
 		budgets: budgets ?? [],
+		goals: (goals ?? []) as Goal[],
 		tags: (tags ?? []) as TagDTO[],
 		transactions: result?.transactions ?? [],
 		total: result?.total ?? 0,

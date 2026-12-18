@@ -13,11 +13,13 @@ import (
 )
 
 // isTransactionInputError reports whether err from creating or updating a
-// transaction is the client's fault: a wallet or budget that is missing or not
-// theirs, or an invalid amount.
+// transaction is the client's fault: a wallet, budget or goal that is missing
+// or not theirs, or an invalid amount.
 func isTransactionInputError(err error) bool {
 	return errors.Is(err, domain.ErrWalletNotFound) ||
 		errors.Is(err, domain.ErrBudgetNotFound) ||
+		errors.Is(err, domain.ErrGoalNotFound) ||
+		errors.Is(err, domain.ErrBudgetAndGoal) ||
 		errors.Is(err, domain.ErrTagNotFound) ||
 		errors.Is(err, domain.ErrInvalidAmount)
 }
@@ -119,6 +121,12 @@ func (h *TransactionHandler) SearchTransactions(w http.ResponseWriter, r *http.R
 	if walletIDStr := query.Get("wallet_id"); walletIDStr != "" {
 		if walletID, err := strconv.Atoi(walletIDStr); err == nil {
 			criteria.WalletID = &walletID
+		}
+	}
+
+	if goalIDStr := query.Get("goal_id"); goalIDStr != "" {
+		if goalID, err := strconv.Atoi(goalIDStr); err == nil {
+			criteria.GoalID = &goalID
 		}
 	}
 
