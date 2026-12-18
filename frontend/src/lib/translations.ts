@@ -1091,18 +1091,6 @@ const tree = {
 		submit: tr('Move money', 'Geld umbuchen')
 	},
 
-	depots: {
-		unknownWallet: tr('Unknown Wallet', 'Unbekanntes Konto'),
-		unknownBudget: tr('Unknown Budget', 'Unbekanntes Budget'),
-		totalValue: tr('Current value in total', 'Aktueller Gesamtwert'),
-		none: tr('No depots yet.', 'Noch keine Depots.'),
-		add: tr('Add Depot', 'Depot hinzufügen'),
-		saveFailed: tr('Failed to save depot', 'Das Depot konnte nicht gespeichert werden'),
-		addTitle: tr('Add New Depot', 'Neues Depot anlegen'),
-		name: tr('Depot Name', 'Name des Depots'),
-		namePlaceholder: tr('e.g. My Depot', 'z. B. Mein Depot'),
-		create: tr('Create Depot', 'Depot anlegen')
-	},
 	depot: {
 		projectionExplanation: tr(
 			(year: number, plan: string) =>
