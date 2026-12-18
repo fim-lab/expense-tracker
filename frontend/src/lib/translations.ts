@@ -1033,30 +1033,53 @@ const tree = {
 		)
 	},
 	transfer: {
-		walletsMissing: tr(
-			'Please select both a "from" and "to" wallet.',
-			'Bitte wähle ein Quell- und ein Zielkonto aus.'
+		accountsTitle: tr('Between accounts', 'Zwischen Konten'),
+		accountsDescription: tr(
+			'Books an expense on one account and the matching income on the other.',
+			'Bucht eine Ausgabe auf dem einen Konto und die passende Einnahme auf dem anderen.'
 		),
-		budgetsMissing: tr(
-			'Please select both a "from" and "to" budget.',
-			'Bitte wähle ein Quell- und ein Zielbudget aus.'
+		budgetsTitle: tr('Between budgets', 'Zwischen Budgets'),
+		budgetsDescription: tr(
+			'Shifts balance from one budget to another. The account balances stay the same.',
+			'Verschiebt Guthaben von einem Budget in ein anderes. Die Kontostände bleiben gleich.'
 		),
+		account: {
+			chooseBoth: tr(
+				'Choose the account to move from and the account to move to.',
+				'Wähle das Konto, von dem, und das Konto, auf das umgebucht wird.'
+			),
+			choose: tr('Choose account', 'Konto wählen'),
+			noneChosen: tr('No account chosen', 'Kein Konto gewählt'),
+			needTwo: tr(
+				'You need at least two accounts to move money between them.',
+				'Zum Umbuchen brauchst du mindestens zwei Konten.'
+			)
+		},
+		budget: {
+			chooseBoth: tr(
+				'Choose the budget to move from and the budget to move to.',
+				'Wähle das Budget, von dem, und das Budget, in das umgebucht wird.'
+			),
+			choose: tr('Choose budget', 'Budget wählen'),
+			noneChosen: tr('No budget chosen', 'Kein Budget gewählt'),
+			needTwo: tr(
+				'You need at least two budgets to move money between them.',
+				'Zum Umbuchen brauchst du mindestens zwei Budgets.'
+			)
+		},
 		failed: tr(
-			(error: string) => `Failed to transfer money: ${error}`,
-			(error) => `Die Umbuchung ist fehlgeschlagen: ${error}`
+			(error: string) => `Could not move the money: ${error}`,
+			(error) => `Das Geld konnte nicht umgebucht werden: ${error}`
 		),
-		walletsTitle: tr('Transfer Money Between Wallets', 'Geld zwischen Konten umbuchen'),
-		twoWallets: tr('You need to have at least two wallets.', 'Du brauchst mindestens zwei Konten.'),
-		fromWallet: tr('From Wallet', 'Von Konto'),
-		toWallet: tr('To Wallet', 'Auf Konto'),
-		budgetsTitle: tr('Transfer Money Between Budgets', 'Geld zwischen Budgets umbuchen'),
-		twoBudgets: tr(
-			'You need to have at least two budgets.',
-			'Du brauchst mindestens zwei Budgets.'
+		moved: tr(
+			(amount: string, from: string, to: string) => `Moved ${amount} from "${from}" to "${to}".`,
+			(amount, from, to) => `${amount} von „${from}“ nach „${to}“ umgebucht.`
 		),
-		fromBudget: tr('From Budget', 'Von Budget'),
-		toBudget: tr('To Budget', 'Auf Budget'),
-		submit: tr('Transfer Money', 'Geld umbuchen')
+		after: tr('after the transfer', 'nach der Umbuchung'),
+		from: tr('From', 'Von'),
+		to: tr('To', 'Nach'),
+		swap: tr('Swap direction', 'Richtung tauschen'),
+		submit: tr('Move money', 'Geld umbuchen')
 	},
 
 	depots: {
