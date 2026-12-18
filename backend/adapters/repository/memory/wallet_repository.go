@@ -46,6 +46,18 @@ func (r *WalletRepository) FindWalletsByUser(userID int) ([]domain.Wallet, error
 	return userWallets, nil
 }
 
+func (r *WalletRepository) SetWalletOrder(ids []int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	for i, id := range ids {
+		if w, ok := r.repo.wallets[id]; ok {
+			w.SortOrder = i
+			r.repo.wallets[id] = w
+		}
+	}
+	return nil
+}
+
 func (r *WalletRepository) DeleteWallet(id int) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()

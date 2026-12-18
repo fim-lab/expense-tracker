@@ -47,6 +47,18 @@ func (s *depotService) CreateDepot(userID int, d domain.Depot) error {
 	}
 	d.Color = color
 
+	// A new depot goes last.
+	depots, err := s.depotRepo.FindDepotsByUser(userID)
+	if err != nil {
+		return err
+	}
+	d.SortOrder = 0
+	for _, other := range depots {
+		if other.SortOrder >= d.SortOrder {
+			d.SortOrder = other.SortOrder + 1
+		}
+	}
+
 	return s.depotRepo.SaveDepot(d)
 }
 
@@ -83,10 +95,19 @@ func (s *depotService) GetDepots(userID int) ([]domain.DepotDTO, error) {
 			ExpectedGrowthBasisPoints:  depot.ExpectedGrowthBasisPoints,
 			CountsTowardsRetirement:    depot.CountsTowardsRetirement,
 			Color:                      depot.Color,
+			SortOrder:                  depot.SortOrder,
 		})
 	}
 
-	sort.Slice(dtos, func(i, j int) bool { return dtos[i].Name < dtos[j].Name })
+	sort.Slice(dtos, func(i, j int) bool {
+		if dtos[i].SortOrder != dtos[j].SortOrder {
+			return dtos[i].SortOrder < dtos[j].SortOrder
+		}
+		if dtos[i].Name != dtos[j].Name {
+			return dtos[i].Name < dtos[j].Name
+		}
+		return dtos[i].ID < dtos[j].ID
+	})
 
 	return dtos, nil
 }
@@ -135,7 +156,23 @@ func (s *depotService) UpdateDepot(userID int, d domain.Depot) error {
 	d.Color = color
 
 	d.UserID = userID
+	// The order is changed only by ReorderDepots.
+	d.SortOrder = existing.SortOrder
 	return s.depotRepo.UpdateDepot(d)
+}
+
+func (s *depotService) ReorderDepots(userID int, depotIDs []int) error {
+	ids := domain.UniqueIDs(depotIDs)
+	if len(ids) == 0 {
+		return nil
+	}
+	for _, id := range ids {
+		d, err := s.depotRepo.GetDepotByID(id)
+		if err != nil || d.UserID != userID {
+			return domain.ErrDepotNotFound
+		}
+	}
+	return s.depotRepo.SetDepotOrder(ids)
 }
 
 func (s *depotService) DeleteDepot(userID int, id int) error {

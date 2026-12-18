@@ -1,6 +1,7 @@
 package services
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
@@ -29,6 +30,18 @@ func (s *walletService) CreateWallet(userID int, b domain.Wallet) error {
 		return err
 	}
 	b.Color = color
+
+	// A new wallet goes last.
+	wallets, err := s.walletRepo.FindWalletsByUser(userID)
+	if err != nil {
+		return err
+	}
+	b.SortOrder = 0
+	for _, w := range wallets {
+		if w.SortOrder >= b.SortOrder {
+			b.SortOrder = w.SortOrder + 1
+		}
+	}
 
 	return s.walletRepo.SaveWallet(b)
 }
@@ -61,8 +74,29 @@ func (s *walletService) GetWallets(userID int) ([]domain.Wallet, error) {
 			return nil, err
 		}
 	}
+	sortWallets(wallets)
 
 	return wallets, nil
+}
+
+// sortWallets puts wallets in the user's order. The repository returns them
+// by id, which the stable sort keeps for equal SortOrders.
+func sortWallets(wallets []domain.Wallet) {
+	sort.SliceStable(wallets, func(i, j int) bool { return wallets[i].SortOrder < wallets[j].SortOrder })
+}
+
+func (s *walletService) ReorderWallets(userID int, walletIDs []int) error {
+	ids := domain.UniqueIDs(walletIDs)
+	if len(ids) == 0 {
+		return nil
+	}
+	for _, id := range ids {
+		w, err := s.walletRepo.GetWalletByID(id)
+		if err != nil || w.UserID != userID {
+			return domain.ErrWalletNotFound
+		}
+	}
+	return s.walletRepo.SetWalletOrder(ids)
 }
 
 func (s *walletService) GetTotalOfWallets(userID int) (int, error) {
@@ -110,6 +144,7 @@ func (s *walletService) RecalculateWalletBalances(userID int) ([]domain.Wallet, 
 			return nil, err
 		}
 	}
+	sortWallets(wallets)
 
 	return wallets, nil
 }

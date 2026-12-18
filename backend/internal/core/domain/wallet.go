@@ -10,6 +10,9 @@ type Wallet struct {
 	CanDelete    bool   `json:"canDelete"`
 	// Color is a "#rrggbb" hex value, or "" for none.
 	Color string `json:"color"`
+	// SortOrder places the wallet among the user's wallets, lowest first;
+	// ties keep the order of creation.
+	SortOrder int `json:"sortOrder"`
 }
 
 // NormalizeAccountColor lowercases an account's color: "" (no color) or a

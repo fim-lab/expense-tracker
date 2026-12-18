@@ -768,6 +768,15 @@ const tree = {
 		),
 		showTransactions: tr('Show transactions', 'Buchungen anzeigen'),
 		openDepot: tr('Open depot', 'Depot öffnen'),
+		dragHint: tr(
+			'Drag a wallet or depot to change the order, here and on the dashboard.',
+			'Ziehe ein Konto oder Depot, um die Reihenfolge zu ändern – hier und auf der Übersicht.'
+		),
+		dragToReorder: tr('Drag to reorder', 'Ziehen zum Sortieren'),
+		orderFailed: tr(
+			(error: string) => `Could not save the order: ${error}`,
+			(error) => `Die Reihenfolge konnte nicht gespeichert werden: ${error}`
+		),
 		none: tr('No accounts yet.', 'Noch keine Konten.'),
 		cannotDelete: tr(
 			'Only an empty wallet without transactions or incomes can be deleted',
@@ -1082,18 +1091,6 @@ const tree = {
 		submit: tr('Move money', 'Geld umbuchen')
 	},
 
-	depots: {
-		unknownWallet: tr('Unknown Wallet', 'Unbekanntes Konto'),
-		unknownBudget: tr('Unknown Budget', 'Unbekanntes Budget'),
-		totalValue: tr('Current value in total', 'Aktueller Gesamtwert'),
-		none: tr('No depots yet.', 'Noch keine Depots.'),
-		add: tr('Add Depot', 'Depot hinzufügen'),
-		saveFailed: tr('Failed to save depot', 'Das Depot konnte nicht gespeichert werden'),
-		addTitle: tr('Add New Depot', 'Neues Depot anlegen'),
-		name: tr('Depot Name', 'Name des Depots'),
-		namePlaceholder: tr('e.g. My Depot', 'z. B. Mein Depot'),
-		create: tr('Create Depot', 'Depot anlegen')
-	},
 	depot: {
 		projectionExplanation: tr(
 			(year: number, plan: string) =>

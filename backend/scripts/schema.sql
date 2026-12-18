@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS wallets (
     balance_cents BIGINT NOT NULL DEFAULT 0,
     -- "#rrggbb", or '' for none
     color TEXT NOT NULL DEFAULT '',
+    -- position among the user's wallets, lowest first
+    sort_order INT NOT NULL DEFAULT 0,
     UNIQUE(user_id, name)
 );
 
@@ -86,6 +88,8 @@ CREATE TABLE IF NOT EXISTS depots (
     counts_towards_retirement BOOLEAN NOT NULL DEFAULT FALSE,
     -- "#rrggbb", or '' for none
     color TEXT NOT NULL DEFAULT '',
+    -- position among the user's depots, lowest first
+    sort_order INT NOT NULL DEFAULT 0,
     UNIQUE(user_id, name)
 );
 

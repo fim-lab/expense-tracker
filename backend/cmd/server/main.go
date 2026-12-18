@@ -145,6 +145,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Get("/wallets", walletHandler.GetWallets)
 	r.Get("/wallets/{id}", walletHandler.GetWallet)
 	r.Post("/wallets", walletHandler.CreateWallet)
+	r.Put("/wallets/order", walletHandler.ReorderWallets)
 	r.Put("/wallets/{id}", walletHandler.UpdateWallet)
 	r.Delete("/wallets/{id}", walletHandler.DeleteWallet)
 	r.Post("/wallets/recalculate", walletHandler.RecalculateWalletBalances)
@@ -152,6 +153,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Get("/depots", depotHandler.GetDepots)
 	r.Get("/depots/{id}", depotHandler.GetDepot)
 	r.Post("/depots", depotHandler.CreateDepot)
+	r.Put("/depots/order", depotHandler.ReorderDepots)
 	r.Put("/depots/{id}", depotHandler.UpdateDepot)
 	r.Delete("/depots/{id}", depotHandler.DeleteDepot)
 
