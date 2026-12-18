@@ -26,6 +26,7 @@
 		{ href: '/wallets/transfer', label: 'transfer', exact: true },
 		{ href: '/debts', label: 'debts', exact: false },
 		{ href: '/pensions', label: 'pensions', exact: false },
+		{ href: '/assets', label: 'assets', exact: false },
 		{ href: '/tags', label: 'tags', exact: false }
 	] as const;
 

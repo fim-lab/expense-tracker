@@ -64,7 +64,11 @@
 		depots.reduce((sum, d) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0), 0)
 	);
 	const accountsInCents = $derived(cashInCents + depotsInCents);
-	const totalWealth = $derived(accountsInCents + debtNetInCents + pensionTotalInCents);
+	// Assets (a flat, a car) count with their last valuation, without a row.
+	const assetTotalInCents: number = $derived(page.data?.assetTotalInCents ?? 0);
+	const totalWealth = $derived(
+		accountsInCents + debtNetInCents + pensionTotalInCents + assetTotalInCents
+	);
 
 	// Rolling month, overdue items included: the same figures as on the
 	// Income and Bills pages.
