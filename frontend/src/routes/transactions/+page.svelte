@@ -227,7 +227,9 @@
 									{/each}
 								</span>
 							</td>
-							<td class="col-budget" title={tx.budgetName}>{tx.budgetName}</td>
+							<td class="col-budget" title={tx.budgetName || tx.goalName}>
+								{tx.budgetName || tx.goalName}
+							</td>
 							<td class="col-account" title={tx.walletName}>
 								{#if walletColors.get(tx.walletName)}<span
 										class="account-dot"
@@ -279,6 +281,7 @@
 	bind:open={dialogOpen}
 	transactionId={editedId}
 	budgets={data.budgets}
+	goals={data.goals}
 	wallets={data.wallets}
 	{tags}
 	onsaved={invalidateAll}

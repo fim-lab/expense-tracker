@@ -13,10 +13,11 @@ type transactionService struct {
 	budgetRepo      ports.BudgetRepository
 	walletRepo      ports.WalletRepository
 	tagRepo         ports.TagRepository
+	goalRepo        ports.GoalRepository
 }
 
-func NewTransactionService(transactionRepo ports.TransactionRepository, budgetRepo ports.BudgetRepository, walletRepo ports.WalletRepository, tagRepo ports.TagRepository) ports.TransactionService {
-	return &transactionService{transactionRepo: transactionRepo, budgetRepo: budgetRepo, walletRepo: walletRepo, tagRepo: tagRepo}
+func NewTransactionService(transactionRepo ports.TransactionRepository, budgetRepo ports.BudgetRepository, walletRepo ports.WalletRepository, tagRepo ports.TagRepository, goalRepo ports.GoalRepository) ports.TransactionService {
+	return &transactionService{transactionRepo: transactionRepo, budgetRepo: budgetRepo, walletRepo: walletRepo, tagRepo: tagRepo, goalRepo: goalRepo}
 }
 
 func (s *transactionService) CreateTransaction(userID int, t domain.Transaction) (int, error) {
@@ -174,8 +175,19 @@ func (s *transactionService) UpdateTransaction(userID int, t domain.Transaction)
 }
 
 // checkWalletAndBudgetOwnership rejects a transaction whose wallet, or whose
-// budget if it has one, is missing or belongs to another user.
+// budget or goal if it has one, is missing or belongs to another user, and
+// one booked on both a budget and a goal.
 func (s *transactionService) checkWalletAndBudgetOwnership(userID int, t domain.Transaction) error {
+	if t.BudgetID != nil && t.GoalID != nil {
+		return domain.ErrBudgetAndGoal
+	}
+	if t.GoalID != nil {
+		goal, err := s.goalRepo.GetGoalByID(*t.GoalID)
+		if err != nil || goal.UserID != userID {
+			return domain.ErrGoalNotFound
+		}
+	}
+
 	wallet, err := s.walletRepo.GetWalletByID(t.WalletID)
 	if err != nil || wallet.UserID != userID {
 		return domain.ErrWalletNotFound

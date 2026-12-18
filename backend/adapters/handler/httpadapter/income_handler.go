@@ -31,6 +31,8 @@ func writeIncomeError(w http.ResponseWriter, err error, fallback string) {
 		errors.Is(err, domain.ErrInvalidDueMonth),
 		errors.Is(err, domain.ErrMissingIncomeShares),
 		errors.Is(err, domain.ErrDuplicateIncomeShare),
+		errors.Is(err, domain.ErrInvalidIncomeShare),
+		errors.Is(err, domain.ErrGoalNotFound),
 		errors.Is(err, domain.ErrUnassignedIncome),
 		errors.Is(err, domain.ErrWalletNotFound),
 		errors.Is(err, domain.ErrBudgetNotFound):

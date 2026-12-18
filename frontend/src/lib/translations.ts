@@ -97,6 +97,7 @@ const tree = {
 		transfer: tr('Transfer', 'Umbuchung'),
 		debts: tr('Debts', 'Schulden'),
 		pensions: tr('Pensions', 'Altersvorsorge'),
+		goals: tr('Savings goals', 'Sparziele'),
 		tags: tr('Tags', 'Tags'),
 		settings: tr('Settings', 'Einstellungen'),
 		lightMode: tr('Switch to light mode', 'Zum hellen Design wechseln'),
@@ -526,7 +527,12 @@ const tree = {
 			(error: string) => `Could not save the transaction: ${error}`,
 			(error) => `Die Buchung konnte nicht gespeichert werden: ${error}`
 		),
-		selectBudgetError: tr('Please select a budget.', 'Bitte wähle ein Budget aus.'),
+		selectBudgetError: tr(
+			'Please select a budget or savings goal.',
+			'Bitte wähle ein Budget oder Sparziel aus.'
+		),
+		budgetOrGoal: tr('Budget or goal', 'Budget oder Ziel'),
+		selectBudgetOrGoal: tr('Select budget or goal', 'Budget oder Ziel auswählen'),
 		deleteConfirm: tr(
 			'Are you sure you want to delete this transaction?',
 			'Möchtest du diese Buchung wirklich löschen?'
@@ -791,10 +797,13 @@ const tree = {
 			'Please select the month the income is due in.',
 			'Bitte wähle den Monat, in dem die Einnahme fällig ist.'
 		),
-		noShares: tr('Please add at least one budget.', 'Bitte füge mindestens ein Budget hinzu.'),
+		noShares: tr(
+			'Please add at least one budget or savings goal.',
+			'Bitte füge mindestens ein Budget oder Sparziel hinzu.'
+		),
 		shareBudgetMissing: tr(
-			'Please select a budget for every share.',
-			'Bitte wähle für jeden Anteil ein Budget aus.'
+			'Please select a budget or savings goal for every share.',
+			'Bitte wähle für jeden Anteil ein Budget oder Sparziel aus.'
 		),
 		sharePositive: tr(
 			'Every share must be greater than zero.',
@@ -813,10 +822,11 @@ const tree = {
 			(error) => `Die Einnahme konnte nicht gespeichert werden: ${error}`
 		),
 		descriptionPlaceholder: tr('Salary, rent received, ...', 'Gehalt, Mieteinnahmen, …'),
-		split: tr('Split across budgets', 'Auf Budgets verteilen'),
+		split: tr('Split across budgets and savings goals', 'Auf Budgets und Sparziele verteilen'),
+		selectTarget: tr('Select budget or goal', 'Budget oder Ziel auswählen'),
 		shareBudget: tr(
-			(n: number) => `Budget of share ${n}`,
-			(n) => `Budget von Anteil ${n}`
+			(n: number) => `Budget or goal of share ${n}`,
+			(n) => `Budget oder Ziel von Anteil ${n}`
 		),
 		shareAmount: tr(
 			(n: number) => `Amount of share ${n}`,
@@ -833,7 +843,7 @@ const tree = {
 			(n) => `Anteil ${n} entfernen`
 		),
 		remove: tr('Remove', 'Entfernen'),
-		addShare: tr('Add budget', 'Budget hinzufügen'),
+		addShare: tr('Add share', 'Anteil hinzufügen'),
 		allAssigned: tr('All assigned', 'Alles zugeordnet'),
 		unassigned: tr('Unassigned', 'Nicht zugeordnet'),
 		overBy: tr('Over by', 'Zu viel um'),
@@ -973,6 +983,91 @@ const tree = {
 		pricePerShare: tr('Price per share (€)', 'Kurs je Anteil (€)'),
 		setManually: tr('Set price manually', 'Kurs manuell setzen')
 	},
+	goals: {
+		add: tr('Add savings goal', 'Sparziel hinzufügen'),
+		edit: tr('Edit savings goal', 'Sparziel bearbeiten'),
+		intro: tr(
+			'Money put aside in a goal is no longer in a budget, but it stays on your accounts and in your wealth. Fill a goal on the Transfer page or let an income pay into it.',
+			'Geld in einem Sparziel steckt in keinem Budget mehr, bleibt aber auf deinen Konten und zählt zum Vermögen. Befülle Ziele über die Umbuchung oder lass eine Einnahme anteilig hineinfließen.'
+		),
+		none: tr('No savings goals yet.', 'Noch keine Sparziele.'),
+		namePlaceholder: tr('e.g. New bike', 'z. B. Neues Fahrrad'),
+		target: tr('Target (€)', 'Zielbetrag (€)'),
+		targetDate: tr('Target date', 'Zieldatum'),
+		optional: tr('optional', 'optional'),
+		color: tr('Color', 'Farbe'),
+		startAmount: tr('Starting amount (€)', 'Startbetrag (€)'),
+		startFrom: tr('Taken from budget', 'Aus Budget'),
+		startHint: tr(
+			'Optional: moves this much from a budget into the new goal.',
+			'Optional: verschiebt diesen Betrag aus einem Budget in das neue Ziel.'
+		),
+		startBudgetMissing: tr(
+			'Please choose the budget the starting amount comes from.',
+			'Bitte wähle das Budget, aus dem der Startbetrag kommt.'
+		),
+		balanceHint: tr(
+			'The saved amount changes through transfers and transactions, not here.',
+			'Der gesparte Betrag ändert sich über Umbuchungen und Buchungen, nicht hier.'
+		),
+		targetPositive: tr(
+			'The target must be greater than zero.',
+			'Der Zielbetrag muss größer als null sein.'
+		),
+		saved: tr('Saved', 'Gespart'),
+		totalSaved: tr('Saved in goals', 'In Zielen gespart'),
+		totalTarget: tr('Sum of targets', 'Summe der Ziele'),
+		stillMissing: tr('Still missing', 'Fehlt noch'),
+		of: tr(
+			(target: string) => `of ${target}`,
+			(target) => `von ${target}`
+		),
+		reached: tr('Goal reached', 'Ziel erreicht'),
+		missing: tr(
+			(amount: string) => `${amount} to go`,
+			(amount) => `noch ${amount}`
+		),
+		until: tr(
+			(date: string) => `by ${date}`,
+			(date) => `bis ${date}`
+		),
+		overdue: tr(
+			(date: string) => `was due ${date}`,
+			(date) => `war fällig am ${date}`
+		),
+		perMonthNeeded: tr(
+			(amount: string) => `${amount} / month needed`,
+			(amount) => `${amount} / Monat nötig`
+		),
+		progress: tr(
+			(name: string, percent: number) => `${name}: ${percent}% saved`,
+			(name, percent) => `${name}: ${percent} % gespart`
+		),
+		fill: tr('Fill', 'Befüllen'),
+		transactions: tr('Transactions', 'Buchungen'),
+		saveFailed: tr(
+			(error: string) => `Could not save the savings goal: ${error}`,
+			(error) => `Das Sparziel konnte nicht gespeichert werden: ${error}`
+		),
+		startFailed: tr(
+			(error: string) => `The goal was saved, but the starting amount could not be moved: ${error}`,
+			(error) =>
+				`Das Ziel wurde gespeichert, der Startbetrag konnte aber nicht umgebucht werden: ${error}`
+		),
+		deleteConfirm: tr(
+			(name: string) => `Delete the savings goal "${name}"?`,
+			(name) => `Sparziel „${name}“ löschen?`
+		),
+		deleteFailed: tr(
+			(error: string) => `Could not delete the savings goal: ${error}`,
+			(error) => `Das Sparziel konnte nicht gelöscht werden: ${error}`
+		),
+		cannotDelete: tr(
+			'Move the money back to a budget and remove the goal from your incomes first.',
+			'Buche zuerst das Geld zurück in ein Budget und entferne das Ziel aus deinen Einnahmen.'
+		)
+	},
+
 	messages: {
 		added: tr(
 			(name: string) => `Added "${name}".`,
@@ -1047,11 +1142,13 @@ const tree = {
 			'Books an expense on one account and the matching income on the other.',
 			'Bucht eine Ausgabe auf dem einen Konto und die passende Einnahme auf dem anderen.'
 		),
-		budgetsTitle: tr('Between budgets', 'Zwischen Budgets'),
+		budgetsTitle: tr('Between budgets and savings goals', 'Zwischen Budgets und Sparzielen'),
 		budgetsDescription: tr(
-			'Shifts balance from one budget to another. The account balances stay the same.',
-			'Verschiebt Guthaben von einem Budget in ein anderes. Die Kontostände bleiben gleich.'
+			'Shifts balance between budgets and savings goals. The account balances stay the same.',
+			'Verschiebt Guthaben zwischen Budgets und Sparzielen. Die Kontostände bleiben gleich.'
 		),
+		budgetsGroup: tr('Budgets', 'Budgets'),
+		goalsGroup: tr('Savings goals', 'Sparziele'),
 		account: {
 			chooseBoth: tr(
 				'Choose the account to move from and the account to move to.',
@@ -1066,14 +1163,14 @@ const tree = {
 		},
 		budget: {
 			chooseBoth: tr(
-				'Choose the budget to move from and the budget to move to.',
-				'Wähle das Budget, von dem, und das Budget, in das umgebucht wird.'
+				'Choose where to move from and where to move to.',
+				'Wähle, von wo und wohin umgebucht wird.'
 			),
-			choose: tr('Choose budget', 'Budget wählen'),
-			noneChosen: tr('No budget chosen', 'Kein Budget gewählt'),
+			choose: tr('Choose budget or goal', 'Budget oder Ziel wählen'),
+			noneChosen: tr('Nothing chosen', 'Nichts gewählt'),
 			needTwo: tr(
-				'You need at least two budgets to move money between them.',
-				'Zum Umbuchen brauchst du mindestens zwei Budgets.'
+				'You need at least two budgets or savings goals to move money between them.',
+				'Zum Umbuchen brauchst du mindestens zwei Budgets oder Sparziele.'
 			)
 		},
 		failed: tr(

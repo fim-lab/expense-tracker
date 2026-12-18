@@ -21,7 +21,7 @@
 		frequencyLabel,
 		localToday
 	} from '$lib/recurrence';
-	import type { Income } from '$lib/types';
+	import type { Income, IncomeShare } from '$lib/types';
 
 	let { data } = $props();
 
@@ -31,15 +31,20 @@
 	const averageInCents = $derived(averagePerMonthInCents(incomes));
 
 	const budgetNames = $derived(new Map(data.budgets.map((b) => [b.id, b.name])));
+	const goalNames = $derived(new Map(data.goals.map((g) => [g.id, g.name])));
 	const walletNames = $derived(new Map(data.wallets.map((w) => [w.id, w.name])));
 
+	function shareName(share: IncomeShare): string {
+		return (share.goalId ? goalNames.get(share.goalId) : budgetNames.get(share.budgetId)) ?? '?';
+	}
+
 	function budgetsOf(income: Income): string {
-		return income.shares.map((s) => budgetNames.get(s.budgetId) ?? '?').join(', ');
+		return income.shares.map(shareName).join(', ');
 	}
 
 	function sharesTitle(income: Income): string {
 		return income.shares
-			.map((s) => `${budgetNames.get(s.budgetId) ?? '?'}: ${formatCurrency(s.amountInCents)}`)
+			.map((s) => `${shareName(s)}: ${formatCurrency(s.amountInCents)}`)
 			.join('\n');
 	}
 
@@ -268,6 +273,7 @@
 	bind:open={dialogOpen}
 	income={editedIncome}
 	budgets={data.budgets}
+	goals={data.goals}
 	wallets={data.wallets}
 	onsaved={handleSaved}
 />

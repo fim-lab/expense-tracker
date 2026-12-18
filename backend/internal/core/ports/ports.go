@@ -129,8 +129,8 @@ type IncomeService interface {
 	GetIncomes(userID int) ([]domain.RecurringIncome, error)
 	UpdateIncome(userID int, i domain.RecurringIncome) (domain.RecurringIncome, error)
 	DeleteIncome(userID int, id int) error
-	// EarnIncome books one income transaction per budget share and moves the
-	// income to its next due date.
+	// EarnIncome books one income transaction per share, on its budget or
+	// goal, and moves the income to its next due date.
 	EarnIncome(userID int, id int) (domain.RecurringIncome, error)
 	// SkipIncome moves the income to its next due date without booking anything.
 	SkipIncome(userID int, id int) (domain.RecurringIncome, error)
@@ -156,6 +156,24 @@ type PensionService interface {
 	GetPensionOverview(userID int) (domain.PensionOverview, error)
 	UpdatePension(userID int, p domain.Pension) (domain.Pension, error)
 	DeletePension(userID int, id int) error
+}
+
+// GoalService manages savings goals. Their balances only move through
+// transactions booked on them and through Transfer.
+type GoalService interface {
+	CreateGoal(userID int, g domain.Goal) (domain.Goal, error)
+	GetGoal(userID int, id int) (domain.Goal, error)
+	// GetGoals returns the user's goals, those with a target date first,
+	// soonest first, then by name.
+	GetGoals(userID int) ([]domain.Goal, error)
+	// UpdateGoal changes everything but the balance.
+	UpdateGoal(userID int, g domain.Goal) (domain.Goal, error)
+	// DeleteGoal refuses a goal that still holds money or that an income pays
+	// into; transactions booked on it keep their wallet and lose the goal.
+	DeleteGoal(userID int, id int) error
+	// Transfer moves assigned money between two of the user's budgets and
+	// goals, in any combination.
+	Transfer(userID int, from, to domain.Envelope, amount int) error
 }
 
 type ImportService interface {
@@ -233,6 +251,8 @@ type DepotRepository interface {
 	DeleteAllByUser(userID int) error
 }
 
+// TransactionRepository stores transactions and keeps the balances of their
+// wallet and of their budget or savings goal in step on every write.
 type TransactionRepository interface {
 	SaveTransaction(t domain.Transaction) (int, error)
 	// SaveTransactions saves all transactions, with their balance changes, or
@@ -319,6 +339,23 @@ type IncomeRepository interface {
 	DeleteAllByUser(userID int) error
 	CountIncomesByBudgetID(budgetID int) (int, error)
 	CountIncomesByWalletID(walletID int) (int, error)
+	CountIncomesByGoalID(goalID int) (int, error)
+}
+
+// GoalRepository stores savings goals. The balance is never written by
+// SaveGoal or UpdateGoal: transactions (see TransactionRepository) and
+// Transfer move it. DeleteGoal also takes the goal off every transaction in
+// the same write.
+type GoalRepository interface {
+	SaveGoal(g domain.Goal) (int, error)
+	GetGoalByID(id int) (domain.Goal, error)
+	FindGoalsByUser(userID int) ([]domain.Goal, error)
+	UpdateGoal(g domain.Goal) error
+	DeleteGoal(id int) error
+	DeleteAllByUser(userID int) error
+	// Transfer takes amount from one budget or goal and adds it to another,
+	// in one write.
+	Transfer(from, to domain.Envelope, amount int) error
 }
 
 // DebtRepository stores debts and keeps wallet balances in step: saving,
@@ -356,6 +393,7 @@ type Repositories interface {
 	IncomeRepository() IncomeRepository
 	DebtRepository() DebtRepository
 	PensionRepository() PensionRepository
+	GoalRepository() GoalRepository
 	TagRepository() TagRepository
 	StockRepository() StockRepository
 }

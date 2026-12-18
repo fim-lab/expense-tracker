@@ -2,14 +2,16 @@ package domain
 
 import "time"
 
-// An IncomeShare is the part of a recurring income that goes to one budget.
+// An IncomeShare is the part of a recurring income that goes to one budget or
+// one savings goal: exactly one of BudgetID and GoalID is set, the other is 0.
 type IncomeShare struct {
 	BudgetID      int `json:"budgetId"`
+	GoalID        int `json:"goalId"`
 	AmountInCents int `json:"amountInCents"`
 }
 
 // A RecurringIncome is money that comes in on a schedule, such as a salary,
-// and is split across several budgets. Earning it books one INCOME
+// and is split across several budgets and savings goals. Earning it books one INCOME
 // transaction per share on the wallet. Frequency, DueDay and DueMonth form its
 // Schedule (see schedule.go), exactly as for a Bill.
 //
@@ -52,20 +54,36 @@ func (i RecurringIncome) Validate() error {
 	if len(i.Shares) == 0 {
 		return ErrMissingIncomeShares
 	}
-	seen := make(map[int]bool, len(i.Shares))
+	seen := make(map[Envelope]bool, len(i.Shares))
 	assigned := 0
 	for _, share := range i.Shares {
 		if share.AmountInCents <= 0 {
 			return ErrInvalidAmount
 		}
-		if seen[share.BudgetID] {
+		target, ok := share.Target()
+		if !ok {
+			return ErrInvalidIncomeShare
+		}
+		if seen[target] {
 			return ErrDuplicateIncomeShare
 		}
-		seen[share.BudgetID] = true
+		seen[target] = true
 		assigned += share.AmountInCents
 	}
 	if assigned != i.AmountInCents {
 		return ErrUnassignedIncome
 	}
 	return nil
+}
+
+// Target is the budget or goal the share goes to; ok is false unless exactly
+// one of BudgetID and GoalID is set.
+func (s IncomeShare) Target() (target Envelope, ok bool) {
+	switch {
+	case s.BudgetID > 0 && s.GoalID == 0:
+		return Envelope{Kind: EnvelopeBudget, ID: s.BudgetID}, true
+	case s.GoalID > 0 && s.BudgetID == 0:
+		return Envelope{Kind: EnvelopeGoal, ID: s.GoalID}, true
+	}
+	return Envelope{}, false
 }

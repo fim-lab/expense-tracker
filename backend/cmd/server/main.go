@@ -47,13 +47,14 @@ func main() {
 	priceFetcher := stockprice.NewHTTPPriceFetcher(os.Getenv("STOCK_PRICE_URL_TEMPLATE"))
 	stockService := services.NewStockService(repos.StockRepository(), repos.TradeRepository(), priceFetcher)
 	depotService := services.NewDepotService(repos.DepotRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.TradeRepository(), stockService)
-	transactionService := services.NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
+	transactionService := services.NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
 	tradeService := services.NewTradeService(repos.TradeRepository(), depotService, transactionService, stockService)
 	portfolioService := services.NewPortfolioService(repos.TradeRepository(), depotService, stockService, repos.UserRepository())
 	billService := services.NewBillService(repos.BillRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
-	incomeService := services.NewIncomeService(repos.IncomeRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
+	incomeService := services.NewIncomeService(repos.IncomeRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.GoalRepository(), transactionService)
 	debtService := services.NewDebtService(repos.DebtRepository(), repos.WalletRepository())
 	pensionService := services.NewPensionService(repos.PensionRepository(), repos.UserRepository(), depotService)
+	goalService := services.NewGoalService(repos.GoalRepository(), repos.BudgetRepository(), repos.IncomeRepository(), repos.TagRepository())
 	tagService := services.NewTagService(repos.TagRepository(), repos.TransactionRepository())
 	importService := services.NewImportService(
 		repos.UserRepository(),
@@ -67,6 +68,7 @@ func main() {
 		repos.IncomeRepository(),
 		repos.DebtRepository(),
 		repos.PensionRepository(),
+		repos.GoalRepository(),
 		repos.TagRepository(),
 		stockService,
 	)
@@ -77,7 +79,7 @@ func main() {
 
 	// Mount routers
 	router.Mount("/auth", authRouter(&userService, &sessionService))
-	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &debtService, &pensionService, &tagService, &importService, &stockService))
+	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &debtService, &pensionService, &goalService, &tagService, &importService, &stockService))
 
 	log.Printf("Start Server on port %s in %s mode", DefaultPort, env)
 	if err := http.ListenAndServe(":"+DefaultPort, router); err != nil {
@@ -94,7 +96,7 @@ func authRouter(userService *ports.UserService, sessionService *ports.SessionSer
 	return r
 }
 
-func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, debtService *ports.DebtService, pensionService *ports.PensionService, tagService *ports.TagService, importService *ports.ImportService, stockService *ports.StockService) http.Handler {
+func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, debtService *ports.DebtService, pensionService *ports.PensionService, goalService *ports.GoalService, tagService *ports.TagService, importService *ports.ImportService, stockService *ports.StockService) http.Handler {
 	r := chi.NewRouter()
 
 	// Middleware
@@ -119,6 +121,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	incomeHandler := httpadapter.NewIncomeHandler(*incomeService)
 	debtHandler := httpadapter.NewDebtHandler(*debtService)
 	pensionHandler := httpadapter.NewPensionHandler(*pensionService)
+	goalHandler := httpadapter.NewGoalHandler(*goalService)
 	tagHandler := httpadapter.NewTagHandler(*tagService)
 	stockHandler := httpadapter.NewStockHandler(*stockService)
 
@@ -182,6 +185,13 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Post("/pensions", pensionHandler.CreatePension)
 	r.Put("/pensions/{id}", pensionHandler.UpdatePension)
 	r.Delete("/pensions/{id}", pensionHandler.DeletePension)
+
+	r.Get("/goals", goalHandler.GetGoals)
+	r.Post("/goals", goalHandler.CreateGoal)
+	r.Post("/goals/transfer", goalHandler.Transfer)
+	r.Get("/goals/{id}", goalHandler.GetGoal)
+	r.Put("/goals/{id}", goalHandler.UpdateGoal)
+	r.Delete("/goals/{id}", goalHandler.DeleteGoal)
 
 	r.Get("/tags", tagHandler.GetTags)
 	r.Post("/tags", tagHandler.CreateTag)

@@ -1,12 +1,15 @@
 <script lang="ts" module>
 	export interface TransferItem {
-		id: number;
+		/** Unique among the items; budgets and goals use "b:1" / "g:1". */
+		id: number | string;
 		name: string;
 		balanceCents: number;
 		/** "#rrggbb", or "" for none. */
 		color?: string;
 		/** Nesting level, indents the option (budgets form a tree). */
 		depth?: number;
+		/** Puts the option into an <optgroup> of this label. */
+		group?: string;
 	}
 </script>
 
@@ -26,22 +29,36 @@
 		items: TransferItem[];
 		endpoint: string;
 		/** Request body keys for the two ids, e.g. fromWalletId / toWalletId. */
-		fromKey: string;
-		toKey: string;
+		fromKey?: string;
+		toKey?: string;
+		/** Builds the request body instead of fromKey / toKey. */
+		body?: (from: TransferItem, to: TransferItem, amountCents: number) => object;
 		/** The small badge in front of a chosen item. */
 		badge: Snippet<[TransferItem]>;
 		/** Called after a successful transfer, e.g. to reload the balances. */
 		ondone: () => Promise<void> | void;
 	}
 
-	let { id, title, description, kind, items, endpoint, fromKey, toKey, badge, ondone }: Props =
-		$props();
+	let {
+		id,
+		title,
+		description,
+		kind,
+		items,
+		endpoint,
+		fromKey = 'fromId',
+		toKey = 'toId',
+		body,
+		badge,
+		ondone
+	}: Props = $props();
 
 	// With exactly two items there is nothing to choose but the direction.
-	let fromId = $state(0);
-	let toId = $state(0);
+	// The <select> values are strings; 0 / '' stands for nothing chosen.
+	let fromId: number | string = $state(0);
+	let toId: number | string = $state(0);
 	$effect.pre(() => {
-		if (items.length === 2 && fromId === 0 && toId === 0) {
+		if (items.length === 2 && !fromId && !toId) {
 			fromId = items[0].id;
 			toId = items[1].id;
 		}
@@ -54,19 +71,29 @@
 	let errorMessage = $state('');
 	let saving = $state(false);
 
-	const byId = $derived(new Map(items.map((item) => [item.id, item])));
-	const from = $derived(byId.get(fromId));
-	const to = $derived(byId.get(toId));
+	const byId = $derived(new Map(items.map((item) => [String(item.id), item])));
+	const from = $derived(byId.get(String(fromId)));
+	const to = $derived(byId.get(String(toId)));
+
+	/** The items in order, split into runs of the same group for <optgroup>s. */
+	const groups = $derived(
+		items.reduce<{ label?: string; items: TransferItem[] }[]>((runs, item) => {
+			const last = runs.at(-1);
+			if (last && last.label === item.group) last.items.push(item);
+			else runs.push({ label: item.group, items: [item] });
+			return runs;
+		}, [])
+	);
 	const amountCents = $derived(Math.max(0, Math.round((amount ?? 0) * 100)));
 
 	// Picking the item already on the other side swaps the two, so both stay valid.
-	function pickFrom(id: number) {
-		if (id === toId) toId = fromId;
+	function pickFrom(id: number | string) {
+		if (String(id) === String(toId)) toId = fromId;
 		fromId = id;
 	}
 
-	function pickTo(id: number) {
-		if (id === fromId) fromId = toId;
+	function pickTo(id: number | string) {
+		if (String(id) === String(fromId)) fromId = toId;
 		toId = id;
 	}
 
@@ -97,7 +124,11 @@
 			const res = await fetch(endpoint, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ [fromKey]: from.id, [toKey]: to.id, amount: amountCents })
+				body: JSON.stringify(
+					body
+						? body(from, to, amountCents)
+						: { [fromKey]: from.id, [toKey]: to.id, amount: amountCents }
+				)
 			});
 			if (!res.ok) {
 				errorMessage = t().transfer.failed(await res.text());
@@ -117,19 +148,29 @@
 	role: 'from' | 'to',
 	label: string,
 	item: TransferItem | undefined,
-	pick: (id: number) => void
+	pick: (id: number | string) => void
 )}
 	{@const after = item ? item.balanceCents + (role === 'from' ? -amountCents : amountCents) : 0}
 	<div class="end" class:chosen={!!item} style:--tone={item?.color || undefined}>
 		<label for={`${id}-${role}`}>{label}</label>
 		<select
 			id={`${id}-${role}`}
-			value={role === 'from' ? fromId : toId}
-			onchange={(e) => pick(Number(e.currentTarget.value))}
+			value={String((role === 'from' ? fromId : toId) || '')}
+			onchange={(e) => pick(byId.get(e.currentTarget.value)?.id ?? 0)}
 		>
-			<option value={0} disabled>{labels.choose}</option>
-			{#each items as option (option.id)}
-				<option value={option.id}>{optionLabel(option)}</option>
+			<option value="" disabled>{labels.choose}</option>
+			{#each groups as run, index (index)}
+				{#if run.label}
+					<optgroup label={run.label}>
+						{#each run.items as option (option.id)}
+							<option value={String(option.id)}>{optionLabel(option)}</option>
+						{/each}
+					</optgroup>
+				{:else}
+					{#each run.items as option (option.id)}
+						<option value={String(option.id)}>{optionLabel(option)}</option>
+					{/each}
+				{/if}
 			{/each}
 		</select>
 		<div class="balance" aria-live="polite">

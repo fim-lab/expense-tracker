@@ -64,6 +64,12 @@ func (r *TagRepository) DeleteTag(id int) error {
 			r.repo.transactions[txID] = t
 		}
 	}
+	for goalID, g := range r.repo.goals {
+		if slices.Contains(g.TagIDs, id) {
+			g.TagIDs = slices.DeleteFunc(slices.Clone(g.TagIDs), func(tagID int) bool { return tagID == id })
+			r.repo.goals[goalID] = g
+		}
+	}
 	delete(r.repo.tags, id)
 	return nil
 }

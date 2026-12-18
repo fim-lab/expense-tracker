@@ -10,9 +10,9 @@ import (
 
 func TestImportTransactions(t *testing.T) {
 	repos := memory.NewCleanRepositories()
-	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
+	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
 	stockSvc := NewStockService(repos.StockRepository(), repos.TradeRepository(), nil)
-	importSvc := NewImportService(repos.UserRepository(), repos.BudgetRepository(), repos.BudgetGroupRepository(), repos.WalletRepository(), repos.DepotRepository(), repos.TransactionRepository(), repos.TradeRepository(), repos.BillRepository(), repos.IncomeRepository(), repos.DebtRepository(), repos.PensionRepository(), repos.TagRepository(), stockSvc)
+	importSvc := NewImportService(repos.UserRepository(), repos.BudgetRepository(), repos.BudgetGroupRepository(), repos.WalletRepository(), repos.DepotRepository(), repos.TransactionRepository(), repos.TradeRepository(), repos.BillRepository(), repos.IncomeRepository(), repos.DebtRepository(), repos.PensionRepository(), repos.GoalRepository(), repos.TagRepository(), stockSvc)
 
 	userID := 1
 	repos.UserRepository().SaveUser(domain.User{ID: userID, Username: "test"})
@@ -108,6 +108,7 @@ func TestImportTransactions_TradesAndSpecialCases(t *testing.T) {
 		f.repos.IncomeRepository(),
 		f.repos.DebtRepository(),
 		f.repos.PensionRepository(),
+		f.repos.GoalRepository(),
 		f.repos.TagRepository(),
 		f.stockSvc,
 	)
@@ -212,6 +213,7 @@ func TestDeleteAllUserDataRemovesTrades(t *testing.T) {
 		f.repos.IncomeRepository(),
 		f.repos.DebtRepository(),
 		f.repos.PensionRepository(),
+		f.repos.GoalRepository(),
 		f.repos.TagRepository(),
 		f.stockSvc,
 	)

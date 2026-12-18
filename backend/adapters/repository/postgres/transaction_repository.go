@@ -61,10 +61,10 @@ func (r *TransactionRepository) SaveTransactions(ts []domain.Transaction) ([]int
 func insertTransaction(tx *sql.Tx, t domain.Transaction) (int, error) {
 	tags := marshalTagIDs(t.TagIDs)
 
-	query := `INSERT INTO transactions (user_id, date, budget_id, wallet_id, description, amount_in_cents, type, is_pending, tags)
-	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`
+	query := `INSERT INTO transactions (user_id, date, budget_id, goal_id, wallet_id, description, amount_in_cents, type, is_pending, tags)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`
 	var id int
-	err := tx.QueryRow(query, t.UserID, t.Date, t.BudgetID, t.WalletID, t.Description, t.AmountInCents, t.Type, t.IsPending, tags).Scan(&id)
+	err := tx.QueryRow(query, t.UserID, t.Date, t.BudgetID, t.GoalID, t.WalletID, t.Description, t.AmountInCents, t.Type, t.IsPending, tags).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("failed to insert transaction: %w", err)
 	}
@@ -83,6 +83,9 @@ func insertTransaction(tx *sql.Tx, t domain.Transaction) (int, error) {
 		if err != nil {
 			return 0, fmt.Errorf("failed to update budget balance: %w", err)
 		}
+	}
+	if err := adjustGoalBalance(tx, t.GoalID, adjustment); err != nil {
+		return 0, err
 	}
 
 	queryWallet := `
@@ -106,9 +109,9 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 	defer tx.Rollback()
 
 	var oldT domain.Transaction
-	var oldNullBudgetID sql.NullInt32
-	queryFetch := `SELECT amount_in_cents, type, budget_id, wallet_id FROM transactions WHERE id = $1 AND user_id = $2`
-	err = tx.QueryRow(queryFetch, t.ID, t.UserID).Scan(&oldT.AmountInCents, &oldT.Type, &oldNullBudgetID, &oldT.WalletID)
+	var oldNullBudgetID, oldNullGoalID sql.NullInt32
+	queryFetch := `SELECT amount_in_cents, type, budget_id, goal_id, wallet_id FROM transactions WHERE id = $1 AND user_id = $2`
+	err = tx.QueryRow(queryFetch, t.ID, t.UserID).Scan(&oldT.AmountInCents, &oldT.Type, &oldNullBudgetID, &oldNullGoalID, &oldT.WalletID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return domain.ErrTransactionNotFound
@@ -119,6 +122,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		oldBudgetID := int(oldNullBudgetID.Int32)
 		oldT.BudgetID = &oldBudgetID
 	}
+	oldT.GoalID = nullableIntPtr(oldNullGoalID)
 
 	oldAdjustment := oldT.AmountInCents
 	if oldT.Type == domain.Income {
@@ -136,13 +140,16 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 	if err != nil {
 		return fmt.Errorf("failed to revert wallet balance: %w", err)
 	}
+	if err := adjustGoalBalance(tx, oldT.GoalID, oldAdjustment); err != nil {
+		return err
+	}
 
 	tags := marshalTagIDs(t.TagIDs)
 	query := `
 		UPDATE transactions
-		SET date = $2, budget_id = $3, wallet_id = $4, description = $5, amount_in_cents = $6, type = $7, is_pending = $8, tags = $9
+		SET date = $2, budget_id = $3, wallet_id = $4, description = $5, amount_in_cents = $6, type = $7, is_pending = $8, tags = $9, goal_id = $11
 	    WHERE id = $1 AND user_id = $10`
-	_, err = tx.Exec(query, t.ID, t.Date, t.BudgetID, t.WalletID, t.Description, t.AmountInCents, t.Type, t.IsPending, tags, t.UserID)
+	_, err = tx.Exec(query, t.ID, t.Date, t.BudgetID, t.WalletID, t.Description, t.AmountInCents, t.Type, t.IsPending, tags, t.UserID, t.GoalID)
 	if err != nil {
 		return fmt.Errorf("failed to update transaction record: %w", err)
 	}
@@ -163,6 +170,9 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 	if err != nil {
 		return fmt.Errorf("failed to apply new wallet balance: %w", err)
 	}
+	if err := adjustGoalBalance(tx, t.GoalID, newAdjustment); err != nil {
+		return err
+	}
 
 	return tx.Commit()
 }
@@ -170,11 +180,11 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 func (r *TransactionRepository) GetTransactionByID(id int) (domain.Transaction, error) {
 	var t domain.Transaction
 	var tags []byte
-	query := `SELECT id, user_id, date, budget_id, wallet_id, description, amount_in_cents, type, is_pending, tags
+	query := `SELECT id, user_id, date, budget_id, goal_id, wallet_id, description, amount_in_cents, type, is_pending, tags
 	          FROM transactions WHERE id = $1`
-	var nullBudgetID sql.NullInt32
+	var nullBudgetID, nullGoalID sql.NullInt32
 	err := r.db.QueryRow(query, id).Scan(
-		&t.ID, &t.UserID, &t.Date, &nullBudgetID, &t.WalletID, &t.Description, &t.AmountInCents, &t.Type, &t.IsPending, &tags,
+		&t.ID, &t.UserID, &t.Date, &nullBudgetID, &nullGoalID, &t.WalletID, &t.Description, &t.AmountInCents, &t.Type, &t.IsPending, &tags,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -186,6 +196,7 @@ func (r *TransactionRepository) GetTransactionByID(id int) (domain.Transaction, 
 		budgetID := int(nullBudgetID.Int32)
 		t.BudgetID = &budgetID
 	}
+	t.GoalID = nullableIntPtr(nullGoalID)
 	t.TagIDs = unmarshalTagIDs(tags)
 	return t, nil
 }
@@ -202,9 +213,10 @@ func (r *TransactionRepository) GetTransactionCount(userID int) (int, error) {
 
 func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, offset int) ([]domain.TransactionDTO, error) {
 	query := `
-		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, w.name as wallet_name, t.tags
+		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags
 		FROM transactions t
 		LEFT JOIN budgets b ON t.budget_id = b.id
+		LEFT JOIN goals g ON t.goal_id = g.id
 		LEFT JOIN wallets w ON t.wallet_id = w.id
 		WHERE t.user_id = $1
 		ORDER BY t.date DESC, t.id DESC
@@ -218,15 +230,16 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 	var txs []domain.TransactionDTO
 	for rows.Next() {
 		var t domain.TransactionDTO
-		var nullBudgetName sql.NullString
+		var nullBudgetName, nullGoalName sql.NullString
 		var nullWalletName sql.NullString
 		var isPending *bool
 		var tags []byte
-		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullWalletName, &tags)
+		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags)
 		if err != nil {
 			return nil, err
 		}
 		t.TagIDs = unmarshalTagIDs(tags)
+		t.GoalName = nullGoalName.String
 		t.IsPending = isPending != nil && *isPending
 		if nullBudgetName.Valid {
 			t.BudgetName = nullBudgetName.String
@@ -245,9 +258,10 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 
 func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.TransactionSearchCriteria) ([]domain.TransactionDTO, error) {
 	query := `
-		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, w.name as wallet_name, t.tags
+		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags
 		FROM transactions t
 		LEFT JOIN budgets b ON t.budget_id = b.id
+		LEFT JOIN goals g ON t.goal_id = g.id
 		LEFT JOIN wallets w ON t.wallet_id = w.id
 	`
 	whereClause := " WHERE t.user_id = $1"
@@ -281,6 +295,11 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		args = append(args, *criteria.WalletID)
 		argID++
 	}
+	if criteria.GoalID != nil {
+		whereClause += fmt.Sprintf(" AND t.goal_id = $%d", argID)
+		args = append(args, *criteria.GoalID)
+		argID++
+	}
 	if criteria.TagID != nil {
 		whereClause += fmt.Sprintf(" AND t.tags @> jsonb_build_array($%d::int)", argID)
 		args = append(args, *criteria.TagID)
@@ -306,15 +325,16 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 	var txs []domain.TransactionDTO
 	for rows.Next() {
 		var t domain.TransactionDTO
-		var nullBudgetName sql.NullString
+		var nullBudgetName, nullGoalName sql.NullString
 		var nullWalletName sql.NullString
 		var isPending *bool
 		var tags []byte
-		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullWalletName, &tags)
+		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags)
 		if err != nil {
 			return nil, err
 		}
 		t.TagIDs = unmarshalTagIDs(tags)
+		t.GoalName = nullGoalName.String
 		t.IsPending = isPending != nil && *isPending
 		if nullBudgetName.Valid {
 			t.BudgetName = nullBudgetName.String
@@ -362,6 +382,11 @@ func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria d
 	if criteria.WalletID != nil {
 		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)
 		args = append(args, *criteria.WalletID)
+		argID++
+	}
+	if criteria.GoalID != nil {
+		whereClause += fmt.Sprintf(" AND t.goal_id = $%d", argID)
+		args = append(args, *criteria.GoalID)
 		argID++
 	}
 	if criteria.TagID != nil {
@@ -417,6 +442,11 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 		args = append(args, *criteria.WalletID)
 		argID++
 	}
+	if criteria.GoalID != nil {
+		whereClause += fmt.Sprintf(" AND t.goal_id = $%d", argID)
+		args = append(args, *criteria.GoalID)
+		argID++
+	}
 	if criteria.TagID != nil {
 		whereClause += fmt.Sprintf(" AND t.tags @> jsonb_build_array($%d::int)", argID)
 		args = append(args, *criteria.TagID)
@@ -446,11 +476,11 @@ func (r *TransactionRepository) DeleteTransaction(id int) error {
 
 	var amount int
 	var tType domain.TransactionType
-	var nullBudgetID sql.NullInt32
+	var nullBudgetID, nullGoalID sql.NullInt32
 	var walletID int
 	var userID int
-	queryFetch := `SELECT amount_in_cents, type, budget_id, wallet_id, user_id FROM transactions WHERE id = $1`
-	err = tx.QueryRow(queryFetch, id).Scan(&amount, &tType, &nullBudgetID, &walletID, &userID)
+	queryFetch := `SELECT amount_in_cents, type, budget_id, goal_id, wallet_id, user_id FROM transactions WHERE id = $1`
+	err = tx.QueryRow(queryFetch, id).Scan(&amount, &tType, &nullBudgetID, &nullGoalID, &walletID, &userID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return domain.ErrTransactionNotFound
@@ -474,6 +504,9 @@ func (r *TransactionRepository) DeleteTransaction(id int) error {
 	queryWallet := `UPDATE wallets SET balance_cents = balance_cents + $1 WHERE id = $2 AND user_id = $3`
 	_, err = tx.Exec(queryWallet, adjustment, walletID, userID)
 	if err != nil {
+		return err
+	}
+	if err := adjustGoalBalance(tx, nullableIntPtr(nullGoalID), adjustment); err != nil {
 		return err
 	}
 
@@ -613,4 +646,24 @@ func (r *TransactionRepository) CountTransactionsPerTag(userID int) (map[int]int
 		counts[tagID] = count
 	}
 	return counts, rows.Err()
+}
+
+// adjustGoalBalance adds amount to the savings goal's balance, if there is a
+// goal, inside the caller's SQL transaction.
+func adjustGoalBalance(tx *sql.Tx, goalID *int, amount int) error {
+	if goalID == nil {
+		return nil
+	}
+	if _, err := tx.Exec(`UPDATE goals SET balance_cents = balance_cents + $1 WHERE id = $2`, amount, *goalID); err != nil {
+		return fmt.Errorf("failed to update goal balance: %w", err)
+	}
+	return nil
+}
+
+func nullableIntPtr(n sql.NullInt32) *int {
+	if !n.Valid {
+		return nil
+	}
+	v := int(n.Int32)
+	return &v
 }

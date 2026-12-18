@@ -41,7 +41,7 @@ func newBillFixture(t *testing.T, today time.Time) billFixture {
 		t.Fatalf("could not seed the foreign budget: %v", err)
 	}
 
-	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
 	svc := NewBillService(repos.BillRepository(), repos.WalletRepository(), repos.BudgetRepository(), txSvc)
 	svc.(*billService).now = func() time.Time { return today }
 

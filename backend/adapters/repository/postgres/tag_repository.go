@@ -81,6 +81,9 @@ func (r *TagRepository) DeleteTag(id int) error {
 	if _, err := tx.Exec(`UPDATE transactions SET tags = `+tagsWithoutSQL+` WHERE `+hasTagSQL, id); err != nil {
 		return fmt.Errorf("error removing tag from transactions: %w", err)
 	}
+	if _, err := tx.Exec(`UPDATE goals SET tags = `+tagsWithoutSQL+` WHERE `+hasTagSQL, id); err != nil {
+		return fmt.Errorf("error removing tag from goals: %w", err)
+	}
 	res, err := tx.Exec(`DELETE FROM tags WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("error deleting tag: %w", err)

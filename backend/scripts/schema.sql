@@ -49,11 +49,30 @@ CREATE TABLE IF NOT EXISTS wallets (
     UNIQUE(user_id, name)
 );
 
+-- A savings goal: an envelope like a budget, saved up towards a target.
+-- balance_cents is moved by the transactions booked on it and by transfers
+-- between budgets and goals, exactly like budgets.balance_cents.
+CREATE TABLE IF NOT EXISTS goals (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    target_cents BIGINT NOT NULL CHECK (target_cents > 0),
+    balance_cents BIGINT NOT NULL DEFAULT 0,
+    target_date DATE,
+    color TEXT NOT NULL DEFAULT '#0ea5e9',
+    -- list of tag ids, e.g. [3, 7]
+    tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS transactions (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     date DATE NOT NULL,
     budget_id INT REFERENCES budgets(id) ON DELETE CASCADE,
+    -- booked on a savings goal instead of a budget; a deleted goal (which
+    -- must be empty) leaves its transactions on their wallet
+    goal_id INT REFERENCES goals(id) ON DELETE SET NULL,
     wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
     description TEXT NOT NULL,
     amount_in_cents BIGINT NOT NULL,
@@ -61,7 +80,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     is_pending BOOLEAN NOT NULL DEFAULT FALSE,
     -- list of tag ids, e.g. [3, 7]
     tags JSONB NOT NULL DEFAULT '[]'::jsonb,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CHECK (budget_id IS NULL OR goal_id IS NULL)
 );
 
 -- A coloured label for transactions; transactions.tags lists tag ids.
@@ -152,10 +172,14 @@ CREATE TABLE IF NOT EXISTS income_shares (
     income_id INT NOT NULL REFERENCES incomes(id) ON DELETE CASCADE,
     -- order the shares were entered in
     position INT NOT NULL,
-    budget_id INT NOT NULL REFERENCES budgets(id) ON DELETE RESTRICT,
+    -- exactly one of budget_id and goal_id
+    budget_id INT REFERENCES budgets(id) ON DELETE RESTRICT,
+    goal_id INT REFERENCES goals(id) ON DELETE RESTRICT,
     amount_in_cents BIGINT NOT NULL CHECK (amount_in_cents > 0),
     PRIMARY KEY (income_id, position),
-    UNIQUE (income_id, budget_id)
+    UNIQUE (income_id, budget_id),
+    UNIQUE (income_id, goal_id),
+    CHECK ((budget_id IS NULL) <> (goal_id IS NULL))
 );
 
 -- Money lent (OWED_TO_ME) or borrowed (OWED_BY_ME) through a wallet. A debt
@@ -207,3 +231,6 @@ CREATE INDEX IF NOT EXISTS idx_income_shares_budget_id ON income_shares(budget_i
 CREATE INDEX IF NOT EXISTS idx_debts_user_id ON debts(user_id);
 CREATE INDEX IF NOT EXISTS idx_debts_wallet_id ON debts(wallet_id);
 CREATE INDEX IF NOT EXISTS idx_pensions_user_id ON pensions(user_id);
+CREATE INDEX IF NOT EXISTS idx_goals_user_id ON goals(user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_goal_id ON transactions(goal_id);
+CREATE INDEX IF NOT EXISTS idx_income_shares_goal_id ON income_shares(goal_id);

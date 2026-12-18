@@ -23,7 +23,17 @@
 	import { buildBudgetTree } from '$lib/budgets';
 	import { formatCurrency } from '$lib/utils';
 	import { addMonths, dueBeforeInCents, dueDayOf, formatDay, localToday } from '$lib/recurrence';
-	import type { Bill, Budget, Debt, Depot, Income, Tag, TransactionDTO, Wallet } from '$lib/types';
+	import type {
+		Bill,
+		Budget,
+		Debt,
+		Depot,
+		Goal,
+		Income,
+		Tag,
+		TransactionDTO,
+		Wallet
+	} from '$lib/types';
 
 	const wallets: Wallet[] = $derived(page.data?.wallets ?? []);
 	const tags: Tag[] = $derived(page.data?.tags ?? []);
@@ -77,6 +87,9 @@
 	);
 
 	const budgetColors = $derived(new Map(budgets.map((b) => [b.name, b.color])));
+	const goalColors = $derived(
+		new Map(((page.data?.goals ?? []) as Goal[]).map((g) => [g.name, g.color]))
+	);
 
 	function walletName(walletId: number) {
 		return wallets.find((w) => w.id === walletId)?.name ?? '';
@@ -208,7 +221,9 @@
 						{#each transactions as tx (tx.id)}
 							<TransactionRow
 								transaction={tx}
-								budgetColor={budgetColors.get(tx.budgetName) ?? ''}
+								budgetColor={(tx.budgetName
+									? budgetColors.get(tx.budgetName)
+									: goalColors.get(tx.goalName)) ?? ''}
 								{tags}
 								onedit={editTransaction}
 								ondelete={deleteTransaction}
@@ -329,6 +344,7 @@
 	bind:open={dialogOpen}
 	transactionId={editedId}
 	budgets={page.data.budgets ?? []}
+	goals={page.data.goals ?? []}
 	wallets={page.data.wallets ?? []}
 	{tags}
 	onsaved={invalidateAll}

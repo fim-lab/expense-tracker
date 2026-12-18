@@ -29,13 +29,14 @@ func (r *TransactionRepository) SaveTransactions(ts []domain.Transaction) ([]int
 	return ids, nil
 }
 
-// saveLocked stores a transaction and adjusts the wallet and budget balances.
-// The caller holds the write lock.
+// saveLocked stores a transaction and adjusts the wallet and budget (or goal)
+// balances. The caller holds the write lock.
 func (r *TransactionRepository) saveLocked(t domain.Transaction) int {
 	if t.ID == 0 {
 		t.ID = r.repo.nextID()
 	}
 	t.TagIDs = tagIDsOrEmpty(t.TagIDs)
+	r.adjustGoalLocked(t.GoalID, signedAmount(t))
 
 	if t.BudgetID != nil {
 		budget, ok := r.repo.budgets[*t.BudgetID]
@@ -118,24 +119,7 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 
 	dtos := make([]domain.TransactionDTO, 0, len(paginatedTxs))
 	for _, t := range paginatedTxs {
-		var budgetName string
-		if t.BudgetID != nil {
-			if budget, ok := r.repo.budgets[*t.BudgetID]; ok {
-				budgetName = budget.Name
-			}
-		}
-		wallet := r.repo.wallets[t.WalletID]
-		dtos = append(dtos, domain.TransactionDTO{
-			ID:            t.ID,
-			Date:          t.Date,
-			Description:   t.Description,
-			AmountInCents: t.AmountInCents,
-			Type:          t.Type,
-			BudgetName:    budgetName,
-			WalletName:    wallet.Name,
-			IsPending:     t.IsPending != nil && *t.IsPending,
-			TagIDs:        tagIDsOrEmpty(t.TagIDs),
-		})
+		dtos = append(dtos, r.toDTOLocked(t))
 	}
 
 	return dtos, nil
@@ -177,6 +161,10 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 			continue
 		}
 
+		if criteria.GoalID != nil && (t.GoalID == nil || *t.GoalID != *criteria.GoalID) {
+			continue
+		}
+
 		if criteria.TagID != nil && !slices.Contains(t.TagIDs, *criteria.TagID) {
 			continue
 		}
@@ -209,24 +197,7 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 
 	dtos := make([]domain.TransactionDTO, 0, len(paginatedTxs))
 	for _, t := range paginatedTxs {
-		var budgetName string
-		if t.BudgetID != nil {
-			if budget, ok := r.repo.budgets[*t.BudgetID]; ok {
-				budgetName = budget.Name
-			}
-		}
-		wallet := r.repo.wallets[t.WalletID]
-		dtos = append(dtos, domain.TransactionDTO{
-			ID:            t.ID,
-			Date:          t.Date,
-			Description:   t.Description,
-			AmountInCents: t.AmountInCents,
-			Type:          t.Type,
-			BudgetName:    budgetName,
-			WalletName:    wallet.Name,
-			IsPending:     t.IsPending != nil && *t.IsPending,
-			TagIDs:        tagIDsOrEmpty(t.TagIDs),
-		})
+		dtos = append(dtos, r.toDTOLocked(t))
 	}
 
 	return dtos, nil
@@ -265,6 +236,10 @@ func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria d
 		}
 
 		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
+			continue
+		}
+
+		if criteria.GoalID != nil && (t.GoalID == nil || *t.GoalID != *criteria.GoalID) {
 			continue
 		}
 
@@ -318,6 +293,10 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 			continue
 		}
 
+		if criteria.GoalID != nil && (t.GoalID == nil || *t.GoalID != *criteria.GoalID) {
+			continue
+		}
+
 		if criteria.TagID != nil && !slices.Contains(t.TagIDs, *criteria.TagID) {
 			continue
 		}
@@ -357,6 +336,7 @@ func (r *TransactionRepository) DeleteTransaction(id int) error {
 			r.repo.budgets[*tx.BudgetID] = budget
 		}
 	}
+	r.adjustGoalLocked(tx.GoalID, adjustment)
 
 	wallet, ok := r.repo.wallets[tx.WalletID]
 	if ok {
@@ -402,6 +382,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		wallet.BalanceCents += oldAdjustment
 		r.repo.wallets[oldT.WalletID] = wallet
 	}
+	r.adjustGoalLocked(oldT.GoalID, oldAdjustment)
 
 	t.TagIDs = tagIDsOrEmpty(t.TagIDs)
 	r.repo.transactions[t.ID] = t
@@ -421,8 +402,58 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		wallet.BalanceCents += newAdjustment
 		r.repo.wallets[t.WalletID] = wallet
 	}
+	r.adjustGoalLocked(t.GoalID, newAdjustment)
 
 	return nil
+}
+
+// adjustGoalLocked adds amount to the goal's balance, if there is a goal. The
+// caller holds the write lock.
+func (r *TransactionRepository) adjustGoalLocked(goalID *int, amount int) {
+	if goalID == nil {
+		return
+	}
+	if goal, ok := r.repo.goals[*goalID]; ok {
+		goal.BalanceCents += amount
+		r.repo.goals[*goalID] = goal
+	}
+}
+
+// signedAmount is what the transaction adds to its balances: negative for an
+// expense.
+func signedAmount(t domain.Transaction) int {
+	if t.Type == domain.Expense {
+		return -t.AmountInCents
+	}
+	return t.AmountInCents
+}
+
+// toDTO builds the list entry of a transaction. The caller holds the lock.
+func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.TransactionDTO {
+	var budgetName, goalName string
+	if t.BudgetID != nil {
+		if budget, ok := r.repo.budgets[*t.BudgetID]; ok {
+			budgetName = budget.Name
+		}
+	}
+	if t.GoalID != nil {
+		if goal, ok := r.repo.goals[*t.GoalID]; ok {
+			goalName = goal.Name
+		}
+	}
+	wallet := r.repo.wallets[t.WalletID]
+	return domain.TransactionDTO{
+		ID:            t.ID,
+		Date:          t.Date,
+		Description:   t.Description,
+		AmountInCents: t.AmountInCents,
+		Type:          t.Type,
+		BudgetName:    budgetName,
+		GoalName:      goalName,
+		WalletName:    wallet.Name,
+		IsPending:     t.IsPending != nil && *t.IsPending,
+		TagIDs:        tagIDsOrEmpty(t.TagIDs),
+	}
 }
 
 func (r *TransactionRepository) CreateTransfer(from, to domain.Transaction) error {

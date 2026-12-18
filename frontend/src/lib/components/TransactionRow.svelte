@@ -42,10 +42,10 @@
 			<time datetime={transaction.date.slice(0, 10)}
 				>{formatDay(transaction.date.slice(0, 10), 'numeric')}</time
 			>
-			{#if transaction.budgetName}
+			{#if transaction.budgetName || transaction.goalName}
 				<span class="budget">
 					<span class="dot" style:background={budgetColor || DEFAULT_BUDGET_COLOR}></span>
-					{transaction.budgetName}
+					{transaction.budgetName || transaction.goalName}
 				</span>
 			{/if}
 			{#if transaction.walletName}<span>{transaction.walletName}</span>{/if}

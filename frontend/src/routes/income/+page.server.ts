@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { Budget, Income, Wallet } from '$lib/types';
+import type { Budget, Goal, Income, Wallet } from '$lib/types';
 
 export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	const cookieHeader = cookies
@@ -17,15 +17,17 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		return res.json();
 	};
 
-	const [incomes, budgets, wallets] = await Promise.all([
+	const [incomes, budgets, goals, wallets] = await Promise.all([
 		authedApiFetch('/incomes'),
 		authedApiFetch('/budgets'),
+		authedApiFetch('/goals'),
 		authedApiFetch('/wallets')
 	]);
 
 	return {
 		incomes: (incomes ?? []) as Income[],
 		budgets: (budgets ?? []) as Budget[],
+		goals: (goals ?? []) as Goal[],
 		wallets: (wallets ?? []) as Wallet[]
 	};
 };

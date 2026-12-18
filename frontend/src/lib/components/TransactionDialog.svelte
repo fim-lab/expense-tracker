@@ -3,7 +3,8 @@
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import TagChip from '$lib/components/TagChip.svelte';
-	import type { Budget, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
+	import { budgetKey, goalKey, parseTargetKey, targetKey, type TargetKey } from '$lib/goals';
+	import type { Budget, Goal, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -11,6 +12,8 @@
 		/** The id of the transaction to edit, or null to add a new one. */
 		transactionId: number | null;
 		budgets: Budget[];
+		/** Savings goals a transaction can be booked on instead of a budget. */
+		goals?: Goal[];
 		wallets: Wallet[];
 		/** All tags of the user, offered as chips to pick from. */
 		tags?: Tag[];
@@ -18,7 +21,15 @@
 		onsaved: (isNew: boolean) => Promise<void> | void;
 	}
 
-	let { open = $bindable(), transactionId, budgets, wallets, tags = [], onsaved }: Props = $props();
+	let {
+		open = $bindable(),
+		transactionId,
+		budgets,
+		goals = [],
+		wallets,
+		tags = [],
+		onsaved
+	}: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
@@ -30,7 +41,8 @@
 	let type = $state<TransactionType>('EXPENSE');
 	let description = $state('');
 	let amount: number | null = $state(null);
-	let budgetId = $state(0);
+	/** The budget or goal, "b:<id>" / "g:<id>", or "" before one is chosen. */
+	let target: TargetKey = $state('');
 	let walletId = $state(0);
 	let tagIds: number[] = $state([]);
 	let errorMessage = $state('');
@@ -56,7 +68,7 @@
 		type = tx?.type ?? 'EXPENSE';
 		description = tx?.description ?? '';
 		amount = tx ? tx.amountInCents / 100 : null;
-		budgetId = tx?.budgetId ?? 0;
+		target = targetKey(tx?.budgetId, tx?.goalId);
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		tagIds = [...(tx?.tagIds ?? [])];
 	}
@@ -114,10 +126,11 @@
 			errorMessage = t().common.selectAccountError;
 			return;
 		}
-		if (!budgetId) {
+		if (!target) {
 			errorMessage = t().transactions.selectBudgetError;
 			return;
 		}
+		const { budgetId, goalId } = parseTargetKey(target);
 
 		const common = {
 			date: new Date(date).toISOString(),
@@ -125,6 +138,7 @@
 			amountInCents,
 			walletId,
 			budgetId,
+			goalId,
 			type,
 			// Ids of deleted tags are dropped by the backend anyway.
 			tagIds: tagIds.filter((id) => tags.some((t) => t.id === id))
@@ -190,12 +204,27 @@
 
 				<div class="grid">
 					<label>
-						{t().common.budget}
-						<select bind:value={budgetId} required>
-							<option value={0} disabled>{t().common.selectBudget}</option>
-							{#each budgetOptions as budget (budget.id)}
-								<option value={budget.id}>{budget.name}</option>
-							{/each}
+						{goals.length > 0 ? t().transactions.budgetOrGoal : t().common.budget}
+						<select bind:value={target} required>
+							<option value="" disabled>
+								{goals.length > 0 ? t().transactions.selectBudgetOrGoal : t().common.selectBudget}
+							</option>
+							{#if goals.length > 0}
+								<optgroup label={t().transfer.budgetsGroup}>
+									{#each budgetOptions as budget (budget.id)}
+										<option value={budgetKey(budget.id)}>{budget.name}</option>
+									{/each}
+								</optgroup>
+								<optgroup label={t().transfer.goalsGroup}>
+									{#each goals as goal (goal.id)}
+										<option value={goalKey(goal.id)}>{goal.name}</option>
+									{/each}
+								</optgroup>
+							{:else}
+								{#each budgetOptions as budget (budget.id)}
+									<option value={budgetKey(budget.id)}>{budget.name}</option>
+								{/each}
+							{/if}
 						</select>
 					</label>
 					<label>

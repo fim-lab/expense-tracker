@@ -12,7 +12,7 @@ func TestBudgetInsights(t *testing.T) {
 	const userID = 1
 	repos := memory.NewCleanRepositories()
 	svc := NewBudgetService(repos.BudgetRepository(), repos.TransactionRepository(), repos.IncomeRepository())
-	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository())
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
 
 	repos.WalletRepository().SaveWallet(domain.Wallet{Name: "Cash", UserID: userID})
 	wallets, _ := repos.WalletRepository().FindWalletsByUser(userID)
