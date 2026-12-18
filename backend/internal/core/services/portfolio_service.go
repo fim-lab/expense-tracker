@@ -50,16 +50,36 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 		return domain.Portfolio{}, err
 	}
 
+	taxes, err := s.tradeRepo.FindPrepaidTaxesByDepot(depotID)
+	if err != nil {
+		return domain.Portfolio{}, err
+	}
+	paidTax := paidTaxByStock(trades, taxes)
+	sort.Slice(taxes, func(i, j int) bool {
+		if !taxes[i].Date.Equal(taxes[j].Date) {
+			return taxes[i].Date.After(taxes[j].Date)
+		}
+		return taxes[i].ID > taxes[j].ID
+	})
+
 	snapshot := buildPortfolio(trades)
 	positions := snapshot.positions(depotID)
 	for i := range positions {
 		position := &positions[i]
+		position.PrepaidTaxes = []domain.PrepaidTax{}
+		for _, tax := range taxes {
+			if tax.StockID == position.StockID {
+				position.PrepaidTaxes = append(position.PrepaidTaxes, tax)
+			}
+		}
 		stock := stocksByID[position.StockID]
 		position.WKN = stock.WKN
 		position.Ticker = stock.Ticker
 		position.CurrentPriceInCents = stock.PriceInCents
 		position.CurrentValueInCents = int(math.Round(position.Quantity * float64(stock.PriceInCents)))
 		position.UnrealizedGainInCents = position.CurrentValueInCents - position.InvestedInCents
+		position.PaidTaxInCents = paidTax[position.StockID]
+		position.EstimatedTaxInCents = domain.EstimatedTaxInCents(position.UnrealizedGainInCents, position.PaidTaxInCents)
 	}
 	sort.Slice(positions, func(i, j int) bool { return positions[i].WKN < positions[j].WKN })
 
@@ -71,6 +91,8 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 	for _, position := range portfolio.Positions {
 		portfolio.InvestedInCents += position.InvestedInCents
 		portfolio.CurrentValueInCents += position.CurrentValueInCents
+		portfolio.PaidTaxInCents += position.PaidTaxInCents
+		portfolio.EstimatedTaxInCents += position.EstimatedTaxInCents
 	}
 	portfolio.UnrealizedGainInCents = portfolio.CurrentValueInCents - portfolio.InvestedInCents
 

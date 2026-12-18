@@ -63,6 +63,12 @@ func (r *DepotRepository) DeleteDepot(id int) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
 	delete(r.repo.depots, id)
+	// Mirrors ON DELETE CASCADE of prepaid_taxes.depot_id.
+	for taxID, p := range r.repo.prepaidTaxes {
+		if p.DepotID == id {
+			delete(r.repo.prepaidTaxes, taxID)
+		}
+	}
 	return nil
 }
 

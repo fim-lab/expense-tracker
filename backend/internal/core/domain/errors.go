@@ -16,6 +16,8 @@ var (
 	ErrUnauthorized               = errors.New("user not authorized")
 	ErrTransactionNotFound        = errors.New("transaction not found")
 	ErrTradeNotFound              = errors.New("trade not found")
+	ErrPrepaidTaxNotFound         = errors.New("prepaid tax not found")
+	ErrNoPosition                 = errors.New("the depot holds no shares of this stock on that date")
 	ErrUserNotFound               = errors.New("user not found")
 	ErrSessionNotFound            = errors.New("session not found")
 	ErrNotEmpty                   = errors.New("cannot delete: still contains transactions")

@@ -16,6 +16,7 @@ type tradeService struct {
 	depotService       ports.DepotService
 	transactionService ports.TransactionService
 	stockService       ports.StockService
+	now                func() time.Time
 }
 
 func NewTradeService(
@@ -29,6 +30,7 @@ func NewTradeService(
 		depotService:       depotService,
 		transactionService: transactionService,
 		stockService:       stockService,
+		now:                time.Now,
 	}
 }
 

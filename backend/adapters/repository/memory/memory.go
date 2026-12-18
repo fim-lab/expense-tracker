@@ -19,6 +19,7 @@ type inMemoryRepositories struct {
 	sessions     map[string]domain.Session
 	depots       map[int]domain.Depot
 	trades       map[int]domain.Trade
+	prepaidTaxes map[int]domain.PrepaidTax
 	bills        map[int]domain.Bill
 	incomes      map[int]domain.RecurringIncome
 	debts        map[int]domain.Debt
@@ -50,6 +51,7 @@ func NewInMemoryRepositories() *inMemoryRepositories {
 		sessions:     make(map[string]domain.Session),
 		depots:       make(map[int]domain.Depot),
 		trades:       make(map[int]domain.Trade),
+		prepaidTaxes: make(map[int]domain.PrepaidTax),
 		bills:        make(map[int]domain.Bill),
 		incomes:      make(map[int]domain.RecurringIncome),
 		debts:        make(map[int]domain.Debt),
