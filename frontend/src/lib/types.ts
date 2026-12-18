@@ -281,7 +281,23 @@ export interface Position {
 	currentPriceInCents?: number;
 	currentValueInCents?: number;
 	unrealizedGainInCents?: number;
+	/** Prepaid tax (Vorabpauschale) still credited to the shares held; sells use up their share. */
+	paidTaxInCents: number;
+	/** Tax that selling the position today would still cost, after the paid tax. */
+	estimatedTaxInCents: number;
+	/** Every prepaid tax payment on this stock in the depot, newest first. */
+	prepaidTaxes: PrepaidTax[];
 	lots: Lot[];
+}
+
+/** Tax paid on a position before any gain is realized (Vorabpauschale). */
+export interface PrepaidTax {
+	id: number;
+	depotId: number;
+	stockId: number;
+	walletTransactionId?: number | null;
+	amountInCents: number;
+	date: string;
 }
 
 export interface Portfolio {
@@ -291,6 +307,8 @@ export interface Portfolio {
 	realizedGainInCents: number;
 	currentValueInCents?: number;
 	unrealizedGainInCents?: number;
+	paidTaxInCents: number;
+	estimatedTaxInCents: number;
 	/** Null while the user has no retirement year. */
 	retirement?: RetirementEstimate | null;
 }

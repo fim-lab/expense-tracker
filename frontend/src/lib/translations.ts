@@ -1313,6 +1313,62 @@ const tree = {
 			'Ticker hinzufügen, um den aktuellen Kurs abzurufen'
 		),
 		addTicker: tr('Add ticker', 'Ticker hinzufügen'),
+		paidTax: tr('Paid tax', 'Gez. Steuer'),
+		paidTaxTitle: tr(
+			'Tax already paid on this position before selling (Vorabpauschale). Click to add a payment.',
+			'Bereits vor dem Verkauf gezahlte Steuer auf diese Position (Vorabpauschale). Klicken, um eine Zahlung zu erfassen.'
+		),
+		addPaidTax: tr(
+			(wkn: string) => `Add paid tax for ${wkn}`,
+			(wkn) => `Gezahlte Steuer für ${wkn} erfassen`
+		),
+		taxEstimate: tr('Tax est.', 'Steuer ca.'),
+		taxIfSold: tr('Tax if sold today', 'Steuer bei Verkauf heute'),
+		taxEstimateExplanation: tr(
+			"What selling today would cost in tax: 18.5 % of the gain, minus the tax already paid (Vorabpauschale). 18.5 % is roughly the capital gains tax with solidarity surcharge on an equity ETF with 30 % partial exemption (Teilfreistellung); single stocks would be about 26 %. The saver's allowance and church tax are not considered.",
+			'Was ein Verkauf heute an Steuer kosten würde: 18,5 % des Gewinns, abzüglich der bereits gezahlten Steuer (Vorabpauschale). 18,5 % entsprechen etwa der Abgeltungsteuer mit Soli auf einen Aktien-ETF mit 30 % Teilfreistellung; Einzelaktien lägen bei etwa 26 %. Sparerpauschbetrag und Kirchensteuer sind nicht berücksichtigt.'
+		),
+		prepaidTaxTitle: tr(
+			(wkn: string) => `Paid tax · ${wkn}`,
+			(wkn) => `Gezahlte Steuer · ${wkn}`
+		),
+		prepaidTaxIntro: tr(
+			'Tax paid on this position before selling it, such as the yearly Vorabpauschale. It is offset against the tax estimate.',
+			'Vor dem Verkauf auf diese Position gezahlte Steuer, etwa die jährliche Vorabpauschale. Sie wird mit der Steuerschätzung verrechnet.'
+		),
+		paidSoFar: tr('Paid so far', 'Bisher gezahlt'),
+		additionalTax: tr('Additional tax (€)', 'Zusätzliche Steuer (€)'),
+		additional: tr('Additional', 'Zusätzlich'),
+		newPaidTotal: tr('New total', 'Neue Summe'),
+		bookedOn: tr(
+			(wallet: string, budget: string) => `Booked as an expense on ${wallet}, budget ${budget}.`,
+			(wallet, budget) => `Wird als Ausgabe auf ${wallet} gebucht, Budget ${budget}.`
+		),
+		partlyUsedBySells: tr(
+			'Sells have used up the share of the payments that belonged to the shares sold.',
+			'Verkäufe haben den Anteil der Zahlungen verbraucht, der auf die verkauften Anteile entfiel.'
+		),
+		paymentHistory: tr('Payments', 'Zahlungen'),
+		taxAmountInvalid: tr(
+			'Enter an amount greater than zero.',
+			'Gib einen Betrag größer als null ein.'
+		),
+		taxSaveFailed: tr(
+			(error: string) => `Could not save the payment: ${error}`,
+			(error) => `Die Zahlung konnte nicht gespeichert werden: ${error}`
+		),
+		taxDeleteConfirm: tr(
+			'Delete this payment? Its expense is removed from the wallet as well.',
+			'Diese Zahlung löschen? Die zugehörige Ausgabe wird ebenfalls vom Konto entfernt.'
+		),
+		taxDeleteFailed: tr(
+			(error: string) => `Could not delete the payment: ${error}`,
+			(error) => `Die Zahlung konnte nicht gelöscht werden: ${error}`
+		),
+		deletePayment: tr(
+			(date: string) => `Delete payment of ${date}`,
+			(date) => `Zahlung vom ${date} löschen`
+		),
 		noPositions: tr(
 			'No shares held in this depot.',
 			'In diesem Depot werden keine Anteile gehalten.'

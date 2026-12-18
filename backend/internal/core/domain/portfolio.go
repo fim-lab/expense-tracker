@@ -24,6 +24,14 @@ type Position struct {
 	CurrentPriceInCents   int     `json:"currentPriceInCents"`
 	CurrentValueInCents   int     `json:"currentValueInCents"`
 	UnrealizedGainInCents int     `json:"unrealizedGainInCents"`
+	// PaidTaxInCents is the prepaid tax (Vorabpauschale) still credited to
+	// the shares held; sells use up their share of it.
+	PaidTaxInCents int `json:"paidTaxInCents"`
+	// EstimatedTaxInCents is what selling the position today would still
+	// cost in tax, see EstimatedTaxInCents.
+	EstimatedTaxInCents int `json:"estimatedTaxInCents"`
+	// PrepaidTaxes are the payments made on this stock in the depot.
+	PrepaidTaxes []PrepaidTax `json:"prepaidTaxes"`
 	Lots                  []Lot   `json:"lots"`
 }
 
@@ -46,6 +54,8 @@ type Portfolio struct {
 	RealizedGainInCents   int        `json:"realizedGainInCents"`
 	CurrentValueInCents   int        `json:"currentValueInCents"`
 	UnrealizedGainInCents int        `json:"unrealizedGainInCents"`
+	PaidTaxInCents        int        `json:"paidTaxInCents"`
+	EstimatedTaxInCents   int        `json:"estimatedTaxInCents"`
 	// Retirement projects the current value with the depot's contribution
 	// and growth; nil while the user has no retirement year.
 	Retirement *RetirementEstimate `json:"retirement"`

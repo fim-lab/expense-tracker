@@ -62,6 +62,11 @@ func (r *TradeRepository) CountTradesByStock(stockID int) (int, error) {
 			count++
 		}
 	}
+	for _, p := range r.repo.prepaidTaxes {
+		if p.StockID == stockID {
+			count++
+		}
+	}
 	return count, nil
 }
 
@@ -112,5 +117,59 @@ func (r *TradeRepository) DeleteAllByUser(userID int) error {
 			delete(r.repo.trades, id)
 		}
 	}
+	for id, p := range r.repo.prepaidTaxes {
+		if userDepots[p.DepotID] {
+			delete(r.repo.prepaidTaxes, id)
+		}
+	}
+	return nil
+}
+
+func (r *TradeRepository) SavePrepaidTax(p domain.PrepaidTax) (int, error) {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	if p.ID == 0 {
+		p.ID = r.repo.nextID()
+	}
+	r.repo.prepaidTaxes[p.ID] = p
+	return p.ID, nil
+}
+
+func (r *TradeRepository) GetPrepaidTaxByID(id int) (domain.PrepaidTax, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
+	p, ok := r.repo.prepaidTaxes[id]
+	if !ok {
+		return domain.PrepaidTax{}, domain.ErrPrepaidTaxNotFound
+	}
+	return p, nil
+}
+
+func (r *TradeRepository) FindPrepaidTaxesByDepot(depotID int) ([]domain.PrepaidTax, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
+	var results []domain.PrepaidTax
+	for _, p := range r.repo.prepaidTaxes {
+		if p.DepotID == depotID {
+			results = append(results, p)
+		}
+	}
+	return results, nil
+}
+
+func (r *TradeRepository) UpdatePrepaidTax(p domain.PrepaidTax) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	if _, ok := r.repo.prepaidTaxes[p.ID]; !ok {
+		return domain.ErrPrepaidTaxNotFound
+	}
+	r.repo.prepaidTaxes[p.ID] = p
+	return nil
+}
+
+func (r *TradeRepository) DeletePrepaidTax(id int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	delete(r.repo.prepaidTaxes, id)
 	return nil
 }

@@ -64,7 +64,7 @@ func (r *TradeRepository) CountTradesByDepot(depotID int) (int, error) {
 
 func (r *TradeRepository) CountTradesByStock(stockID int) (int, error) {
 	var count int
-	err := r.db.QueryRow(`SELECT COUNT(*) FROM trades WHERE stock_id = $1`, stockID).Scan(&count)
+	err := r.db.QueryRow(`SELECT (SELECT COUNT(*) FROM trades WHERE stock_id = $1) + (SELECT COUNT(*) FROM prepaid_taxes WHERE stock_id = $1)`, stockID).Scan(&count)
 	return count, err
 }
 
@@ -96,7 +96,76 @@ func (r *TradeRepository) DeleteAllTradesOfDepot(depotID int) error {
 }
 
 func (r *TradeRepository) DeleteAllByUser(userID int) error {
+	if _, err := r.db.Exec(`DELETE FROM prepaid_taxes WHERE depot_id IN (SELECT id FROM depots WHERE user_id = $1)`, userID); err != nil {
+		return err
+	}
 	query := `DELETE FROM trades WHERE depot_id IN (SELECT id FROM depots WHERE user_id = $1)`
 	_, err := r.db.Exec(query, userID)
+	return err
+}
+
+const prepaidTaxColumns = `id, depot_id, stock_id, wallet_transaction_id, amount_in_cents, date`
+
+func scanPrepaidTax(row interface{ Scan(...any) error }) (domain.PrepaidTax, error) {
+	var p domain.PrepaidTax
+	err := row.Scan(&p.ID, &p.DepotID, &p.StockID, &p.WalletTransactionID, &p.AmountInCents, &p.Date)
+	if err == nil {
+		p.Date = domain.CalendarDate(p.Date.Year(), p.Date.Month(), p.Date.Day())
+	}
+	return p, err
+}
+
+func (r *TradeRepository) SavePrepaidTax(p domain.PrepaidTax) (int, error) {
+	var id int
+	err := r.db.QueryRow(`INSERT INTO prepaid_taxes (depot_id, stock_id, wallet_transaction_id, amount_in_cents, date)
+	          VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		p.DepotID, p.StockID, p.WalletTransactionID, p.AmountInCents, assetDateParam(p.Date)).Scan(&id)
+	return id, err
+}
+
+func (r *TradeRepository) GetPrepaidTaxByID(id int) (domain.PrepaidTax, error) {
+	p, err := scanPrepaidTax(r.db.QueryRow(`SELECT `+prepaidTaxColumns+` FROM prepaid_taxes WHERE id = $1`, id))
+	if err == sql.ErrNoRows {
+		return domain.PrepaidTax{}, domain.ErrPrepaidTaxNotFound
+	}
+	return p, err
+}
+
+func (r *TradeRepository) FindPrepaidTaxesByDepot(depotID int) ([]domain.PrepaidTax, error) {
+	rows, err := r.db.Query(`SELECT `+prepaidTaxColumns+` FROM prepaid_taxes WHERE depot_id = $1 ORDER BY date, id`, depotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var taxes []domain.PrepaidTax
+	for rows.Next() {
+		p, err := scanPrepaidTax(rows)
+		if err != nil {
+			return nil, err
+		}
+		taxes = append(taxes, p)
+	}
+	return taxes, rows.Err()
+}
+
+func (r *TradeRepository) UpdatePrepaidTax(p domain.PrepaidTax) error {
+	res, err := r.db.Exec(`UPDATE prepaid_taxes SET depot_id = $1, stock_id = $2, wallet_transaction_id = $3, amount_in_cents = $4, date = $5 WHERE id = $6`,
+		p.DepotID, p.StockID, p.WalletTransactionID, p.AmountInCents, assetDateParam(p.Date), p.ID)
+	if err != nil {
+		return err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return domain.ErrPrepaidTaxNotFound
+	}
+	return nil
+}
+
+func (r *TradeRepository) DeletePrepaidTax(id int) error {
+	_, err := r.db.Exec(`DELETE FROM prepaid_taxes WHERE id = $1`, id)
 	return err
 }

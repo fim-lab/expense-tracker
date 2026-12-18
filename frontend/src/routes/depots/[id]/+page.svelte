@@ -6,6 +6,7 @@
 	import Pagination from '$lib/components/Pagination.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import StockEditorRow from '$lib/components/StockEditorRow.svelte';
+	import PrepaidTaxDialog from '$lib/components/PrepaidTaxDialog.svelte';
 	import { formatDay } from '$lib/recurrence';
 	import { formatCurrency, formatPercent } from '$lib/utils';
 	import type { Lot, Position, Stock, TradeDTO, TradeType } from '$lib/types';
@@ -120,6 +121,20 @@
 		});
 		return refresh.ok ? '' : t().depot.priceNotFetched(ticker);
 	}
+	// The dialog follows the position by stock, so it shows the new paid
+	// total after a reload instead of the object it was opened with.
+	let taxDialogOpen = $state(false);
+	let taxStockId = $state<number | null>(null);
+	const taxPosition = $derived(
+		(data.portfolio.positions.find((p: Position) => p.stockId === taxStockId) ??
+			null) as Position | null
+	);
+
+	function openTaxDialog(stockId: number) {
+		taxStockId = stockId;
+		taxDialogOpen = true;
+	}
+
 	let expandedWKNs = $state<string[]>([]);
 
 	function isExpanded(wknToCheck: string) {
@@ -234,6 +249,17 @@
 			<span class="total-amount">{formatCurrency(retirement.monthlyIncomeInCents)}</span>
 		</div>
 	{/if}
+	{#if hasPositions}
+		<div class="total estimate">
+			<span class="total-label">
+				{t().depot.taxIfSold}
+				<span class="info" data-tooltip={t().depot.taxEstimateExplanation} data-placement="left"
+					>ⓘ</span
+				>
+			</span>
+			<span class="total-amount">{formatCurrency(data.portfolio.estimatedTaxInCents)}</span>
+		</div>
+	{/if}
 </div>
 
 <article>
@@ -315,6 +341,15 @@
 						<th class="num">{t().depot.invested}</th>
 						<th class="num">{t().depot.value}</th>
 						<th class="num">+/-</th>
+						<th class="num" title={t().depot.paidTaxTitle}>{t().depot.paidTax}</th>
+						<th class="num">
+							{t().depot.taxEstimate}
+							<span
+								class="info"
+								data-tooltip={t().depot.taxEstimateExplanation}
+								data-placement="left">ⓘ</span
+							>
+						</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -356,11 +391,24 @@
 							>
 								{formatCurrency(position.unrealizedGainInCents ?? 0)}
 							</td>
+							<td class="num">
+								<button
+									type="button"
+									class="paid-tax"
+									aria-label={t().depot.addPaidTax(position.wkn)}
+									title={t().depot.paidTaxTitle}
+									onclick={() => openTaxDialog(position.stockId)}
+								>
+									{formatCurrency(position.paidTaxInCents)}
+									<span class="plus" aria-hidden="true">+</span>
+								</button>
+							</td>
+							<td class="num">{formatCurrency(position.estimatedTaxInCents)}</td>
 						</tr>
 						{#if stock && editingStockId === stock.id}
 							<StockEditorRow
 								{stock}
-								colspan={6}
+								colspan={8}
 								onclose={() => (editingStockId = null)}
 								onchanged={handleStockChanged}
 							/>
@@ -374,6 +422,8 @@
 									<td class="num">{formatCurrency(lot.remainingCostInCents)}</td>
 									<td></td>
 									<td></td>
+									<td></td>
+									<td></td>
 								</tr>
 							{/each}
 						{/if}
@@ -385,6 +435,15 @@
 		<p>{t().depot.noPositions}</p>
 	{/if}
 </article>
+
+<PrepaidTaxDialog
+	bind:open={taxDialogOpen}
+	depotId={data.depot.id}
+	position={taxPosition}
+	walletName={data.wallet?.name ?? ''}
+	budgetName={data.budget?.name ?? ''}
+	onchanged={invalidateAll}
+/>
 
 <article>
 	<header class="toolbar">
@@ -689,6 +748,33 @@
 	.num {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
+	}
+
+	/* The paid tax opens the dialog to add a payment; the plus says so. */
+	.paid-tax {
+		width: auto;
+		margin: 0;
+		padding: 0.0625rem 0.375rem;
+		border: 1px dashed transparent;
+		border-radius: var(--pico-border-radius);
+		background: none;
+		color: inherit;
+		font-size: inherit;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.paid-tax .plus {
+		margin-left: 0.25rem;
+		color: var(--pico-muted-color);
+	}
+
+	.paid-tax:hover {
+		border-color: var(--pico-primary);
+		color: var(--pico-primary);
+	}
+
+	.paid-tax:hover .plus {
+		color: var(--pico-primary);
 	}
 
 	.toggle {

@@ -100,6 +100,11 @@ type TradeService interface {
 	CreateTrade(userID int, t domain.Trade) (domain.Trade, error)
 	UpdateTrade(userID int, t domain.Trade) error
 	DeleteTrade(userID int, id int) error
+	// CreatePrepaidTax records tax paid ahead on a position (Vorabpauschale)
+	// and books it as an expense on the depot's wallet and budget.
+	CreatePrepaidTax(userID int, p domain.PrepaidTax) (domain.PrepaidTax, error)
+	// DeletePrepaidTax removes the payment and its expense.
+	DeletePrepaidTax(userID int, id int) error
 }
 
 type PortfolioService interface {
@@ -314,6 +319,13 @@ type TradeRepository interface {
 	UpdateTrade(t domain.Trade) error
 	DeleteTrade(id int) error
 	DeleteAllTradesOfDepot(depotID int) error
+	// Prepaid taxes belong to a depot like its trades; DeleteAllByUser and
+	// CountTradesByStock include them.
+	SavePrepaidTax(p domain.PrepaidTax) (int, error)
+	GetPrepaidTaxByID(id int) (domain.PrepaidTax, error)
+	FindPrepaidTaxesByDepot(depotID int) ([]domain.PrepaidTax, error)
+	UpdatePrepaidTax(p domain.PrepaidTax) error
+	DeletePrepaidTax(id int) error
 	DeleteAllByUser(userID int) error
 }
 
