@@ -60,31 +60,11 @@
 			(!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
 	}
 
-	/** Gives the system bars (theme-color) Pico's page background; same values as in app.html. */
-	function syncThemeColor() {
-		document
-			.querySelector('meta[name="theme-color"]')
-			?.setAttribute('content', isDarkMode ? '#13171f' : '#ffffff');
-	}
-
-	// Without a stored choice the theme follows the system, so the bars must too.
-	onMount(() => {
-		const query = window.matchMedia('(prefers-color-scheme: dark)');
-		const onChange = () => {
-			if (document.documentElement.hasAttribute('data-theme')) return;
-			isDarkMode = query.matches;
-			syncThemeColor();
-		};
-		query.addEventListener('change', onChange);
-		return () => query.removeEventListener('change', onChange);
-	});
-
 	function toggleTheme() {
 		isDarkMode = !isDarkMode;
 		const theme = isDarkMode ? 'dark' : 'light';
 		document.documentElement.setAttribute('data-theme', theme);
 		localStorage.setItem('theme', theme);
-		syncThemeColor();
 	}
 
 	// Mobile only: on desktop the sidebar is always visible and this flag is ignored by the CSS.
