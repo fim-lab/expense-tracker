@@ -1,4 +1,7 @@
 <script lang="ts">
+	import '@picocss/pico/css/pico.min.css';
+	import '@picocss/pico/css/pico.colors.min.css';
+	import '../app.css';
 	import { page } from '$app/state';
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';

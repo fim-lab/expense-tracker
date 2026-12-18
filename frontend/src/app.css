@@ -1,0 +1,4 @@
+/* Imported after Pico in +layout.svelte, so these win over its defaults. */
+:root {
+	--pico-form-element-spacing-vertical: 0.2rem;
+}
