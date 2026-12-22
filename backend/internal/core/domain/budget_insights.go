@@ -7,8 +7,8 @@ type BudgetInsights struct {
 	TransactionCount int `json:"transactionCount"`
 	// TotalSpentInCents is the sum of all expenses, as a positive number.
 	TotalSpentInCents int `json:"totalSpentInCents"`
-	// AveragePerMonthInCents spreads TotalSpentInCents over the months from
-	// FirstMonth up to the current month.
+	// AveragePerMonthInCents is the average spending of Months, leaving out
+	// those before FirstMonth.
 	AveragePerMonthInCents int `json:"averagePerMonthInCents"`
 	// FirstMonth is the month ("2006-01") of the oldest transaction, nil when
 	// there is none.

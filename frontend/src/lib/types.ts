@@ -64,6 +64,7 @@ export interface BudgetInsights {
 	transactionCount: number;
 	/** Sum of all expenses, positive. */
 	totalSpentInCents: number;
+	/** Average of `months`, leaving out those before `firstMonth`. */
 	averagePerMonthInCents: number;
 	/** "2026-03": month of the oldest transaction, null when there is none. */
 	firstMonth: string | null;

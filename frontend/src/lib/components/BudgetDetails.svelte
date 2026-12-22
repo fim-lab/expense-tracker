@@ -65,6 +65,14 @@
 	// Hide the previous budget's numbers while the next ones load.
 	const current = $derived(insights?.budgetId === budget.id ? insights : null);
 
+	// The average starts at the first transaction or the oldest charted month,
+	// whichever is later ("2026-03" strings sort chronologically).
+	const averageSince = $derived.by(() => {
+		if (!current?.firstMonth) return null;
+		const oldest = current.months[0].month;
+		return current.firstMonth > oldest ? current.firstMonth : oldest;
+	});
+
 	function formatMonth(month: string): string {
 		const [y, m] = month.split('-').map(Number);
 		return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(locale(), {
@@ -157,18 +165,14 @@
 			</div>
 			<div
 				class="tile"
-				title={current?.firstMonth
-					? t().budgets.averageTitle(formatMonth(current.firstMonth))
-					: undefined}
+				title={averageSince ? t().budgets.averageTitle(formatMonth(averageSince)) : undefined}
 			>
 				<span class="tile-value">
 					{current ? formatCurrency(current.averagePerMonthInCents) : '–'}
 				</span>
 				<span class="tile-label">
 					{t().budgets.averagePerMonth}
-					{#if current?.firstMonth}<br /><small
-							>{t().budgets.since(formatMonth(current.firstMonth))}</small
-						>{/if}
+					{#if averageSince}<br /><small>{t().budgets.since(formatMonth(averageSince))}</small>{/if}
 				</span>
 			</div>
 		</div>
