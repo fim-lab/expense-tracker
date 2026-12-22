@@ -48,7 +48,8 @@ type BudgetService interface {
 	ReorderBudgets(userID int, budgetIDs []int) error
 	RecalculateBudgetBalances(userID int) ([]domain.Budget, error)
 	// GetBudgetInsights covers the budget and all its sub-budgets; months is
-	// how many months, the current one included, the monthly breakdown has.
+	// how many months, the current one included, the monthly breakdown has
+	// and the average looks back at most.
 	GetBudgetInsights(userID, id int, now time.Time, months int) (domain.BudgetInsights, error)
 }
 

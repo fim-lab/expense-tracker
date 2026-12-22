@@ -403,6 +403,7 @@ func (s *budgetService) GetBudgetInsights(userID, id int, now time.Time, months 
 	}
 
 	currentMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	averagedMonths := 0
 
 	// The search sorts newest first, so the last page of size one is the oldest.
 	if insights.TransactionCount > 0 {
@@ -416,14 +417,13 @@ func (s *budgetService) GetBudgetInsights(userID, id int, now time.Time, months 
 			firstMonth := time.Date(first[0].Date.Year(), first[0].Date.Month(), 1, 0, 0, 0, 0, time.UTC)
 			label := firstMonth.Format("2006-01")
 			insights.FirstMonth = &label
+			// Not positive when there are only future-dated transactions.
 			span := (currentMonth.Year()-firstMonth.Year())*12 + int(currentMonth.Month()-firstMonth.Month()) + 1
-			if span < 1 {
-				span = 1 // only future-dated transactions
-			}
-			insights.AveragePerMonthInCents = insights.TotalSpentInCents / span
+			averagedMonths = min(span, months)
 		}
 	}
 
+	spentInMonths := 0
 	for i := months - 1; i >= 0; i-- {
 		from := currentMonth.AddDate(0, -i, 0)
 		// Transaction dates are pinned to 12:00 UTC, so end the month on its
@@ -436,6 +436,10 @@ func (s *budgetService) GetBudgetInsights(userID, id int, now time.Time, months 
 			return domain.BudgetInsights{}, err
 		}
 		insights.Months = append(insights.Months, domain.BudgetMonth{Month: from.Format("2006-01"), SpentInCents: -sum})
+		spentInMonths -= sum
+	}
+	if averagedMonths > 0 {
+		insights.AveragePerMonthInCents = spentInMonths / averagedMonths
 	}
 
 	return insights, nil

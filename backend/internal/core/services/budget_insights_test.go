@@ -95,6 +95,20 @@ func TestBudgetInsights(t *testing.T) {
 		}
 	})
 
+	t.Run("The average covers only the requested months", func(t *testing.T) {
+		got, err := svc.GetBudgetInsights(userID, parent, now, 2)
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		// October is older than the two months, but still part of the total.
+		if got.AveragePerMonthInCents != 50000 {
+			t.Errorf("expected average 50000, got %d", got.AveragePerMonthInCents)
+		}
+		if got.TotalSpentInCents != 101500 || got.FirstMonth == nil || *got.FirstMonth != "2026-10" {
+			t.Errorf("expected the total and first month to cover everything, got %+v", got)
+		}
+	})
+
 	t.Run("Empty budget", func(t *testing.T) {
 		svc.CreateBudget(userID, domain.Budget{Name: "Empty", LimitCents: 100})
 		got, err := svc.GetBudgetInsights(userID, id("Empty"), now, 6)

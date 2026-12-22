@@ -315,7 +315,7 @@ func (h *BudgetHandler) UpdateBudget(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetBudgetInsights serves the detail panel of the budgets page: counts and
-// totals over the budget and its sub-budgets plus the last six months.
+// totals over the budget and its sub-budgets plus the last twelve months.
 func (h *BudgetHandler) GetBudgetInsights(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value("userID").(int)
 	if !ok {
@@ -329,7 +329,7 @@ func (h *BudgetHandler) GetBudgetInsights(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	insights, err := h.service.GetBudgetInsights(userID, id, time.Now(), 6)
+	insights, err := h.service.GetBudgetInsights(userID, id, time.Now(), 12)
 	if err != nil {
 		log.Printf("Error fetching insights for budget %d for user %d: %v", id, userID, err)
 		switch err {

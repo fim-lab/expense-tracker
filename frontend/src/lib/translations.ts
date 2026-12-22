@@ -744,15 +744,15 @@ const tree = {
 		),
 		totalSpent: tr('Total spent', 'Insgesamt ausgegeben'),
 		averageTitle: tr(
-			(month: string) => `Total spent spread over the months since ${month}`,
-			(month) => `Gesamtausgaben verteilt auf die Monate seit ${month}`
+			(month: string) => `Average spending of the months since ${month}, at most the last 12`,
+			(month) => `Durchschnittliche Ausgaben der Monate seit ${month}, höchstens der letzten 12`
 		),
 		averagePerMonth: tr('Average per month', 'Durchschnitt pro Monat'),
 		since: tr(
 			(month: string) => `since ${month}`,
 			(month) => `seit ${month}`
 		),
-		lastMonths: tr('Last 6 months', 'Letzte 6 Monate'),
+		lastMonths: tr('Last 12 months', 'Letzte 12 Monate'),
 		recent: tr('Recent transactions', 'Letzte Buchungen'),
 		viewAll: tr('View all transactions', 'Alle Buchungen anzeigen'),
 		noTransactions: tr(
