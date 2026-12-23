@@ -7,7 +7,9 @@
 	import AccountRow from '$lib/components/AccountRow.svelte';
 	import BudgetRow from '$lib/components/BudgetRow.svelte';
 	import DashboardPanel from '$lib/components/DashboardPanel.svelte';
+	import { toLines } from '$lib/transactionLines';
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
+	import TransactionGroupRow from '$lib/components/TransactionGroupRow.svelte';
 	import TransactionRow from '$lib/components/TransactionRow.svelte';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
@@ -236,16 +238,16 @@
 			>
 				{#if transactions.length > 0}
 					<ul class="list">
-						{#each transactions as tx (tx.id)}
-							<TransactionRow
-								transaction={tx}
-								budgetColor={(tx.budgetName
-									? budgetColors.get(tx.budgetName)
-									: goalColors.get(tx.goalName)) ?? ''}
-								{tags}
-								onedit={editTransaction}
-								ondelete={deleteTransaction}
-							/>
+						{#each toLines(transactions) as line (line.key)}
+							{#if line.transactions.length > 1}
+								<TransactionGroupRow transactions={line.transactions}>
+									{#each line.transactions as tx (tx.id)}
+										{@render transactionRow(tx)}
+									{/each}
+								</TransactionGroupRow>
+							{:else}
+								{@render transactionRow(line.transactions[0])}
+							{/if}
 						{/each}
 					</ul>
 				{:else}
@@ -357,6 +359,17 @@
 		</div>
 	</div>
 </div>
+
+{#snippet transactionRow(tx: TransactionDTO)}
+	<TransactionRow
+		transaction={tx}
+		budgetColor={(tx.budgetName ? budgetColors.get(tx.budgetName) : goalColors.get(tx.goalName)) ??
+			''}
+		{tags}
+		onedit={editTransaction}
+		ondelete={deleteTransaction}
+	/>
+{/snippet}
 
 <TransactionDialog
 	bind:open={dialogOpen}

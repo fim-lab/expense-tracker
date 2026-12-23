@@ -42,6 +42,8 @@ export interface TransactionDTO {
 	walletName: string;
 	isPending: boolean;
 	tagIds: number[];
+	/** Shared by the transactions a grouped search shows as one line, else null. */
+	groupId: number | null;
 }
 
 /** A coloured label for transactions. */
@@ -77,7 +79,10 @@ export interface BudgetInsights {
 
 export interface PaginatedTransactions {
 	transactions: TransactionDTO[];
+	/** Number of transactions. */
 	total: number;
+	/** What the pages are made of: fewer than total when the search is grouped. */
+	lines: number;
 	sumInCents: number;
 	page: number;
 	pageSize: number;

@@ -143,6 +143,8 @@ func (h *TransactionHandler) SearchTransactions(w http.ResponseWriter, r *http.R
 		}
 	}
 
+	criteria.Grouped = query.Get("grouped") == "true"
+
 	result, err := h.service.Search(userID, criteria)
 	if err != nil {
 		http.Error(w, "Failed to search transactions", http.StatusInternalServerError)

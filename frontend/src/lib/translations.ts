@@ -641,6 +641,14 @@ const tree = {
 			(name: string) => `Select ${name}`,
 			(name) => `${name} auswählen`
 		),
+		expand: tr(
+			(name: string) => `Show the transactions of ${name}`,
+			(name) => `Buchungen von ${name} anzeigen`
+		),
+		collapse: tr(
+			(name: string) => `Hide the transactions of ${name}`,
+			(name) => `Buchungen von ${name} ausblenden`
+		),
 		pending: tr('pending', 'ausstehend'),
 		none: tr('No transactions found.', 'Keine Buchungen gefunden.'),
 		noTagsBefore: tr('No tags yet:', 'Noch keine Tags:'),

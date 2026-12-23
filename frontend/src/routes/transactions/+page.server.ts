@@ -28,6 +28,8 @@ export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
 
 	const params = new URLSearchParams(url.searchParams);
 	params.set('pageSize', String(pageSize));
+	// A salary split across budgets takes one line of the page.
+	params.set('grouped', 'true');
 
 	const [wallets, budgets, goals, tags, result] = await Promise.all([
 		authedApiFetch('/wallets'),
@@ -44,6 +46,7 @@ export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
 		tags: (tags ?? []) as TagDTO[],
 		transactions: result?.transactions ?? [],
 		total: result?.total ?? 0,
+		lines: result?.lines ?? 0,
 		sumInCents: result?.sumInCents ?? 0,
 		page: result?.page ?? 1,
 		pageSize,

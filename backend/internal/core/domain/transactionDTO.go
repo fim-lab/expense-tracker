@@ -13,6 +13,10 @@ type TransactionDTO struct {
 	WalletName    string          `json:"walletName"`
 	IsPending     bool            `json:"isPending"`
 	TagIDs        []int           `json:"tagIds"`
+	// GroupID is shared by the transactions a grouped search shows as one line
+	// (see TransactionSearchCriteria.Grouped); nil for a line of its own. It is
+	// derived on read and only identifies the group within one result.
+	GroupID *int `json:"groupId"`
 }
 
 type TransactionSearchCriteria struct {
@@ -29,6 +33,11 @@ type TransactionSearchCriteria struct {
 	Type      *TransactionType
 	Page      int
 	PageSize  int
+	// Grouped pages by line instead of by transaction: incomes with the same
+	// date, description and wallet, such as the shares of a salary, form one
+	// line and are never split across pages. A page then holds PageSize lines,
+	// which can be more transactions.
+	Grouped bool
 }
 
 // BudgetFilter is the set of budget ids a transaction must be booked on, or
@@ -45,10 +54,13 @@ func (c TransactionSearchCriteria) BudgetFilter() []int {
 
 type PaginatedTransactions struct {
 	Transactions []TransactionDTO `json:"transactions"`
-	Total        int              `json:"total"`
-	SumInCents   int              `json:"sumInCents"`
-	Page         int              `json:"page"`
-	PageSize     int              `json:"pageSize"`
+	// Total counts transactions, Lines what the pages are made of: the same,
+	// unless the search is grouped.
+	Total      int `json:"total"`
+	Lines      int `json:"lines"`
+	SumInCents int `json:"sumInCents"`
+	Page       int `json:"page"`
+	PageSize   int `json:"pageSize"`
 }
 
 type ImportTransaction struct {

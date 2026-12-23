@@ -111,6 +111,10 @@ A goal (`domain/goal.go`, UI "Sparziele") is an envelope like a budget: money is
 
 A tag (`domain/tag.go`) is a name plus a `#rrggbb` color, unique per user ignoring case. Transactions refer to tags by id: `Transaction.TagIDs` (and `TransactionDTO.TagIDs`) live in the `transactions.tags` JSONB column as a list like `[3, 7]`; there is no join table. `UpdateTransaction` keeps the tags when `tagIds` is left out (nil) and clears them for `[]`. `TagRepository.DeleteTag` also strips the id from every transaction (both adapters). `POST /api/transactions/tag` (`{tagId, transactionIds, assign}`) adds a tag to, or removes it from, many transactions at once; `GET /api/transactions/search?tag_id=` filters by tag. Existing databases are migrated from the old free-text tags by `backend/scripts/migrate_tags.sql`.
 
+### Grouped transaction search
+
+Earning an income books one transaction per share. `GET /api/transactions/search?grouped=true` (transactions page, dashboard) pages by *line* instead of by transaction: incomes with the same date, description and wallet are one line, never split across pages, and share a `TransactionDTO.GroupID` that is derived on read (nil for single lines). `PaginatedTransactions.Lines` drives the page count, `Total` still counts transactions. The grouping rule lives in **both** transaction adapters (`lineKey`); the frontend only collapses equal `groupId`s (`lib/transactionLines.ts`). Budget insights rely on the ungrouped search.
+
 ### Conventions
 
 - All money is integer cents (`*InCents`, `*Cents`); share quantities are `float64` and are compared through `quantityEpsilon`/`clampQuantity` in `fifo.go`, never with `== 0` or `> 0`.
