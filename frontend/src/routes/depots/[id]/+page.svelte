@@ -249,17 +249,6 @@
 			<span class="total-amount">{formatCurrency(retirement.monthlyIncomeInCents)}</span>
 		</div>
 	{/if}
-	{#if hasPositions}
-		<div class="total estimate">
-			<span class="total-label">
-				{t().depot.taxIfSold}
-				<span class="info" data-tooltip={t().depot.taxEstimateExplanation} data-placement="left"
-					>ⓘ</span
-				>
-			</span>
-			<span class="total-amount">{formatCurrency(data.portfolio.estimatedTaxInCents)}</span>
-		</div>
-	{/if}
 </div>
 
 <article>

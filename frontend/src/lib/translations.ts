@@ -1331,7 +1331,6 @@ const tree = {
 			(wkn) => `Gezahlte Steuer für ${wkn} erfassen`
 		),
 		taxEstimate: tr('Tax est.', 'Steuer ca.'),
-		taxIfSold: tr('Tax if sold today', 'Steuer bei Verkauf heute'),
 		taxEstimateExplanation: tr(
 			"What selling today would cost in tax: 18.5 % of the gain, minus the tax already paid (Vorabpauschale). 18.5 % is roughly the capital gains tax with solidarity surcharge on an equity ETF with 30 % partial exemption (Teilfreistellung); single stocks would be about 26 %. The saver's allowance and church tax are not considered.",
 			'Was ein Verkauf heute an Steuer kosten würde: 18,5 % des Gewinns, abzüglich der bereits gezahlten Steuer (Vorabpauschale). 18,5 % entsprechen etwa der Abgeltungsteuer mit Soli auf einen Aktien-ETF mit 30 % Teilfreistellung; Einzelaktien lägen bei etwa 26 %. Sparerpauschbetrag und Kirchensteuer sind nicht berücksichtigt.'
