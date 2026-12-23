@@ -256,14 +256,9 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 	return txs, nil
 }
 
-func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.TransactionSearchCriteria) ([]domain.TransactionDTO, error) {
-	query := `
-		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags
-		FROM transactions t
-		LEFT JOIN budgets b ON t.budget_id = b.id
-		LEFT JOIN goals g ON t.goal_id = g.id
-		LEFT JOIN wallets w ON t.wallet_id = w.id
-	`
+// searchCondition is the WHERE clause (on transactions t) of a search, with its
+// arguments.
+func searchCondition(userID int, criteria domain.TransactionSearchCriteria) (string, []interface{}) {
 	whereClause := " WHERE t.user_id = $1"
 	args := []interface{}{userID}
 	argID := 2
@@ -311,10 +306,48 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		argID++
 	}
 
-	query += whereClause
-	query += " ORDER BY t.date DESC, t.id DESC"
-	query += fmt.Sprintf(" LIMIT $%d OFFSET $%d", argID, argID+1)
-	args = append(args, criteria.PageSize, (criteria.Page-1)*criteria.PageSize)
+	return whereClause, args
+}
+
+// lineKey is what the transactions (t) on one line of a grouped search have in
+// common. Everything but an income is a line of its own.
+const lineKey = `CASE WHEN t.type = 'INCOME' THEN 0 ELSE t.id END, t.date, t.description, t.wallet_id`
+
+func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.TransactionSearchCriteria) ([]domain.TransactionDTO, error) {
+	where, args := searchCondition(userID, criteria)
+	first := (criteria.Page - 1) * criteria.PageSize
+	n := len(args)
+
+	columns := `t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags`
+	joins := `
+		LEFT JOIN budgets b ON t.budget_id = b.id
+		LEFT JOIN goals g ON t.goal_id = g.id
+		LEFT JOIN wallets w ON t.wallet_id = w.id`
+
+	var query string
+	if criteria.Grouped {
+		// A line is identified by its newest transaction, which also gives it
+		// its place among the lines of the same day.
+		query = `
+		SELECT ` + columns + `, CASE WHEN l.size > 1 THEN l.group_id END
+		FROM (
+			SELECT m.id, m.group_id, m.size, DENSE_RANK() OVER (ORDER BY m.date DESC, m.group_id DESC) AS line
+			FROM (
+				SELECT t.id, t.date,
+					MAX(t.id) OVER (PARTITION BY ` + lineKey + `) AS group_id,
+					COUNT(*) OVER (PARTITION BY ` + lineKey + `) AS size
+				FROM transactions t` + where + `
+			) m
+		) l
+		JOIN transactions t ON t.id = l.id` + joins + fmt.Sprintf(`
+		WHERE l.line > $%d AND l.line <= $%d
+		ORDER BY l.line, t.id DESC`, n+1, n+2)
+		args = append(args, first, first+criteria.PageSize)
+	} else {
+		query = `SELECT ` + columns + `, NULL::int FROM transactions t` + joins + where +
+			fmt.Sprintf(" ORDER BY t.date DESC, t.id DESC LIMIT $%d OFFSET $%d", n+1, n+2)
+		args = append(args, criteria.PageSize, first)
+	}
 
 	rows, err := r.db.Query(query, args...)
 	if err != nil {
@@ -329,7 +362,7 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		var nullWalletName sql.NullString
 		var isPending *bool
 		var tags []byte
-		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags)
+		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags, &t.GroupID)
 		if err != nil {
 			return nil, err
 		}
@@ -352,119 +385,26 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 }
 
 func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria domain.TransactionSearchCriteria) (int, error) {
-	query := `SELECT COUNT(t.id) FROM transactions t`
-	whereClause := " WHERE t.user_id = $1"
-	args := []interface{}{userID}
-	argID := 2
+	where, args := searchCondition(userID, criteria)
+	var count int
+	err := r.db.QueryRow(`SELECT COUNT(t.id) FROM transactions t`+where, args...).Scan(&count)
+	return count, err
+}
 
-	if criteria.SearchTerm != nil && *criteria.SearchTerm != "" {
-		whereClause += " AND " + domain.ParseSearchQuery(*criteria.SearchTerm).SQLCondition("t.description", &args, &argID)
-	}
-	if criteria.FromDate != nil {
-		whereClause += fmt.Sprintf(" AND t.date >= $%d", argID)
-		args = append(args, *criteria.FromDate)
-		argID++
-	}
-	if criteria.UntilDate != nil {
-		whereClause += fmt.Sprintf(" AND t.date <= $%d", argID)
-		args = append(args, *criteria.UntilDate)
-		argID++
-	}
-	if ids := criteria.BudgetFilter(); ids != nil {
-		placeholders := make([]string, len(ids))
-		for i, id := range ids {
-			placeholders[i] = fmt.Sprintf("$%d", argID)
-			args = append(args, id)
-			argID++
-		}
-		whereClause += " AND t.budget_id IN (" + strings.Join(placeholders, ", ") + ")"
-	}
-	if criteria.WalletID != nil {
-		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)
-		args = append(args, *criteria.WalletID)
-		argID++
-	}
-	if criteria.GoalID != nil {
-		whereClause += fmt.Sprintf(" AND t.goal_id = $%d", argID)
-		args = append(args, *criteria.GoalID)
-		argID++
-	}
-	if criteria.TagID != nil {
-		whereClause += fmt.Sprintf(" AND t.tags @> jsonb_build_array($%d::int)", argID)
-		args = append(args, *criteria.TagID)
-		argID++
-	}
-	if criteria.Type != nil {
-		whereClause += fmt.Sprintf(" AND t.type = $%d", argID)
-		args = append(args, *criteria.Type)
-		argID++
-	}
-
-	query += whereClause
+func (r *TransactionRepository) CountSearchedLines(userID int, criteria domain.TransactionSearchCriteria) (int, error) {
+	where, args := searchCondition(userID, criteria)
+	query := `SELECT COUNT(*) FROM (SELECT 1 FROM transactions t` + where + ` GROUP BY ` + lineKey + `) lines`
 	var count int
 	err := r.db.QueryRow(query, args...).Scan(&count)
-	if err != nil {
-		return 0, err
-	}
-	return count, nil
+	return count, err
 }
 
 func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criteria domain.TransactionSearchCriteria) (int, error) {
 	query := `SELECT COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN -t.amount_in_cents ELSE t.amount_in_cents END), 0) FROM transactions t`
-	whereClause := " WHERE t.user_id = $1"
-	args := []interface{}{userID}
-	argID := 2
-
-	if criteria.SearchTerm != nil && *criteria.SearchTerm != "" {
-		whereClause += " AND " + domain.ParseSearchQuery(*criteria.SearchTerm).SQLCondition("t.description", &args, &argID)
-	}
-	if criteria.FromDate != nil {
-		whereClause += fmt.Sprintf(" AND t.date >= $%d", argID)
-		args = append(args, *criteria.FromDate)
-		argID++
-	}
-	if criteria.UntilDate != nil {
-		whereClause += fmt.Sprintf(" AND t.date <= $%d", argID)
-		args = append(args, *criteria.UntilDate)
-		argID++
-	}
-	if ids := criteria.BudgetFilter(); ids != nil {
-		placeholders := make([]string, len(ids))
-		for i, id := range ids {
-			placeholders[i] = fmt.Sprintf("$%d", argID)
-			args = append(args, id)
-			argID++
-		}
-		whereClause += " AND t.budget_id IN (" + strings.Join(placeholders, ", ") + ")"
-	}
-	if criteria.WalletID != nil {
-		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)
-		args = append(args, *criteria.WalletID)
-		argID++
-	}
-	if criteria.GoalID != nil {
-		whereClause += fmt.Sprintf(" AND t.goal_id = $%d", argID)
-		args = append(args, *criteria.GoalID)
-		argID++
-	}
-	if criteria.TagID != nil {
-		whereClause += fmt.Sprintf(" AND t.tags @> jsonb_build_array($%d::int)", argID)
-		args = append(args, *criteria.TagID)
-		argID++
-	}
-	if criteria.Type != nil {
-		whereClause += fmt.Sprintf(" AND t.type = $%d", argID)
-		args = append(args, *criteria.Type)
-		argID++
-	}
-
-	query += whereClause
+	where, args := searchCondition(userID, criteria)
 	var sum int
-	err := r.db.QueryRow(query, args...).Scan(&sum)
-	if err != nil {
-		return 0, err
-	}
-	return sum, nil
+	err := r.db.QueryRow(query+where, args...).Scan(&sum)
+	return sum, err
 }
 
 func (r *TransactionRepository) DeleteTransaction(id int) error {

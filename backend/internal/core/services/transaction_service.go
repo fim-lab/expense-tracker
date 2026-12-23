@@ -134,6 +134,13 @@ func (s *transactionService) Search(userID int, criteria domain.TransactionSearc
 		return nil, err
 	}
 
+	lines := total
+	if criteria.Grouped {
+		if lines, err = s.transactionRepo.CountSearchedLines(userID, criteria); err != nil {
+			return nil, err
+		}
+	}
+
 	sum, err := s.transactionRepo.SumSearchedTransactionAmounts(userID, criteria)
 	if err != nil {
 		return nil, err
@@ -142,6 +149,7 @@ func (s *transactionService) Search(userID int, criteria domain.TransactionSearc
 	return &domain.PaginatedTransactions{
 		Transactions: transactions,
 		Total:        total,
+		Lines:        lines,
 		SumInCents:   sum,
 		Page:         criteria.Page,
 		PageSize:     criteria.PageSize,

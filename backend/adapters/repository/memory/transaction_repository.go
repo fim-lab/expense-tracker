@@ -3,6 +3,7 @@ package memory
 import (
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 )
@@ -125,10 +126,9 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 	return dtos, nil
 }
 
-func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.TransactionSearchCriteria) ([]domain.TransactionDTO, error) {
-	r.repo.mu.RLock()
-	defer r.repo.mu.RUnlock()
-
+// searchLocked returns the transactions a search matches, in no particular
+// order. The caller holds the lock.
+func (r *TransactionRepository) searchLocked(userID int, criteria domain.TransactionSearchCriteria) []domain.Transaction {
 	var searchQuery *domain.SearchQueryNode
 	if criteria.SearchTerm != nil && *criteria.SearchTerm != "" {
 		searchQuery = domain.ParseSearchQuery(*criteria.SearchTerm)
@@ -175,6 +175,74 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 
 		filtered = append(filtered, t)
 	}
+	return filtered
+}
+
+// A lineKey is what the transactions on one line of a grouped search have in
+// common. Everything but an income is a line of its own, by its id.
+type lineKey struct {
+	id          int
+	day         string
+	description string
+	walletID    int
+}
+
+func lineKeyOf(t domain.Transaction) lineKey {
+	key := lineKey{day: t.Date.Format(time.DateOnly), description: t.Description, walletID: t.WalletID}
+	if t.Type != domain.Income {
+		key.id = t.ID
+	}
+	return key
+}
+
+// groupLines collects transactions into the lines of a grouped search, newest
+// first. As in Postgres, a line takes the place of its newest transaction.
+func groupLines(transactions []domain.Transaction) [][]domain.Transaction {
+	byKey := make(map[lineKey][]domain.Transaction)
+	for _, t := range transactions {
+		byKey[lineKeyOf(t)] = append(byKey[lineKeyOf(t)], t)
+	}
+	lines := make([][]domain.Transaction, 0, len(byKey))
+	for _, line := range byKey {
+		sort.Slice(line, func(i, j int) bool { return line[i].ID > line[j].ID })
+		lines = append(lines, line)
+	}
+	sort.Slice(lines, func(i, j int) bool {
+		a, b := lines[i][0], lines[j][0]
+		if dayA, dayB := lineKeyOf(a).day, lineKeyOf(b).day; dayA != dayB {
+			return dayA > dayB
+		}
+		return a.ID > b.ID
+	})
+	return lines
+}
+
+// pageOf cuts one page out of items.
+func pageOf[T any](items []T, criteria domain.TransactionSearchCriteria) []T {
+	start := min((criteria.Page-1)*criteria.PageSize, len(items))
+	return items[start:min(start+criteria.PageSize, len(items))]
+}
+
+func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.TransactionSearchCriteria) ([]domain.TransactionDTO, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
+
+	filtered := r.searchLocked(userID, criteria)
+	dtos := []domain.TransactionDTO{}
+
+	if criteria.Grouped {
+		for _, line := range pageOf(groupLines(filtered), criteria) {
+			for _, t := range line {
+				dto := r.toDTOLocked(t)
+				if len(line) > 1 {
+					groupID := line[0].ID
+					dto.GroupID = &groupID
+				}
+				dtos = append(dtos, dto)
+			}
+		}
+		return dtos, nil
+	}
 
 	sort.Slice(filtered, func(i, j int) bool {
 		if filtered[i].Date.Equal(filtered[j].Date) {
@@ -183,23 +251,9 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		return filtered[i].Date.After(filtered[j].Date)
 	})
 
-	start := (criteria.Page - 1) * criteria.PageSize
-	if start >= len(filtered) {
-		return []domain.TransactionDTO{}, nil
-	}
-
-	end := start + criteria.PageSize
-	if end > len(filtered) {
-		end = len(filtered)
-	}
-
-	paginatedTxs := filtered[start:end]
-
-	dtos := make([]domain.TransactionDTO, 0, len(paginatedTxs))
-	for _, t := range paginatedTxs {
+	for _, t := range pageOf(filtered, criteria) {
 		dtos = append(dtos, r.toDTOLocked(t))
 	}
-
 	return dtos, nil
 }
 
@@ -207,104 +261,22 @@ func (r *TransactionRepository) CountSearchedTransactions(userID int, criteria d
 	r.repo.mu.RLock()
 	defer r.repo.mu.RUnlock()
 
-	var searchQuery *domain.SearchQueryNode
-	if criteria.SearchTerm != nil && *criteria.SearchTerm != "" {
-		searchQuery = domain.ParseSearchQuery(*criteria.SearchTerm)
-	}
+	return len(r.searchLocked(userID, criteria)), nil
+}
 
-	var count int
-	for _, t := range r.repo.transactions {
-		if t.UserID != userID {
-			continue
-		}
+func (r *TransactionRepository) CountSearchedLines(userID int, criteria domain.TransactionSearchCriteria) (int, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
 
-		if searchQuery != nil && !searchQuery.Matches(t.Description) {
-			continue
-		}
-
-		if criteria.FromDate != nil && t.Date.Before(*criteria.FromDate) {
-			continue
-		}
-		if criteria.UntilDate != nil && t.Date.After(*criteria.UntilDate) {
-			continue
-		}
-
-		if ids := criteria.BudgetFilter(); ids != nil {
-			if t.BudgetID == nil || !slices.Contains(ids, *t.BudgetID) {
-				continue
-			}
-		}
-
-		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
-			continue
-		}
-
-		if criteria.GoalID != nil && (t.GoalID == nil || *t.GoalID != *criteria.GoalID) {
-			continue
-		}
-
-		if criteria.TagID != nil && !slices.Contains(t.TagIDs, *criteria.TagID) {
-			continue
-		}
-
-		if criteria.Type != nil && t.Type != *criteria.Type {
-			continue
-		}
-
-		count++
-	}
-
-	return count, nil
+	return len(groupLines(r.searchLocked(userID, criteria))), nil
 }
 
 func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criteria domain.TransactionSearchCriteria) (int, error) {
 	r.repo.mu.RLock()
 	defer r.repo.mu.RUnlock()
 
-	var searchQuery *domain.SearchQueryNode
-	if criteria.SearchTerm != nil && *criteria.SearchTerm != "" {
-		searchQuery = domain.ParseSearchQuery(*criteria.SearchTerm)
-	}
-
 	var sum int
-	for _, t := range r.repo.transactions {
-		if t.UserID != userID {
-			continue
-		}
-
-		if searchQuery != nil && !searchQuery.Matches(t.Description) {
-			continue
-		}
-
-		if criteria.FromDate != nil && t.Date.Before(*criteria.FromDate) {
-			continue
-		}
-		if criteria.UntilDate != nil && t.Date.After(*criteria.UntilDate) {
-			continue
-		}
-
-		if ids := criteria.BudgetFilter(); ids != nil {
-			if t.BudgetID == nil || !slices.Contains(ids, *t.BudgetID) {
-				continue
-			}
-		}
-
-		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
-			continue
-		}
-
-		if criteria.GoalID != nil && (t.GoalID == nil || *t.GoalID != *criteria.GoalID) {
-			continue
-		}
-
-		if criteria.TagID != nil && !slices.Contains(t.TagIDs, *criteria.TagID) {
-			continue
-		}
-
-		if criteria.Type != nil && t.Type != *criteria.Type {
-			continue
-		}
-
+	for _, t := range r.searchLocked(userID, criteria) {
 		if t.Type == domain.Expense {
 			sum -= t.AmountInCents
 		} else {

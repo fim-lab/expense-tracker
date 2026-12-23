@@ -10,18 +10,23 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
 	import { tagsFor } from '$lib/tags';
+	import { lineAmount, lineTagIds, lineTargets, toLines } from '$lib/transactionLines';
 	import type { Tag, TransactionDTO, Wallet } from '$lib/types';
 	import { t } from '$lib/i18n.svelte';
 
 	let { data } = $props();
 
 	const transactions: TransactionDTO[] = $derived(data.transactions);
+	const lines = $derived(toLines(transactions));
 	const tags: Tag[] = $derived(data.tags);
 	// Rows carry only the wallet's name, which is unique per user.
 	const walletColors = $derived(
 		new Map((data.wallets as Wallet[]).map((w) => [w.name, w.color ?? '']))
 	);
-	const totalPages = $derived(Math.ceil(data.total / data.pageSize));
+	const totalPages = $derived(Math.ceil(data.lines / data.pageSize));
+
+	// The ids of the groups shown with their transactions.
+	const expanded = new SvelteSet<number>();
 
 	// Rows selected for bulk tagging.
 	const selected = new SvelteSet<number>();
@@ -69,11 +74,12 @@
 		}
 	}
 
-	function toggleAll() {
-		if (allSelected) {
-			selected.clear();
-		} else {
-			for (const tx of transactions) selected.add(tx.id);
+	/** Selects all of the rows, or none when they all are already. */
+	function toggleRows(rows: TransactionDTO[]) {
+		const all = rows.every((tx) => selected.has(tx.id));
+		for (const tx of rows) {
+			if (all) selected.delete(tx.id);
+			else selected.add(tx.id);
 		}
 	}
 
@@ -110,6 +116,138 @@
 		}
 	}
 </script>
+
+{#snippet row(tx: TransactionDTO, member: boolean)}
+	{@const txTags = tagsFor(tx.tagIds, tags)}
+	<tr class:selected={selected.has(tx.id)} class:member>
+		<td class="col-select">
+			<input
+				type="checkbox"
+				aria-label={t().transactions.select(tx.description)}
+				checked={selected.has(tx.id)}
+				onchange={() => toggle(tx.id)}
+			/>
+		</td>
+		<td class="col-date">
+			<span class="date-long">{formatDate(tx.date, 'numeric')}</span>
+			<span class="date-short">{formatDate(tx.date, '2-digit')}</span>
+		</td>
+		<td class="col-description" title={tx.description}>
+			{#each txTags as tag (tag.id)}<span
+					class="tag-dot"
+					style:background={tag.color}
+					title={tag.name}
+				></span>{/each}
+			{tx.description}
+			{#if tx.isPending}<small class="badge">{t().transactions.pending}</small>{/if}
+		</td>
+		<td class="col-tags" title={txTags.map((tag) => tag.name).join(', ')}>
+			<span class="tag-list">
+				{#each txTags as tag (tag.id)}
+					<TagChip {tag} size="sm" />
+				{/each}
+			</span>
+		</td>
+		<td class="col-budget" title={tx.budgetName || tx.goalName}>
+			{tx.budgetName || tx.goalName}
+		</td>
+		<td class="col-account" title={tx.walletName}>
+			{#if walletColors.get(tx.walletName)}<span
+					class="account-dot"
+					style:--tone={walletColors.get(tx.walletName)}
+				></span>{/if}{tx.walletName}
+		</td>
+		<td class="col-amount" class:expense={tx.type === 'EXPENSE'}>
+			{tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(tx.amountInCents)}
+		</td>
+		<td class="col-action">
+			<button
+				type="button"
+				class="icon-btn"
+				aria-label={t().common.editItem(tx.description)}
+				title={t().common.edit}
+				onclick={() => openDialog(tx.id)}
+			>
+				<EditIcon />
+			</button>
+		</td>
+		<td class="col-action">
+			<button
+				type="button"
+				class="icon-btn delete"
+				aria-label={t().common.deleteItem(tx.description)}
+				title={t().common.delete}
+				onclick={() => deleteTransaction(tx.id)}
+			>
+				<DeleteIcon />
+			</button>
+		</td>
+	</tr>
+{/snippet}
+
+{#snippet groupRow(id: number, txs: TransactionDTO[])}
+	{@const first = txs[0]}
+	{@const txTags = tagsFor(lineTagIds(txs), tags)}
+	{@const count = txs.filter((tx) => selected.has(tx.id)).length}
+	{@const open = expanded.has(id)}
+	<tr class:selected={count === txs.length}>
+		<td class="col-select">
+			<input
+				type="checkbox"
+				aria-label={t().transactions.select(first.description)}
+				checked={count === txs.length}
+				indeterminate={count > 0 && count < txs.length}
+				onchange={() => toggleRows(txs)}
+			/>
+		</td>
+		<td class="col-date">
+			<span class="date-long">{formatDate(first.date, 'numeric')}</span>
+			<span class="date-short">{formatDate(first.date, '2-digit')}</span>
+		</td>
+		<td class="col-description" title={first.description}>
+			{#each txTags as tag (tag.id)}<span
+					class="tag-dot"
+					style:background={tag.color}
+					title={tag.name}
+				></span>{/each}
+			{first.description}
+			{#if txs.some((tx) => tx.isPending)}<small class="badge">{t().transactions.pending}</small
+				>{/if}
+		</td>
+		<td class="col-tags" title={txTags.map((tag) => tag.name).join(', ')}>
+			<span class="tag-list">
+				{#each txTags as tag (tag.id)}
+					<TagChip {tag} size="sm" />
+				{/each}
+			</span>
+		</td>
+		<td class="col-budget" title={lineTargets(txs)}>{t().transactions.count(txs.length)}</td>
+		<td class="col-account" title={first.walletName}>
+			{#if walletColors.get(first.walletName)}<span
+					class="account-dot"
+					style:--tone={walletColors.get(first.walletName)}
+				></span>{/if}{first.walletName}
+		</td>
+		<td class="col-amount">+{formatCurrency(lineAmount(txs))}</td>
+		<td class="col-action"></td>
+		<td class="col-action">
+			<button
+				type="button"
+				class="icon-btn toggle"
+				class:expanded={open}
+				aria-expanded={open}
+				aria-label={open
+					? t().transactions.collapse(first.description)
+					: t().transactions.expand(first.description)}
+				onclick={() => (open ? expanded.delete(id) : expanded.add(id))}
+			>
+				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+					<path d="M7 10l5 5 5-5z" fill="currentColor" />
+				</svg>
+			</button>
+		</td>
+	</tr>
+{/snippet}
 
 <h2>{t().nav.transactions}</h2>
 
@@ -182,7 +320,7 @@
 								aria-label={t().transactions.selectAll}
 								checked={allSelected}
 								indeterminate={someSelected}
-								onchange={toggleAll}
+								onchange={() => toggleRows(transactions)}
 							/>
 						</th>
 						<th class="col-date">{t().common.date}</th>
@@ -196,72 +334,17 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each transactions as tx (tx.id)}
-						{@const txTags = tagsFor(tx.tagIds, tags)}
-						<tr class:selected={selected.has(tx.id)}>
-							<td class="col-select">
-								<input
-									type="checkbox"
-									aria-label={t().transactions.select(tx.description)}
-									checked={selected.has(tx.id)}
-									onchange={() => toggle(tx.id)}
-								/>
-							</td>
-							<td class="col-date">
-								<span class="date-long">{formatDate(tx.date, 'numeric')}</span>
-								<span class="date-short">{formatDate(tx.date, '2-digit')}</span>
-							</td>
-							<td class="col-description" title={tx.description}>
-								{#each txTags as tag (tag.id)}<span
-										class="tag-dot"
-										style:background={tag.color}
-										title={tag.name}
-									></span>{/each}
-								{tx.description}
-								{#if tx.isPending}<small class="badge">{t().transactions.pending}</small>{/if}
-							</td>
-							<td class="col-tags" title={txTags.map((tag) => tag.name).join(', ')}>
-								<span class="tag-list">
-									{#each txTags as tag (tag.id)}
-										<TagChip {tag} size="sm" />
-									{/each}
-								</span>
-							</td>
-							<td class="col-budget" title={tx.budgetName || tx.goalName}>
-								{tx.budgetName || tx.goalName}
-							</td>
-							<td class="col-account" title={tx.walletName}>
-								{#if walletColors.get(tx.walletName)}<span
-										class="account-dot"
-										style:background={walletColors.get(tx.walletName)}
-									></span>{/if}{tx.walletName}
-							</td>
-							<td class="col-amount" class:expense={tx.type === 'EXPENSE'}>
-								{tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(tx.amountInCents)}
-							</td>
-							<td class="col-action">
-								<button
-									type="button"
-									class="icon-btn"
-									aria-label={t().common.editItem(tx.description)}
-									title={t().common.edit}
-									onclick={() => openDialog(tx.id)}
-								>
-									<EditIcon />
-								</button>
-							</td>
-							<td class="col-action">
-								<button
-									type="button"
-									class="icon-btn delete"
-									aria-label={t().common.deleteItem(tx.description)}
-									title={t().common.delete}
-									onclick={() => deleteTransaction(tx.id)}
-								>
-									<DeleteIcon />
-								</button>
-							</td>
-						</tr>
+					{#each lines as line (line.key)}
+						{#if line.groupId !== null}
+							{@render groupRow(line.groupId, line.transactions)}
+							{#if expanded.has(line.groupId)}
+								{#each line.transactions as tx (tx.id)}
+									{@render row(tx, true)}
+								{/each}
+							{/if}
+						{:else}
+							{@render row(line.transactions[0], false)}
+						{/if}
 					{/each}
 				</tbody>
 			</table>
@@ -288,6 +371,12 @@
 />
 
 <style>
+	/* The selected rows and the bar above them: a shade darker than Pico's
+	   stripes, which are the same grey at 0.0375. */
+	article {
+		--selected-background: rgba(111, 120, 135, 0.16);
+	}
+
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -393,6 +482,8 @@
 		height: 0.5rem;
 		margin-right: 0.4rem;
 		border-radius: 50%;
+		/* Dark colors are mirrored in dark mode, as in AccountRow. */
+		background: light-dark(var(--tone), oklch(from var(--tone) max(l, 1 - l) c h));
 		vertical-align: middle;
 		opacity: 0.8;
 	}
@@ -415,7 +506,7 @@
 		margin-bottom: var(--pico-spacing);
 		padding: 0.5rem 0.75rem;
 		border-radius: var(--pico-border-radius);
-		background: var(--pico-primary-focus);
+		background: var(--selected-background);
 		font-size: 0.875rem;
 	}
 
@@ -481,8 +572,24 @@
 		padding-right: 0.25rem;
 	}
 
-	tr.selected td {
-		background: var(--pico-primary-focus);
+	/* Specific enough to replace Pico's stripes, so every selected row looks the
+	   same. */
+	table.striped tbody tr.selected td {
+		background-color: var(--selected-background);
+	}
+
+	/* The transactions of an expanded group, under its row. */
+	tr.member .col-description {
+		padding-left: 1.5rem;
+	}
+
+	.toggle svg {
+		transform: rotate(-90deg);
+		transition: transform 0.15s ease;
+	}
+
+	.toggle.expanded svg {
+		transform: none;
 	}
 
 	.badge {

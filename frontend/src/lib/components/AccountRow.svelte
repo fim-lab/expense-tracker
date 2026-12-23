@@ -37,6 +37,9 @@
 <style>
 	.row {
 		--tone: var(--pico-primary);
+		/* In dark mode a dark color would vanish: mirror its lightness, so black
+		   turns white. Colors of medium lightness and up stay as they are. */
+		--shown: light-dark(var(--tone), oklch(from var(--tone) max(l, 1 - l) c h));
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
@@ -50,15 +53,15 @@
 
 	/* The account's own color as a faint wash, a little stronger on hover. */
 	.row.colored {
-		background: color-mix(in srgb, var(--tone) 8%, transparent);
+		background: color-mix(in srgb, var(--shown) 8%, transparent);
 	}
 
 	.row:hover {
-		background: color-mix(in srgb, var(--tone) 10%, transparent);
+		background: color-mix(in srgb, var(--shown) 10%, transparent);
 	}
 
 	.row.colored:hover {
-		background: color-mix(in srgb, var(--tone) 14%, transparent);
+		background: color-mix(in srgb, var(--shown) 14%, transparent);
 	}
 
 	.row + :global(.row) {
@@ -85,8 +88,8 @@
 		width: 1.875rem;
 		height: 1.875rem;
 		border-radius: var(--pico-border-radius);
-		background: color-mix(in srgb, var(--tone) 14%, transparent);
-		color: var(--tone);
+		background: color-mix(in srgb, var(--shown) 14%, transparent);
+		color: var(--shown);
 	}
 
 	.badge :global(svg) {

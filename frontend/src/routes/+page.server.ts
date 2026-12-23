@@ -3,7 +3,8 @@ import type { PageServerLoad } from './$types';
 import type { Asset, Bill, Goal, Income, Tag } from '$lib/types';
 import { assetTotalInCents } from '$lib/assets';
 
-// How many of the newest transactions the dashboard shows; the full list,
+// How many lines of the newest transactions the dashboard shows (a salary split
+// across budgets is one line); the full list,
 // with search, sums and paging, is the Transactions page.
 const RECENT_TRANSACTIONS = 5;
 
@@ -40,7 +41,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		apiFetch('/depots'),
 		apiFetch('/budgets'),
 		apiFetch('/goals'),
-		apiFetch(`/transactions/search?pageSize=${RECENT_TRANSACTIONS}`),
+		apiFetch(`/transactions/search?grouped=true&pageSize=${RECENT_TRANSACTIONS}`),
 		apiFetch('/debts'),
 		apiFetch('/pensions'),
 		apiFetch('/assets'),
