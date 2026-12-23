@@ -154,7 +154,7 @@
 		<td class="col-account" title={tx.walletName}>
 			{#if walletColors.get(tx.walletName)}<span
 					class="account-dot"
-					style:background={walletColors.get(tx.walletName)}
+					style:--tone={walletColors.get(tx.walletName)}
 				></span>{/if}{tx.walletName}
 		</td>
 		<td class="col-amount" class:expense={tx.type === 'EXPENSE'}>
@@ -225,7 +225,7 @@
 		<td class="col-account" title={first.walletName}>
 			{#if walletColors.get(first.walletName)}<span
 					class="account-dot"
-					style:background={walletColors.get(first.walletName)}
+					style:--tone={walletColors.get(first.walletName)}
 				></span>{/if}{first.walletName}
 		</td>
 		<td class="col-amount">+{formatCurrency(lineAmount(txs))}</td>
@@ -371,6 +371,12 @@
 />
 
 <style>
+	/* The selected rows and the bar above them: a shade darker than Pico's
+	   stripes, which are the same grey at 0.0375. */
+	article {
+		--selected-background: rgba(111, 120, 135, 0.16);
+	}
+
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -476,6 +482,8 @@
 		height: 0.5rem;
 		margin-right: 0.4rem;
 		border-radius: 50%;
+		/* Dark colors are mirrored in dark mode, as in AccountRow. */
+		background: light-dark(var(--tone), oklch(from var(--tone) max(l, 1 - l) c h));
 		vertical-align: middle;
 		opacity: 0.8;
 	}
@@ -498,7 +506,7 @@
 		margin-bottom: var(--pico-spacing);
 		padding: 0.5rem 0.75rem;
 		border-radius: var(--pico-border-radius);
-		background: var(--pico-primary-focus);
+		background: var(--selected-background);
 		font-size: 0.875rem;
 	}
 
@@ -564,10 +572,10 @@
 		padding-right: 0.25rem;
 	}
 
-	/* A shade darker than Pico's stripes (the same grey at 0.0375), and specific
-	   enough to replace them, so every selected row looks the same. */
+	/* Specific enough to replace Pico's stripes, so every selected row looks the
+	   same. */
 	table.striped tbody tr.selected td {
-		background-color: rgba(111, 120, 135, 0.16);
+		background-color: var(--selected-background);
 	}
 
 	/* The transactions of an expanded group, under its row. */
