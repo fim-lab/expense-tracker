@@ -564,8 +564,10 @@
 		padding-right: 0.25rem;
 	}
 
-	tr.selected td {
-		background: var(--pico-primary-focus);
+	/* A shade darker than Pico's stripes (the same grey at 0.0375), and specific
+	   enough to replace them, so every selected row looks the same. */
+	table.striped tbody tr.selected td {
+		background-color: rgba(111, 120, 135, 0.16);
 	}
 
 	/* The transactions of an expanded group, under its row. */
