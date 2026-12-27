@@ -142,7 +142,7 @@
 				<thead>
 					<tr>
 						<th class="col-date">{t().common.due}</th>
-						<th class="col-description">{t().common.description}</th>
+						<th class="col-description">{t().common.descriptionShort}</th>
 						<th class="col-direction">{t().debts.direction}</th>
 						<th class="col-account">{t().common.account}</th>
 						<th class="col-amount">{t().common.amount}</th>

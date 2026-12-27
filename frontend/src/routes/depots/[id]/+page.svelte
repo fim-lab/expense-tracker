@@ -305,7 +305,7 @@
 	{/if}
 </article>
 
-<article>
+<article class="positions">
 	<header class="toolbar">
 		<span class="summary">
 			<strong>{t().depot.positions}</strong>
@@ -597,6 +597,48 @@
 		line-height: 1.4;
 	}
 
+	/* On the estimate tiles the explanation hangs below the tile, as wide as
+	   it: centered on the icon it reached past the edge of the page. */
+	.total.estimate {
+		position: relative;
+	}
+
+	/* The one in the table hangs from the card instead: inside the scrolling
+	   table it was cut off and gave the table a scrollbar. */
+	.positions {
+		position: relative;
+	}
+
+	.estimate .info[data-tooltip],
+	.positions .info[data-tooltip] {
+		position: static;
+	}
+
+	/* Pico slides a tooltip in from transform to --pico-tooltip-slide-to. */
+	.estimate .info[data-tooltip]::before,
+	.positions .info[data-tooltip]::before {
+		--pico-tooltip-slide-to: translateY(0.25rem);
+		transform: translateY(0.25rem);
+	}
+
+	.estimate .info[data-tooltip]::before {
+		left: 0;
+		width: 100%;
+		max-width: none;
+	}
+
+	.positions .info[data-tooltip]::before {
+		top: auto;
+		right: 0.5rem;
+		max-width: min(22rem, calc(100% - 1rem));
+	}
+
+	/* Pico's arrow would not point at the icon. */
+	.estimate .info[data-tooltip]::after,
+	.positions .info[data-tooltip]::after {
+		display: none;
+	}
+
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -800,7 +842,10 @@
 		color: var(--pico-del-color);
 	}
 
+	/* Positioned, so the visually hidden label scrolls with the table instead
+	   of widening the page. */
 	.col-action {
+		position: relative;
 		width: 2.5rem;
 		padding-left: 0.25rem;
 		padding-right: 0.25rem;

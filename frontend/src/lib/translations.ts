@@ -31,12 +31,14 @@ const tree = {
 		amount: tr('Amount', 'Betrag'),
 		date: tr('Date', 'Datum'),
 		description: tr('Description', 'Beschreibung'),
+		/** For the heads of narrow table columns. */
+		descriptionShort: tr('Description', 'Zweck'),
 		account: tr('Account', 'Konto'),
 		actions: tr('Actions', 'Aktionen'),
 		due: tr('Due', 'Fällig'),
 		dueToday: tr('Due today', 'Heute fällig'),
-		skip: tr('Skip', 'Überspringen'),
-		nextMonth: tr('Next month', 'Nächster Monat'),
+		skip: tr('Skip', 'Skip'),
+		nextMonth: tr('Next month', 'Folgemonat'),
 		perMonth: tr('Per month', 'Pro Monat'),
 		overdueIncluded: tr('overdue included', 'inkl. überfälliger'),
 		onAverage: tr('on average', 'im Durchschnitt'),
@@ -310,15 +312,15 @@ const tree = {
 		),
 		accountFirst: tr('Add an account first', 'Lege zuerst ein Konto an'),
 		noDueDate: tr('No due date', 'Kein Fälligkeitsdatum'),
-		owedToMe: tr('Owed to me', 'Man schuldet mir'),
-		iOwe: tr('I owe', 'Ich schulde'),
+		owedToMe: tr('Owed to me', 'Verliehen'),
+		iOwe: tr('I owe', 'Geliehen'),
 		settleItem: tr(
 			(name: string) => `Settle ${name}`,
 			(name) => `${name} begleichen`
 		),
 		settleTitle: tr('Settle and remove', 'Begleichen und entfernen'),
 		none: tr('No open debts.', 'Keine offenen Schulden.'),
-		shared: tr('Use for shared expenses', 'Für gemeinsame Ausgaben verwenden'),
+		shared: tr('Use for shared expenses', 'Für gemeinsame Ausgaben'),
 		sharedHint: tr(
 			'Adds a checkbox to new expenses that splits them in half and books the other half here.',
 			'Ergänzt neue Ausgaben um ein Kästchen, das sie halbiert und die andere Hälfte hier verbucht.'
@@ -402,12 +404,12 @@ const tree = {
 			(name: string) => `Pay ${name}`,
 			(name) => `${name} bezahlen`
 		),
-		pay: tr('Pay', 'Bezahlen'),
+		pay: tr('Pay', 'Zahlen'),
 		none: tr('No bills yet.', 'Noch keine Fixkosten.')
 	},
 	pensions: {
-		add: tr('Add pension', 'Altersvorsorge hinzufügen'),
-		edit: tr('Edit pension', 'Altersvorsorge bearbeiten'),
+		add: tr('Add pension', 'Vorsorge hinzufügen'),
+		edit: tr('Edit pension', 'Vorsorge bearbeiten'),
 		balanceNegative: tr('The balance cannot be negative.', 'Der Stand darf nicht negativ sein.'),
 		balanceDateMissing: tr(
 			'Please enter the date of the balance.',
@@ -460,12 +462,12 @@ const tree = {
 			"Last known pension balances plus the depots' value today",
 			'Letzte bekannte Stände der Altersvorsorge plus der heutige Wert der Depots'
 		),
-		atRetirement: tr('At retirement', 'Bei Renteneintritt'),
+		atRetirement: tr('At retirement', 'Zur Rente'),
 		estimatedFor: tr(
 			(year: number | null) => `estimated for ${year}`,
 			(year) => `geschätzt für ${year}`
 		),
-		monthlyIncome: tr('Monthly income', 'Monatliches Einkommen'),
+		monthlyIncome: tr('Monthly income', 'Monatsrente'),
 		expected: tr('expected', 'erwartet'),
 		setYearHint: tr(
 			'Set your retirement year in the settings (gear icon) to see what your savings are estimated to be worth at retirement and what monthly income they could pay.',
@@ -477,7 +479,7 @@ const tree = {
 			(rate: string) => `${rate} per year / 12`,
 			(rate) => `${rate} pro Jahr / 12`
 		),
-		monthlyPayout: tr('Monthly payout', 'Monatliche Auszahlung'),
+		monthlyPayout: tr('Monthly payout', 'Entnahme/Monat'),
 		depotValue: tr('Depot · market value today', 'Depot · heutiger Marktwert'),
 		depotsFootnote: tr(
 			'Depots are already part of total wealth on the dashboard; here they only add to the estimate. Their plan and the checkbox are edited on the Accounts page.',
@@ -657,7 +659,7 @@ const tree = {
 		),
 		sum: tr('Sum', 'Summe'),
 		perPage: tr('Per page', 'Pro Seite'),
-		addShort: tr('Add Tx', 'Neue Buchung'),
+		addShort: tr('Add Tx', 'Buchen'),
 		selected: tr(
 			(n: number) => `${n} selected`,
 			(n) => `${n} ausgewählt`
@@ -987,7 +989,7 @@ const tree = {
 			(name: string) => `Earn ${name}`,
 			(name) => `${name} verbuchen`
 		),
-		earn: tr('Earn', 'Verbuchen'),
+		earn: tr('Earn', 'Buchen'),
 		none: tr('No incomes yet.', 'Noch keine Einnahmen.'),
 		assignFirst: tr(
 			'Assign the whole amount to budgets first',
@@ -1225,8 +1227,8 @@ const tree = {
 			(wallet: string) => `Depot on ${wallet}`,
 			(wallet) => `Depot auf ${wallet}`
 		),
-		debtsSubtitle: tr('Net of the open debts', 'Saldo der offenen Schulden'),
-		pensionsSubtitle: tr('Last reported balances', 'Zuletzt gemeldete Stände'),
+		debtsSubtitle: tr('Net of the open debts', 'Offener Saldo'),
+		pensionsSubtitle: tr('Last reported balances', 'Letzte Stände'),
 		noAccounts: tr('No accounts yet.', 'Noch keine Konten.'),
 		addWallet: tr('Add a wallet', 'Lege ein Konto an'),
 		toStart: tr('to start.', 'um loszulegen.'),
