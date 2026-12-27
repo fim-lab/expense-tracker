@@ -153,7 +153,7 @@ func (r *TransactionRepository) searchLocked(userID int, criteria domain.Transac
 			}
 		}
 
-		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
+		if criteria.WalletID != nil && (t.WalletID != *criteria.WalletID || t.DebtShareInCents < 0) {
 			continue
 		}
 
@@ -273,10 +273,10 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 
 	var sum int
 	for _, t := range r.searchLocked(userID, criteria) {
-		if t.Type == domain.Expense {
-			sum -= t.AmountInCents
+		if criteria.WalletID != nil {
+			sum += t.WalletEffectInCents()
 		} else {
-			sum += t.AmountInCents
+			sum += signedAmount(t)
 		}
 	}
 

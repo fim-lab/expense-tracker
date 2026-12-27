@@ -288,7 +288,7 @@ func searchCondition(userID int, criteria domain.TransactionSearchCriteria) (str
 		whereClause += " AND t.budget_id IN (" + strings.Join(placeholders, ", ") + ")"
 	}
 	if criteria.WalletID != nil {
-		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d", argID)
+		whereClause += fmt.Sprintf(" AND t.wallet_id = $%d AND t.debt_share_cents >= 0", argID)
 		args = append(args, *criteria.WalletID)
 		argID++
 	}
@@ -403,7 +403,11 @@ func (r *TransactionRepository) CountSearchedLines(userID int, criteria domain.T
 }
 
 func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criteria domain.TransactionSearchCriteria) (int, error) {
-	query := `SELECT COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN -t.amount_in_cents ELSE t.amount_in_cents END), 0) FROM transactions t`
+	expense := `t.amount_in_cents`
+	if criteria.WalletID != nil {
+		expense = `(t.amount_in_cents + t.debt_share_cents)`
+	}
+	query := `SELECT COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN -` + expense + ` ELSE t.amount_in_cents END), 0) FROM transactions t`
 	where, args := searchCondition(userID, criteria)
 	var sum int
 	err := r.db.QueryRow(query+where, args...).Scan(&sum)

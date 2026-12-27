@@ -263,6 +263,34 @@ func TestSharedExpenses(t *testing.T) {
 		}
 	})
 
+	t.Run("the wallet filter shows only what moved on the wallet", func(t *testing.T) {
+		f := newSharedFixture(t)
+		f.mustBook(t, f.expense(2000, 2000))
+		partnerPaid := f.expense(7500, -7500)
+		partnerPaid.WalletID = f.walletB
+		f.mustBook(t, partnerPaid)
+		for name, c := range map[string]struct {
+			criteria   domain.TransactionSearchCriteria
+			total, sum int
+		}{
+			"no filter":     {domain.TransactionSearchCriteria{}, 2, -9500},
+			"budget":        {domain.TransactionSearchCriteria{BudgetID: &f.budgetID}, 2, -9500},
+			"paying wallet": {domain.TransactionSearchCriteria{WalletID: &f.walletA}, 1, -4000},
+			"debt's wallet": {domain.TransactionSearchCriteria{WalletID: &f.walletB}, 0, 0},
+		} {
+			for _, grouped := range []bool{false, true} {
+				c.criteria.Grouped = grouped
+				res, err := f.txSvc.Search(f.userID, c.criteria)
+				if err != nil {
+					t.Fatalf("%s: Search failed: %v", name, err)
+				}
+				if res.Total != c.total || res.Lines != c.total || len(res.Transactions) != c.total || res.SumInCents != c.sum {
+					t.Errorf("%s (grouped %v): expected %d transactions summing to %d, got %+v", name, grouped, c.total, c.sum, res)
+				}
+			}
+		}
+	})
+
 	t.Run("the search shows the share and the debt's name", func(t *testing.T) {
 		f := newSharedFixture(t)
 		f.mustBook(t, f.expense(2000, 2000))

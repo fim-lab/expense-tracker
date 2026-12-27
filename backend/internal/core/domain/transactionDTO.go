@@ -32,12 +32,15 @@ type TransactionSearchCriteria struct {
 	// BudgetIDs, when set, replaces BudgetID: the service fills it with the
 	// budget and all its sub-budgets.
 	BudgetIDs []int
-	WalletID  *int
-	GoalID    *int
-	TagID     *int
-	Type      *TransactionType
-	Page      int
-	PageSize  int
+	// WalletID asks for what moved on the wallet: shared expenses the other
+	// person paid are left out, and the sum adds up what the transactions did
+	// to the wallet (WalletEffectInCents) instead of the user's own parts.
+	WalletID *int
+	GoalID   *int
+	TagID    *int
+	Type     *TransactionType
+	Page     int
+	PageSize int
 	// Grouped pages by line instead of by transaction: incomes with the same
 	// date, description and wallet, such as the shares of a salary, form one
 	// line and are never split across pages. A page then holds PageSize lines,
