@@ -36,6 +36,8 @@ export interface Transaction {
 	 * everything. -amountInCents: the other person paid. Else 0.
 	 */
 	debtShareInCents: number;
+	/** What a shared expense cost both together, else 0. */
+	fullPriceInCents: number;
 }
 
 export interface TransactionDTO {
@@ -52,6 +54,8 @@ export interface TransactionDTO {
 	tagIds: number[];
 	/** See Transaction.debtShareInCents. */
 	debtShareInCents: number;
+	/** See Transaction.fullPriceInCents. */
+	fullPriceInCents: number;
 	/** Description of the debt a shared expense moves, else "". */
 	debtName: string;
 	/** Shared by the transactions a grouped search shows as one line, else null. */

@@ -15,8 +15,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_debts_one_shared ON debts(user_id) WHERE i
 
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS debt_id INT REFERENCES debts(id);
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS debt_share_cents BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS full_price_cents BIGINT NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_transactions_debt_id ON transactions(debt_id);
 ALTER TABLE transactions DROP CONSTRAINT IF EXISTS transactions_debt_share;
-ALTER TABLE transactions ADD CONSTRAINT transactions_debt_share CHECK ((debt_id IS NULL) = (debt_share_cents = 0));
+ALTER TABLE transactions ADD CONSTRAINT transactions_debt_share CHECK ((debt_id IS NULL) = (debt_share_cents = 0) AND (debt_id IS NULL) = (full_price_cents = 0));
 
 COMMIT;

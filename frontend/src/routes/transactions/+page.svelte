@@ -10,7 +10,6 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
 	import { tagsFor } from '$lib/tags';
-	import { fullPriceInCents } from '$lib/debts';
 	import { lineAmount, lineTagIds, lineTargets, toLines } from '$lib/transactionLines';
 	import type { Tag, TransactionDTO, Wallet } from '$lib/types';
 	import { t } from '$lib/i18n.svelte';
@@ -169,7 +168,7 @@
 				<small class="shared" title={tx.debtName}
 					>{tx.debtShareInCents < 0
 						? t().transactions.partnerPaid
-						: t().transactions.ofTotal(formatCurrency(fullPriceInCents(tx)))}</small
+						: t().transactions.ofTotal(formatCurrency(tx.fullPriceInCents))}</small
 				>
 			{/if}
 		</td>

@@ -25,20 +25,26 @@ export function debtNet(debt: Debt): number {
 }
 
 /**
- * Splits a shared expense in half. Whoever paid bears the odd cent, so the
- * debt never grows by more than the other half.
+ * Splits a shared expense in half. The odd cent goes to whoever did not pay,
+ * or with flipCent to the one who did.
  */
 export function splitShared(
-	totalInCents: number,
-	paidByMe: boolean
+	fullPriceInCents: number,
+	paidByMe: boolean,
+	flipCent: boolean
 ): { amountInCents: number; debtShareInCents: number } {
-	const half = Math.floor(totalInCents / 2);
-	return paidByMe
-		? { amountInCents: totalInCents - half, debtShareInCents: half }
-		: { amountInCents: half, debtShareInCents: -half };
+	const half = Math.floor(fullPriceInCents / 2);
+	const centIsMine = paidByMe === flipCent;
+	const mine = centIsMine ? fullPriceInCents - half : half;
+	return { amountInCents: mine, debtShareInCents: paidByMe ? fullPriceInCents - mine : -mine };
 }
 
-/** The full price of an expense, of which amountInCents is the user's part. */
-export function fullPriceInCents(tx: { amountInCents: number; debtShareInCents: number }): number {
-	return tx.amountInCents + Math.abs(tx.debtShareInCents);
+/** Whether a saved shared expense was split with flipCent. */
+export function isCentFlipped(tx: {
+	amountInCents: number;
+	debtShareInCents: number;
+	fullPriceInCents: number;
+}): boolean {
+	const other = tx.fullPriceInCents - tx.amountInCents;
+	return tx.debtShareInCents < 0 ? tx.amountInCents < other : tx.amountInCents > other;
 }

@@ -32,11 +32,15 @@ func newSharedFixture(t *testing.T) sharedFixture {
 	return f
 }
 
-// expense is a shared expense paid from wallet A.
+// expense is a shared expense paid from wallet A, split evenly.
 func (f sharedFixture) expense(amount, share int) domain.Transaction {
+	price := 2 * amount
+	if share > 0 {
+		price = amount + share
+	}
 	return domain.Transaction{
 		Date: time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC), Description: "Groceries", Type: domain.Expense,
-		WalletID: f.walletA, BudgetID: &f.budgetID, AmountInCents: amount, DebtID: &f.debt.ID, DebtShareInCents: share,
+		WalletID: f.walletA, BudgetID: &f.budgetID, AmountInCents: amount, DebtID: &f.debt.ID, DebtShareInCents: share, FullPriceInCents: price,
 	}
 }
 
@@ -88,6 +92,20 @@ func TestSharedExpenses(t *testing.T) {
 		f.check(t, 0, -4500, -2000, 2500)
 	})
 
+	t.Run("an odd amount paid by the other person keeps its full price", func(t *testing.T) {
+		for _, own := range []int{500, 501} {
+			f := newSharedFixture(t)
+			tx := f.expense(own, -own)
+			tx.FullPriceInCents = 1001
+			tx = f.mustBook(t, tx)
+			f.check(t, 0, -4500, -own, 4500-own)
+			got, err := f.txSvc.GetTransactionByID(f.userID, tx.ID)
+			if err != nil || got.FullPriceInCents != 1001 {
+				t.Errorf("expected a full price of 1001, got %+v (%v)", got, err)
+			}
+		}
+	})
+
 	t.Run("the debt changes direction when the balance crosses zero", func(t *testing.T) {
 		f := newSharedFixture(t)
 		f.mustBook(t, f.expense(6000, -6000))
@@ -102,7 +120,7 @@ func TestSharedExpenses(t *testing.T) {
 		f := newSharedFixture(t)
 		tx := f.mustBook(t, f.expense(2000, 2000))
 
-		tx.AmountInCents, tx.DebtShareInCents = 1500, 1500
+		tx.AmountInCents, tx.DebtShareInCents, tx.FullPriceInCents = 1500, 1500, 3000
 		if err := f.txSvc.UpdateTransaction(f.userID, tx); err != nil {
 			t.Fatalf("UpdateTransaction failed: %v", err)
 		}
@@ -115,7 +133,7 @@ func TestSharedExpenses(t *testing.T) {
 		f.check(t, 0, -4500, -1500, 3000)
 
 		plain := tx
-		plain.DebtID, plain.DebtShareInCents, plain.AmountInCents = nil, 0, 3000
+		plain.DebtID, plain.DebtShareInCents, plain.FullPriceInCents, plain.AmountInCents = nil, 0, 0, 3000
 		if err := f.txSvc.UpdateTransaction(f.userID, plain); err != nil {
 			t.Fatalf("UpdateTransaction failed: %v", err)
 		}
@@ -214,6 +232,10 @@ func TestSharedExpenses(t *testing.T) {
 		income.Type = domain.Income
 		noDebt := f.expense(2000, 2000)
 		noDebt.DebtID = nil
+		wrongPrice := f.expense(2000, 2000)
+		wrongPrice.FullPriceInCents = 4001
+		noPrice := f.expense(2000, -2000)
+		noPrice.FullPriceInCents = 0
 		missing := f.expense(2000, 2000)
 		missingID := 9999
 		missing.DebtID = &missingID
@@ -223,6 +245,8 @@ func TestSharedExpenses(t *testing.T) {
 		}{
 			"income":                      {income, domain.ErrInvalidDebtShare},
 			"share without a debt":        {noDebt, domain.ErrInvalidDebtShare},
+			"parts not adding up":         {wrongPrice, domain.ErrInvalidDebtShare},
+			"no full price":               {noPrice, domain.ErrInvalidDebtShare},
 			"no share":                    {f.expense(2000, 0), domain.ErrInvalidDebtShare},
 			"owes more than the own part": {f.expense(2000, -2001), domain.ErrInvalidDebtShare},
 			"unknown debt":                {missing, domain.ErrDebtNotFound},
@@ -246,7 +270,7 @@ func TestSharedExpenses(t *testing.T) {
 		if err != nil || len(res.Transactions) != 1 {
 			t.Fatalf("expected one transaction, got %+v (%v)", res, err)
 		}
-		if got := res.Transactions[0]; got.DebtShareInCents != 2000 || got.DebtName != "Shared" || res.SumInCents != -2000 {
+		if got := res.Transactions[0]; got.DebtShareInCents != 2000 || got.FullPriceInCents != 4000 || got.DebtName != "Shared" || res.SumInCents != -2000 {
 			t.Errorf("unexpected line %+v, sum %d", got, res.SumInCents)
 		}
 	})

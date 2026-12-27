@@ -626,6 +626,8 @@ const tree = {
 			(amount) => `du schuldest ${amount}`
 		),
 		even: tr('even', 'ausgeglichen'),
+		centToMe: tr('Move the extra cent to me', 'Den übrigen Cent mir zuteilen'),
+		centToPartner: tr('Move the extra cent to my partner', 'Den übrigen Cent dem Partner zuteilen'),
 		sharedTooSmall: tr(
 			'This amount is too small to split.',
 			'Dieser Betrag ist zu klein zum Teilen.'

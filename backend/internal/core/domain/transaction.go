@@ -32,6 +32,10 @@ type Transaction struct {
 	// when there is no DebtID.
 	DebtID           *int `json:"debtId"`
 	DebtShareInCents int  `json:"debtShareInCents"`
+	// FullPriceInCents is what a shared expense cost both together, 0 when
+	// not shared. When the other person paid, it cannot be derived from the
+	// user's part: the halves of an odd amount differ by a cent.
+	FullPriceInCents int `json:"fullPriceInCents"`
 }
 
 // WalletEffectInCents is what the transaction adds to its wallet's balance. A
@@ -47,7 +51,7 @@ func (t Transaction) WalletEffectInCents() int {
 // ValidateDebtShare checks that the debt link and its share fit together.
 func (t Transaction) ValidateDebtShare() error {
 	if t.DebtID == nil {
-		if t.DebtShareInCents != 0 {
+		if t.DebtShareInCents != 0 || t.FullPriceInCents != 0 {
 			return ErrInvalidDebtShare
 		}
 		return nil
@@ -55,7 +59,10 @@ func (t Transaction) ValidateDebtShare() error {
 	if t.Type != Expense || t.DebtShareInCents == 0 {
 		return ErrInvalidDebtShare
 	}
-	if t.DebtShareInCents < 0 && t.DebtShareInCents != -t.AmountInCents {
+	if t.DebtShareInCents > 0 && t.FullPriceInCents != t.AmountInCents+t.DebtShareInCents {
+		return ErrInvalidDebtShare
+	}
+	if t.DebtShareInCents < 0 && (t.DebtShareInCents != -t.AmountInCents || t.FullPriceInCents <= t.AmountInCents) {
 		return ErrInvalidDebtShare
 	}
 	return nil

@@ -13,9 +13,10 @@ type TransactionDTO struct {
 	WalletName    string          `json:"walletName"`
 	IsPending     bool            `json:"isPending"`
 	TagIDs        []int           `json:"tagIds"`
-	// DebtShareInCents and DebtName are set for a shared expense, see
+	// DebtShareInCents, FullPriceInCents and DebtName are set for a shared expense, see
 	// Transaction.DebtID.
 	DebtShareInCents int    `json:"debtShareInCents"`
+	FullPriceInCents int    `json:"fullPriceInCents"`
 	DebtName         string `json:"debtName"`
 	// GroupID is shared by the transactions a grouped search shows as one line
 	// (see TransactionSearchCriteria.Grouped); nil for a line of its own. It is

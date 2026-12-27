@@ -99,13 +99,15 @@ CREATE TABLE IF NOT EXISTS transactions (
     is_pending BOOLEAN NOT NULL DEFAULT FALSE,
     -- list of tag ids, e.g. [3, 7]
     tags JSONB NOT NULL DEFAULT '[]'::jsonb,
-    -- a shared expense: amount_in_cents is the user's own part, and
+    -- a shared expense: amount_in_cents is the user's own part,
     -- debt_share_cents what it adds to the debt (positive: owed to the user)
+    -- and full_price_cents what it cost both together
     debt_id INT REFERENCES debts(id),
     debt_share_cents BIGINT NOT NULL DEFAULT 0,
+    full_price_cents BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CHECK (budget_id IS NULL OR goal_id IS NULL),
-    CONSTRAINT transactions_debt_share CHECK ((debt_id IS NULL) = (debt_share_cents = 0))
+    CONSTRAINT transactions_debt_share CHECK ((debt_id IS NULL) = (debt_share_cents = 0) AND (debt_id IS NULL) = (full_price_cents = 0))
 );
 
 -- A coloured label for transactions; transactions.tags lists tag ids.

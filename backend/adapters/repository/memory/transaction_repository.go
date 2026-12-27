@@ -427,6 +427,7 @@ func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.Transac
 		TagIDs:        tagIDsOrEmpty(t.TagIDs),
 
 		DebtShareInCents: t.DebtShareInCents,
+		FullPriceInCents: t.FullPriceInCents,
 		DebtName:         debtName,
 	}
 }

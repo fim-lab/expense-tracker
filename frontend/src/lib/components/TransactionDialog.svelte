@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import TagChip from '$lib/components/TagChip.svelte';
 	import { budgetKey, goalKey, parseTargetKey, targetKey, type TargetKey } from '$lib/goals';
-	import { debtNet, fullPriceInCents, splitShared } from '$lib/debts';
+	import { debtNet, isCentFlipped, splitShared } from '$lib/debts';
 	import { formatCurrency } from '$lib/utils';
 	import type { Budget, Debt, Goal, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
 
@@ -49,6 +49,8 @@
 	let amount: number | null = $state(null);
 	let shared = $state(false);
 	let paidBy = $state<'ME' | 'PARTNER'>('ME');
+	/** The odd cent of an uneven amount goes to the payer, not to the other person. */
+	let flipCent = $state(false);
 	/** The budget or goal, "b:<id>" / "g:<id>", or "" before one is chosen. */
 	let target: TargetKey = $state('');
 	let walletId = $state(0);
@@ -70,7 +72,9 @@
 	);
 	const isShared = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
 	const partnerPaid = $derived(isShared && paidBy === 'PARTNER');
-	const split = $derived(splitShared(Math.round((amount ?? 0) * 100), paidBy === 'ME'));
+	const fullPrice = $derived(Math.round((amount ?? 0) * 100));
+	const split = $derived(splitShared(fullPrice, paidBy === 'ME', flipCent));
+	const centIsMine = $derived(split.amountInCents * 2 > fullPrice);
 	/** The debt's balance without this expense, and with it as entered. */
 	const debtBefore = $derived.by(() =>
 		sharedDebt ? debtNet(sharedDebt) - (existing?.debtShareInCents ?? 0) : 0
@@ -93,9 +97,10 @@
 		date = tx ? new Date(tx.date).toISOString().split('T')[0] : localToday();
 		type = tx?.type ?? 'EXPENSE';
 		description = tx?.description ?? '';
-		amount = tx ? fullPriceInCents(tx) / 100 : null;
+		amount = tx ? (tx.fullPriceInCents || tx.amountInCents) / 100 : null;
 		shared = tx !== null && tx.debtId !== null;
 		paidBy = tx && tx.debtShareInCents < 0 ? 'PARTNER' : 'ME';
+		flipCent = tx !== null && tx.debtId !== null && isCentFlipped(tx);
 		target = targetKey(tx?.budgetId, tx?.goalId);
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		tagIds = [...(tx?.tagIds ?? [])];
@@ -150,7 +155,7 @@
 			errorMessage = t().common.amountPositive;
 			return;
 		}
-		if (isShared && split.debtShareInCents === 0) {
+		if (isShared && fullPrice < 2) {
 			errorMessage = t().transactions.sharedTooSmall;
 			return;
 		}
@@ -170,6 +175,7 @@
 			amountInCents: isShared ? split.amountInCents : amountInCents,
 			debtId: isShared ? sharedDebt!.id : null,
 			debtShareInCents: isShared ? split.debtShareInCents : 0,
+			fullPriceInCents: isShared ? fullPrice : 0,
 			// Every transaction has an account; one the partner paid moves nothing on it.
 			walletId: partnerPaid ? sharedDebt!.walletId : walletId,
 			budgetId,
@@ -258,9 +264,21 @@
 								</div>
 							{/if}
 						</div>
-						{#if shared && split.debtShareInCents !== 0}
+						{#if shared && fullPrice >= 2}
 							<small>
-								{t().transactions.yourShare(formatCurrency(split.amountInCents))} ·
+								{t().transactions.yourShare(formatCurrency(split.amountInCents))}
+								{#if fullPrice % 2 === 1}
+									<button
+										type="button"
+										class="flip-cent"
+										title={centIsMine ? t().transactions.centToPartner : t().transactions.centToMe}
+										aria-label={centIsMine
+											? t().transactions.centToPartner
+											: t().transactions.centToMe}
+										onclick={() => (flipCent = !flipCent)}>⇄</button
+									>
+								{/if}
+								·
 								{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
 									debtBefore + split.debtShareInCents
 								)}
@@ -380,6 +398,18 @@
 		display: block;
 		margin-top: 0.25rem;
 		color: var(--pico-muted-color);
+	}
+
+	.flip-cent {
+		display: inline;
+		width: auto;
+		margin: 0;
+		padding: 0 0.4rem;
+		border: none;
+		background: var(--pico-secondary-background);
+		color: var(--pico-secondary-inverse);
+		font-size: inherit;
+		line-height: 1.4;
 	}
 
 	.tags {
