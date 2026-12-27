@@ -336,7 +336,7 @@
 							/>
 						</th>
 						<th class="col-date">{t().common.date}</th>
-						<th class="col-description">{t().common.description}</th>
+						<th class="col-description">{t().common.descriptionShort}</th>
 						<th class="col-tags">{t().common.tags}</th>
 						<th class="col-budget">{t().common.budget}</th>
 						<th class="col-account">{t().common.account}</th>

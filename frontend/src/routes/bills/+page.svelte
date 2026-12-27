@@ -153,7 +153,7 @@
 				<thead>
 					<tr>
 						<th class="col-date">{t().common.due}</th>
-						<th class="col-description">{t().common.description}</th>
+						<th class="col-description">{t().common.descriptionShort}</th>
 						<th class="col-budget">{t().common.budget}</th>
 						<th class="col-account">{t().common.account}</th>
 						<th class="col-amount">{t().common.amount}</th>
@@ -387,12 +387,15 @@
 		white-space: nowrap;
 	}
 
-	@media (max-width: 768px) {
+	/* Below this the fixed columns would squeeze the description to nothing. */
+	@media (max-width: 1279px) {
 		.col-budget,
 		.col-account {
 			display: none;
 		}
+	}
 
+	@media (max-width: 768px) {
 		.table-wrap {
 			margin-left: calc(var(--pico-block-spacing-horizontal) * -1);
 			margin-right: calc(var(--pico-block-spacing-horizontal) * -1);
@@ -430,6 +433,55 @@
 
 		.date-short {
 			display: inline;
+		}
+	}
+
+	/* On a phone the buttons leave no room for the description, so each row
+	   takes two lines: what and how much, then when and the buttons. */
+	@media (max-width: 576px) {
+		table,
+		tbody {
+			display: block;
+		}
+
+		thead {
+			display: none;
+		}
+
+		tbody tr {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			grid-template-areas:
+				'description description amount'
+				'date actions actions';
+		}
+
+		td.col-description,
+		td.col-amount {
+			border-bottom: none;
+			padding-bottom: 0;
+		}
+
+		td.col-description {
+			grid-area: description;
+			font-size: 0.9375rem;
+		}
+
+		td.col-amount {
+			grid-area: amount;
+			width: auto;
+		}
+
+		td.col-date {
+			grid-area: date;
+			display: flex;
+			align-items: center;
+			width: auto;
+		}
+
+		td.col-actions {
+			grid-area: actions;
+			width: auto;
 		}
 	}
 </style>
