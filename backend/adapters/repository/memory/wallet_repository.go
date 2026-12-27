@@ -95,11 +95,7 @@ func (r *WalletRepository) RecalculateWalletBalances(userID int) ([]domain.Walle
 
 	sums := make(map[int]int)
 	for _, t := range r.repo.transactions {
-		amount := t.AmountInCents
-		if t.Type == domain.Expense {
-			amount = -amount
-		}
-		sums[t.WalletID] += amount
+		sums[t.WalletID] += t.WalletEffectInCents()
 	}
 	for _, d := range r.repo.debts {
 		sums[d.WalletID] += d.WalletEffectInCents()

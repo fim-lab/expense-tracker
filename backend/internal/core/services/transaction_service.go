@@ -14,10 +14,11 @@ type transactionService struct {
 	walletRepo      ports.WalletRepository
 	tagRepo         ports.TagRepository
 	goalRepo        ports.GoalRepository
+	debtRepo        ports.DebtRepository
 }
 
-func NewTransactionService(transactionRepo ports.TransactionRepository, budgetRepo ports.BudgetRepository, walletRepo ports.WalletRepository, tagRepo ports.TagRepository, goalRepo ports.GoalRepository) ports.TransactionService {
-	return &transactionService{transactionRepo: transactionRepo, budgetRepo: budgetRepo, walletRepo: walletRepo, tagRepo: tagRepo, goalRepo: goalRepo}
+func NewTransactionService(transactionRepo ports.TransactionRepository, budgetRepo ports.BudgetRepository, walletRepo ports.WalletRepository, tagRepo ports.TagRepository, goalRepo ports.GoalRepository, debtRepo ports.DebtRepository) ports.TransactionService {
+	return &transactionService{transactionRepo: transactionRepo, budgetRepo: budgetRepo, walletRepo: walletRepo, tagRepo: tagRepo, goalRepo: goalRepo, debtRepo: debtRepo}
 }
 
 func (s *transactionService) CreateTransaction(userID int, t domain.Transaction) (int, error) {
@@ -51,6 +52,10 @@ func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domai
 
 	if t.AmountInCents <= 0 {
 		return domain.Transaction{}, domain.ErrInvalidAmount
+	}
+
+	if err := s.checkDebtShare(userID, t, nil); err != nil {
+		return domain.Transaction{}, err
 	}
 
 	t.TagIDs = domain.UniqueIDs(t.TagIDs)
@@ -179,7 +184,30 @@ func (s *transactionService) UpdateTransaction(userID int, t domain.Transaction)
 	if err := s.checkTagOwnership(userID, t.TagIDs); err != nil {
 		return err
 	}
+	if err := s.checkDebtShare(userID, t, existing.DebtID); err != nil {
+		return err
+	}
 	return s.transactionRepo.UpdateTransaction(t)
+}
+
+// checkDebtShare checks the link of a shared expense to its debt: the debt is
+// the user's and used for shared expenses. A transaction already linked to
+// linkedDebtID may stay there after the debt stopped being used for them.
+func (s *transactionService) checkDebtShare(userID int, t domain.Transaction, linkedDebtID *int) error {
+	if err := t.ValidateDebtShare(); err != nil {
+		return err
+	}
+	if t.DebtID == nil {
+		return nil
+	}
+	debt, err := s.debtRepo.GetDebtByID(*t.DebtID)
+	if err != nil || debt.UserID != userID {
+		return domain.ErrDebtNotFound
+	}
+	if !debt.IsShared && (linkedDebtID == nil || *linkedDebtID != debt.ID) {
+		return domain.ErrDebtNotShared
+	}
+	return nil
 }
 
 // checkWalletAndBudgetOwnership rejects a transaction whose wallet, or whose

@@ -21,6 +21,9 @@ func isTransactionInputError(err error) bool {
 		errors.Is(err, domain.ErrGoalNotFound) ||
 		errors.Is(err, domain.ErrBudgetAndGoal) ||
 		errors.Is(err, domain.ErrTagNotFound) ||
+		errors.Is(err, domain.ErrDebtNotFound) ||
+		errors.Is(err, domain.ErrDebtNotShared) ||
+		errors.Is(err, domain.ErrInvalidDebtShare) ||
 		errors.Is(err, domain.ErrInvalidAmount)
 }
 

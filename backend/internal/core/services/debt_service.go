@@ -18,6 +18,7 @@ func NewDebtService(debtRepo ports.DebtRepository, walletRepo ports.WalletReposi
 
 func (s *debtService) CreateDebt(userID int, d domain.Debt) (domain.Debt, error) {
 	d.ID = 0
+	d.LinkedInCents, d.LinkedCount = 0, 0
 	d.UserID = userID
 	d.Normalize()
 	if err := s.validate(userID, d); err != nil {
@@ -45,9 +46,11 @@ func (s *debtService) GetDebts(userID int) ([]domain.Debt, error) {
 }
 
 func (s *debtService) UpdateDebt(userID int, d domain.Debt) (domain.Debt, error) {
-	if _, err := s.findOwned(userID, d.ID); err != nil {
+	existing, err := s.findOwned(userID, d.ID)
+	if err != nil {
 		return domain.Debt{}, err
 	}
+	d.LinkedInCents, d.LinkedCount = existing.LinkedInCents, existing.LinkedCount
 	d.UserID = userID
 	d.Normalize()
 	if err := s.validate(userID, d); err != nil {
@@ -60,10 +63,31 @@ func (s *debtService) UpdateDebt(userID int, d domain.Debt) (domain.Debt, error)
 }
 
 func (s *debtService) DeleteDebt(userID int, id int) error {
-	if _, err := s.findOwned(userID, id); err != nil {
+	existing, err := s.findOwned(userID, id)
+	if err != nil {
 		return err
 	}
+	// Its transactions would lose the other half of what they moved.
+	if existing.LinkedCount > 0 {
+		return domain.ErrDebtHasExpenses
+	}
 	return s.debtRepo.DeleteDebt(id)
+}
+
+func (s *debtService) SettleDebt(userID int, id int) (domain.Debt, error) {
+	d, err := s.findOwned(userID, id)
+	if err != nil {
+		return domain.Debt{}, err
+	}
+	if !d.IsShared && d.LinkedCount == 0 {
+		return domain.Debt{}, domain.ErrDebtNotShared
+	}
+	d.AmountInCents = 0
+	d.DueDate = nil
+	if err := s.debtRepo.UpdateDebt(d); err != nil {
+		return domain.Debt{}, err
+	}
+	return d, nil
 }
 
 func (s *debtService) validate(userID int, d domain.Debt) error {
@@ -73,6 +97,17 @@ func (s *debtService) validate(userID int, d domain.Debt) error {
 	wallet, err := s.walletRepo.GetWalletByID(d.WalletID)
 	if err != nil || wallet.UserID != userID {
 		return domain.ErrWalletNotFound
+	}
+	if d.IsShared {
+		debts, err := s.debtRepo.FindDebtsByUser(userID)
+		if err != nil {
+			return err
+		}
+		for _, other := range debts {
+			if other.IsShared && other.ID != d.ID {
+				return domain.ErrSharedDebtExists
+			}
+		}
 	}
 	return nil
 }

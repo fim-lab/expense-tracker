@@ -54,11 +54,7 @@ func (r *TransactionRepository) saveLocked(t domain.Transaction) int {
 
 	wallet, ok := r.repo.wallets[t.WalletID]
 	if ok {
-		adjustment := t.AmountInCents
-		if t.Type == domain.Expense {
-			adjustment = -t.AmountInCents
-		}
-		wallet.BalanceCents += adjustment
+		wallet.BalanceCents += t.WalletEffectInCents()
 		r.repo.wallets[t.WalletID] = wallet
 	}
 
@@ -157,7 +153,7 @@ func (r *TransactionRepository) searchLocked(userID int, criteria domain.Transac
 			}
 		}
 
-		if criteria.WalletID != nil && t.WalletID != *criteria.WalletID {
+		if criteria.WalletID != nil && (t.WalletID != *criteria.WalletID || t.DebtShareInCents < 0) {
 			continue
 		}
 
@@ -277,10 +273,10 @@ func (r *TransactionRepository) SumSearchedTransactionAmounts(userID int, criter
 
 	var sum int
 	for _, t := range r.searchLocked(userID, criteria) {
-		if t.Type == domain.Expense {
-			sum -= t.AmountInCents
+		if criteria.WalletID != nil {
+			sum += t.WalletEffectInCents()
 		} else {
-			sum += t.AmountInCents
+			sum += signedAmount(t)
 		}
 	}
 
@@ -312,7 +308,7 @@ func (r *TransactionRepository) DeleteTransaction(id int) error {
 
 	wallet, ok := r.repo.wallets[tx.WalletID]
 	if ok {
-		wallet.BalanceCents += adjustment
+		wallet.BalanceCents -= tx.WalletEffectInCents()
 		r.repo.wallets[tx.WalletID] = wallet
 	}
 
@@ -351,7 +347,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		}
 	}
 	if wallet, ok := r.repo.wallets[oldT.WalletID]; ok {
-		wallet.BalanceCents += oldAdjustment
+		wallet.BalanceCents -= oldT.WalletEffectInCents()
 		r.repo.wallets[oldT.WalletID] = wallet
 	}
 	r.adjustGoalLocked(oldT.GoalID, oldAdjustment)
@@ -371,7 +367,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		}
 	}
 	if wallet, ok := r.repo.wallets[t.WalletID]; ok {
-		wallet.BalanceCents += newAdjustment
+		wallet.BalanceCents += t.WalletEffectInCents()
 		r.repo.wallets[t.WalletID] = wallet
 	}
 	r.adjustGoalLocked(t.GoalID, newAdjustment)
@@ -413,6 +409,10 @@ func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.Transac
 			goalName = goal.Name
 		}
 	}
+	var debtName string
+	if t.DebtID != nil {
+		debtName = r.repo.debts[*t.DebtID].Description
+	}
 	wallet := r.repo.wallets[t.WalletID]
 	return domain.TransactionDTO{
 		ID:            t.ID,
@@ -425,6 +425,10 @@ func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.Transac
 		WalletName:    wallet.Name,
 		IsPending:     t.IsPending != nil && *t.IsPending,
 		TagIDs:        tagIDsOrEmpty(t.TagIDs),
+
+		DebtShareInCents: t.DebtShareInCents,
+		FullPriceInCents: t.FullPriceInCents,
+		DebtName:         debtName,
 	}
 }
 

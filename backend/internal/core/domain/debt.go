@@ -23,6 +23,14 @@ const (
 // debt that is settled (deleted) gives the amount back to, or takes it from,
 // the wallet again. DueDate is optional and, like other dates, pinned to
 // 12:00 UTC.
+//
+// The shared debt (IsShared, at most one per user) is a running balance with
+// someone the user splits expenses with. Shared expenses refer to it through
+// Transaction.DebtID and move it by their DebtShareInCents. AmountInCents and
+// Direction are always the whole balance, including those shares; it can be 0
+// and change direction. LinkedInCents is the part that comes from the shares:
+// their transactions already moved the money, so only the rest, the debt's own
+// part, has an effect on the debt's wallet and is what the repository stores.
 type Debt struct {
 	ID            int           `json:"id"`
 	UserID        int           `json:"userId"`
@@ -31,21 +39,57 @@ type Debt struct {
 	AmountInCents int           `json:"amountInCents"`
 	Direction     DebtDirection `json:"direction"`
 	DueDate       *time.Time    `json:"dueDate"`
+	IsShared      bool          `json:"isShared"`
+	// LinkedInCents is the sum of the shares of the transactions linked to
+	// the debt, positive when owed to the user, and LinkedCount their number.
+	// Both are derived on read.
+	LinkedInCents int `json:"linkedInCents"`
+	LinkedCount   int `json:"linkedCount"`
 }
 
 // WalletEffectInCents is what the debt adds to its wallet's balance: lending
-// takes money out, borrowing puts it in.
+// takes money out, borrowing puts it in. The linked shares are left out, their
+// transactions moved that money.
 func (d Debt) WalletEffectInCents() int {
-	if d.Direction == DebtOwedToMe {
-		return -d.AmountInCents
-	}
-	return d.AmountInCents
+	return d.LinkedInCents - d.NetInCents()
 }
 
 // NetInCents is what the debt adds to the user's wealth on top of the wallet
 // balances: an open claim counts positive, an open liability negative.
 func (d Debt) NetInCents() int {
-	return -d.WalletEffectInCents()
+	if d.Direction == DebtOwedByMe {
+		return -d.AmountInCents
+	}
+	return d.AmountInCents
+}
+
+// withNet returns the debt with the given signed balance. At 0 it keeps its
+// direction.
+func (d Debt) withNet(net int) Debt {
+	switch {
+	case net > 0:
+		d.AmountInCents, d.Direction = net, DebtOwedToMe
+	case net < 0:
+		d.AmountInCents, d.Direction = -net, DebtOwedByMe
+	default:
+		d.AmountInCents = 0
+	}
+	return d
+}
+
+// OwnPart is what a repository stores: the debt without its linked shares.
+func (d Debt) OwnPart() Debt {
+	own := d.withNet(d.NetInCents() - d.LinkedInCents)
+	own.LinkedInCents, own.LinkedCount = 0, 0
+	return own
+}
+
+// WithLinked is the inverse of OwnPart: it adds the shares of the linked
+// transactions to a stored debt.
+func (d Debt) WithLinked(sumInCents, count int) Debt {
+	d = d.withNet(d.NetInCents() + sumInCents)
+	d.LinkedInCents, d.LinkedCount = sumInCents, count
+	return d
 }
 
 // Normalize trims the description and pins the due date to 12:00 UTC. Call it
@@ -67,7 +111,8 @@ func (d Debt) Validate() error {
 	if d.Description == "" {
 		return ErrMissingDescription
 	}
-	if d.AmountInCents <= 0 {
+	// Only a running balance can be even.
+	if d.AmountInCents < 0 || (d.AmountInCents == 0 && !d.IsShared && d.LinkedCount == 0) {
 		return ErrInvalidAmount
 	}
 	if d.Direction != DebtOwedToMe && d.Direction != DebtOwedByMe {

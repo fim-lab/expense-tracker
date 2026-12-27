@@ -27,6 +27,9 @@ func writeDebtError(w http.ResponseWriter, err error, fallback string) {
 	case errors.Is(err, domain.ErrMissingDescription),
 		errors.Is(err, domain.ErrInvalidAmount),
 		errors.Is(err, domain.ErrInvalidDebtDirection),
+		errors.Is(err, domain.ErrSharedDebtExists),
+		errors.Is(err, domain.ErrDebtNotShared),
+		errors.Is(err, domain.ErrDebtHasExpenses),
 		errors.Is(err, domain.ErrWalletNotFound):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
@@ -127,4 +130,23 @@ func (h *DebtHandler) DeleteDebt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// SettleDebt brings the shared debt to 0 and keeps it.
+func (h *DebtHandler) SettleDebt(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(w, r)
+	if !ok {
+		return
+	}
+	id, ok := idFromURL(w, r, "id")
+	if !ok {
+		return
+	}
+	settled, err := h.service.SettleDebt(userID, id)
+	if err != nil {
+		log.Printf("Error settling debt %d for user %d: %v", id, userID, err)
+		writeDebtError(w, err, "Could not settle debt")
+		return
+	}
+	writeJSON(w, http.StatusOK, settled)
 }

@@ -47,7 +47,7 @@ func main() {
 	priceFetcher := stockprice.NewHTTPPriceFetcher(os.Getenv("STOCK_PRICE_URL_TEMPLATE"))
 	stockService := services.NewStockService(repos.StockRepository(), repos.TradeRepository(), priceFetcher)
 	depotService := services.NewDepotService(repos.DepotRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.TradeRepository(), stockService)
-	transactionService := services.NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
+	transactionService := services.NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository(), repos.DebtRepository())
 	tradeService := services.NewTradeService(repos.TradeRepository(), depotService, transactionService, stockService)
 	portfolioService := services.NewPortfolioService(repos.TradeRepository(), depotService, stockService, repos.UserRepository())
 	billService := services.NewBillService(repos.BillRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
@@ -231,6 +231,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Post("/debts", debtHandler.CreateDebt)
 	r.Put("/debts/{id}", debtHandler.UpdateDebt)
 	r.Delete("/debts/{id}", debtHandler.DeleteDebt)
+	r.Post("/debts/{id}/settle", debtHandler.SettleDebt)
 
 	r.Get("/stocks", stockHandler.GetStocks)
 	r.Post("/stocks", stockHandler.CreateStock)

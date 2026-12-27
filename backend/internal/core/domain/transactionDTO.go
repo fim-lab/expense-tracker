@@ -13,6 +13,11 @@ type TransactionDTO struct {
 	WalletName    string          `json:"walletName"`
 	IsPending     bool            `json:"isPending"`
 	TagIDs        []int           `json:"tagIds"`
+	// DebtShareInCents, FullPriceInCents and DebtName are set for a shared expense, see
+	// Transaction.DebtID.
+	DebtShareInCents int    `json:"debtShareInCents"`
+	FullPriceInCents int    `json:"fullPriceInCents"`
+	DebtName         string `json:"debtName"`
 	// GroupID is shared by the transactions a grouped search shows as one line
 	// (see TransactionSearchCriteria.Grouped); nil for a line of its own. It is
 	// derived on read and only identifies the group within one result.
@@ -27,12 +32,15 @@ type TransactionSearchCriteria struct {
 	// BudgetIDs, when set, replaces BudgetID: the service fills it with the
 	// budget and all its sub-budgets.
 	BudgetIDs []int
-	WalletID  *int
-	GoalID    *int
-	TagID     *int
-	Type      *TransactionType
-	Page      int
-	PageSize  int
+	// WalletID asks for what moved on the wallet: shared expenses the other
+	// person paid are left out, and the sum adds up what the transactions did
+	// to the wallet (WalletEffectInCents) instead of the user's own parts.
+	WalletID *int
+	GoalID   *int
+	TagID    *int
+	Type     *TransactionType
+	Page     int
+	PageSize int
 	// Grouped pages by line instead of by transaction: incomes with the same
 	// date, description and wallet, such as the shares of a salary, form one
 	// line and are never split across pages. A page then holds PageSize lines,

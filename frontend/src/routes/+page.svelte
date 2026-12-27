@@ -378,6 +378,7 @@
 	goals={page.data.goals ?? []}
 	wallets={page.data.wallets ?? []}
 	{tags}
+	{debts}
 	onsaved={invalidateAll}
 />
 

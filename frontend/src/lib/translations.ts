@@ -318,6 +318,21 @@ const tree = {
 		),
 		settleTitle: tr('Settle and remove', 'Begleichen und entfernen'),
 		none: tr('No open debts.', 'Keine offenen Schulden.'),
+		shared: tr('Use for shared expenses', 'Für gemeinsame Ausgaben verwenden'),
+		sharedHint: tr(
+			'Adds a checkbox to new expenses that splits them in half and books the other half here.',
+			'Ergänzt neue Ausgaben um ein Kästchen, das sie halbiert und die andere Hälfte hier verbucht.'
+		),
+		sharedAccountHint: tr(
+			'Settling up and changes made here move money on this account. Shared expenses use the account they were paid from.',
+			'Ausgleich und Änderungen hier bewegen Geld auf diesem Konto. Gemeinsame Ausgaben nutzen das Konto, von dem sie bezahlt wurden.'
+		),
+		settleUpTitle: tr('Settle up', 'Ausgleichen'),
+		settleUpConfirm: tr(
+			(name: string) => `Settle up "${name}"? The balance goes to 0.`,
+			(name) => `„${name}“ ausgleichen? Der Saldo wird auf 0 gesetzt.`
+		),
+		settledUp: tr('Already settled up', 'Bereits ausgeglichen'),
 		paidFrom: tr('Paid from account', 'Bezahlt von Konto'),
 		paidInto: tr('Paid into account', 'Eingezahlt auf Konto'),
 		paidFromHint: tr(
@@ -594,6 +609,34 @@ const tree = {
 		deleteFailed: tr('Failed to delete transaction', 'Die Buchung konnte nicht gelöscht werden'),
 		descriptionPlaceholder: tr('Grocery shopping...', 'Lebensmitteleinkauf …'),
 		type: tr('Type', 'Art'),
+		shared: tr('Shared', 'Gemeinsam'),
+		paidBy: tr('Paid by', 'Bezahlt von'),
+		paidByMe: tr('me', 'mir'),
+		paidByPartner: tr('partner', 'Partner'),
+		yourShare: tr(
+			(amount: string) => `Your share ${amount}`,
+			(amount) => `Dein Anteil ${amount}`
+		),
+		owedToYou: tr(
+			(amount: string) => `you're owed ${amount}`,
+			(amount) => `du bekommst ${amount}`
+		),
+		youOwe: tr(
+			(amount: string) => `you owe ${amount}`,
+			(amount) => `du schuldest ${amount}`
+		),
+		even: tr('even', 'ausgeglichen'),
+		centToMe: tr('Move the extra cent to me', 'Den übrigen Cent mir zuteilen'),
+		centToPartner: tr('Move the extra cent to my partner', 'Den übrigen Cent dem Partner zuteilen'),
+		sharedTooSmall: tr(
+			'This amount is too small to split.',
+			'Dieser Betrag ist zu klein zum Teilen.'
+		),
+		ofTotal: tr(
+			(amount: string) => `of ${amount}`,
+			(amount) => `von ${amount}`
+		),
+		partnerPaid: tr('partner paid', 'Partner hat bezahlt'),
 		expense: tr('Expense', 'Ausgabe'),
 		income: tr('Income', 'Einnahme'),
 		addTag: tr(

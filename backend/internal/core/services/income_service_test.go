@@ -44,7 +44,7 @@ func newIncomeFixtureWith(t *testing.T, repos ports.Repositories, incomeRepo por
 		t.Fatalf("could not seed: %v", err)
 	}
 
-	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository(), repos.DebtRepository())
 	svc := NewIncomeService(incomeRepo, repos.WalletRepository(), repos.BudgetRepository(), repos.GoalRepository(), txSvc)
 	svc.(*incomeService).now = func() time.Time { return today }
 

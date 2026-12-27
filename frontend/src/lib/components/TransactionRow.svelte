@@ -48,7 +48,16 @@
 					{transaction.budgetName || transaction.goalName}
 				</span>
 			{/if}
-			{#if transaction.walletName}<span>{transaction.walletName}</span>{/if}
+			{#if transaction.debtShareInCents < 0}
+				<span title={transaction.debtName}>{t().transactions.partnerPaid}</span>
+			{:else if transaction.walletName}
+				<span>{transaction.walletName}</span>
+			{/if}
+			{#if transaction.debtShareInCents > 0}
+				<span title={transaction.debtName}
+					>{t().transactions.ofTotal(formatCurrency(transaction.fullPriceInCents))}</span
+				>
+			{/if}
 		</span>
 		{#if txTags.length > 0}
 			<span class="tags">

@@ -22,10 +22,13 @@
 	let direction = $state<DebtDirection>('OWED_TO_ME');
 	let walletId = $state(0);
 	let dueDate = $state('');
+	let isShared = $state(false);
 	let errorMessage = $state('');
 	let saving = $state(false);
 
 	const isNew = $derived(debt === null);
+	// Only the running balance of shared expenses can be even.
+	const canBeZero = $derived(isShared || (debt?.linkedCount ?? 0) > 0);
 
 	function reset() {
 		description = debt?.description ?? '';
@@ -33,6 +36,7 @@
 		direction = debt?.direction ?? 'OWED_TO_ME';
 		walletId = debt?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		dueDate = debt?.dueDate ? debt.dueDate.slice(0, 10) : '';
+		isShared = debt?.isShared ?? false;
 		errorMessage = '';
 		saving = false;
 	}
@@ -56,7 +60,7 @@
 		errorMessage = '';
 
 		const amountInCents = Math.round((amount ?? 0) * 100);
-		if (amountInCents <= 0) {
+		if (amountInCents < 0 || (amountInCents === 0 && !canBeZero)) {
 			errorMessage = t().common.amountPositive;
 			return;
 		}
@@ -70,6 +74,7 @@
 			amountInCents,
 			direction,
 			walletId,
+			isShared,
 			// A calendar date: the API pins it to 12:00 UTC.
 			dueDate: dueDate ? `${dueDate}T12:00:00Z` : null
 		};
@@ -126,7 +131,13 @@
 			<div class="grid">
 				<label>
 					{t().common.amountEur}
-					<input type="number" bind:value={amount} step="0.01" min="0.01" required />
+					<input
+						type="number"
+						bind:value={amount}
+						step="0.01"
+						min={canBeZero ? 0 : 0.01}
+						required
+					/>
 				</label>
 				<label>
 					{t().common.dueDate} <small>{t().common.optional}</small>
@@ -135,7 +146,11 @@
 			</div>
 
 			<label>
-				{direction === 'OWED_TO_ME' ? t().debts.paidFrom : t().debts.paidInto}
+				{isShared
+					? t().common.account
+					: direction === 'OWED_TO_ME'
+						? t().debts.paidFrom
+						: t().debts.paidInto}
 				<select bind:value={walletId} required>
 					<option value={0} disabled>{t().common.selectAccount}</option>
 					{#each wallets as wallet (wallet.id)}
@@ -143,9 +158,19 @@
 					{/each}
 				</select>
 				<small>
-					{direction === 'OWED_TO_ME' ? t().debts.paidFromHint : t().debts.paidIntoHint}
+					{isShared
+						? t().debts.sharedAccountHint
+						: direction === 'OWED_TO_ME'
+							? t().debts.paidFromHint
+							: t().debts.paidIntoHint}
 				</small>
 			</label>
+
+			<label>
+				<input type="checkbox" bind:checked={isShared} aria-describedby="debt-shared-hint" />
+				{t().debts.shared}
+			</label>
+			<small id="debt-shared-hint">{t().debts.sharedHint}</small>
 
 			{#if errorMessage}
 				<p class="error-message" role="alert">{errorMessage}</p>
