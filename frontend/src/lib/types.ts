@@ -28,6 +28,14 @@ export interface Transaction {
 	isPending: boolean;
 	/** Ids of the user's tags; left out of an update, the tags are kept. */
 	tagIds: number[];
+	/** A shared expense: the debt it moves, else null. */
+	debtId: number | null;
+	/**
+	 * What a shared expense adds to the debt; amountInCents is then only the
+	 * user's own part. Positive: the other person's part, the user paid
+	 * everything. -amountInCents: the other person paid. Else 0.
+	 */
+	debtShareInCents: number;
 }
 
 export interface TransactionDTO {
@@ -42,6 +50,10 @@ export interface TransactionDTO {
 	walletName: string;
 	isPending: boolean;
 	tagIds: number[];
+	/** See Transaction.debtShareInCents. */
+	debtShareInCents: number;
+	/** Description of the debt a shared expense moves, else "". */
+	debtName: string;
 	/** Shared by the transactions a grouped search shows as one line, else null. */
 	groupId: number | null;
 }
@@ -240,6 +252,12 @@ export interface Debt {
 	direction: DebtDirection;
 	/** Optional; a calendar date pinned to 12:00 UTC. */
 	dueDate: string | null;
+	/** The running balance shared expenses are booked on; at most one per user. */
+	isShared: boolean;
+	/** The part of the balance that comes from linked shared expenses, signed. */
+	linkedInCents: number;
+	/** Number of linked shared expenses; the debt cannot be deleted while > 0. */
+	linkedCount: number;
 }
 
 export type TradeType = 'BUY' | 'SELL';

@@ -16,7 +16,11 @@ func NewDebtRepository(db *sql.DB) *DebtRepository {
 	return &DebtRepository{db: db}
 }
 
-const debtColumns = `id, user_id, description, wallet_id, amount_in_cents, direction, due_date`
+// debtColumns ends with the sum and number of the linked shares, which the
+// table does not hold: a row stores only the debt's own part (Debt.OwnPart).
+const debtColumns = `id, user_id, description, wallet_id, amount_in_cents, direction, due_date, is_shared,
+	(SELECT COALESCE(SUM(t.debt_share_cents), 0)::bigint FROM transactions t WHERE t.debt_id = debts.id),
+	(SELECT COUNT(*) FROM transactions t WHERE t.debt_id = debts.id)`
 
 // due_date is a DATE: write it as a plain date so no time zone can shift the
 // day, and pin what is read back to 12:00 UTC like the service does.
@@ -30,14 +34,15 @@ func debtDueDateParam(t *time.Time) any {
 func scanDebt(row interface{ Scan(...any) error }) (domain.Debt, error) {
 	var d domain.Debt
 	var due sql.NullTime
-	if err := row.Scan(&d.ID, &d.UserID, &d.Description, &d.WalletID, &d.AmountInCents, &d.Direction, &due); err != nil {
+	var linkedInCents, linkedCount int
+	if err := row.Scan(&d.ID, &d.UserID, &d.Description, &d.WalletID, &d.AmountInCents, &d.Direction, &due, &d.IsShared, &linkedInCents, &linkedCount); err != nil {
 		return domain.Debt{}, err
 	}
 	if due.Valid {
 		pinned := domain.CalendarDate(due.Time.Year(), due.Time.Month(), due.Time.Day())
 		d.DueDate = &pinned
 	}
-	return d, nil
+	return d.WithLinked(linkedInCents, linkedCount), nil
 }
 
 func adjustWalletBalance(tx *sql.Tx, walletID int, delta int) error {
@@ -55,12 +60,13 @@ func (r *DebtRepository) SaveDebt(d domain.Debt) (int, error) {
 	defer tx.Rollback()
 
 	query := `
-		INSERT INTO debts (user_id, description, wallet_id, amount_in_cents, direction, due_date)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO debts (user_id, description, wallet_id, amount_in_cents, direction, due_date, is_shared)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id
 	`
+	d.LinkedInCents = 0 // a new debt has no transactions yet
 	var id int
-	if err := tx.QueryRow(query, d.UserID, d.Description, d.WalletID, d.AmountInCents, d.Direction, debtDueDateParam(d.DueDate)).Scan(&id); err != nil {
+	if err := tx.QueryRow(query, d.UserID, d.Description, d.WalletID, d.AmountInCents, d.Direction, debtDueDateParam(d.DueDate), d.IsShared).Scan(&id); err != nil {
 		return 0, fmt.Errorf("error saving debt: %w", err)
 	}
 	if err := adjustWalletBalance(tx, d.WalletID, d.WalletEffectInCents()); err != nil {
@@ -119,10 +125,12 @@ func (r *DebtRepository) UpdateDebt(d domain.Debt) error {
 
 	query := `
 		UPDATE debts
-		SET description = $1, wallet_id = $2, amount_in_cents = $3, direction = $4, due_date = $5
-		WHERE id = $6 AND user_id = $7
+		SET description = $1, wallet_id = $2, amount_in_cents = $3, direction = $4, due_date = $5, is_shared = $6
+		WHERE id = $7 AND user_id = $8
 	`
-	if _, err := tx.Exec(query, d.Description, d.WalletID, d.AmountInCents, d.Direction, debtDueDateParam(d.DueDate), d.ID, d.UserID); err != nil {
+	d.LinkedInCents = existing.LinkedInCents
+	own := d.OwnPart()
+	if _, err := tx.Exec(query, d.Description, d.WalletID, own.AmountInCents, own.Direction, debtDueDateParam(d.DueDate), d.IsShared, d.ID, d.UserID); err != nil {
 		return fmt.Errorf("error updating debt: %w", err)
 	}
 	if err := adjustWalletBalance(tx, existing.WalletID, -existing.WalletEffectInCents()); err != nil {

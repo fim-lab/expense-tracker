@@ -10,7 +10,7 @@ import (
 
 func TestImportTransactions(t *testing.T) {
 	repos := memory.NewCleanRepositories()
-	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
+	svc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository(), repos.DebtRepository())
 	stockSvc := NewStockService(repos.StockRepository(), repos.TradeRepository(), nil)
 	importSvc := NewImportService(repos.UserRepository(), repos.BudgetRepository(), repos.BudgetGroupRepository(), repos.WalletRepository(), repos.DepotRepository(), repos.TransactionRepository(), repos.TradeRepository(), repos.BillRepository(), repos.IncomeRepository(), repos.DebtRepository(), repos.PensionRepository(), repos.AssetRepository(), repos.GoalRepository(), repos.TagRepository(), stockSvc)
 

@@ -19,11 +19,25 @@ func (r *DebtRepository) adjustWalletLocked(walletID int, delta int) {
 	}
 }
 
+// readLocked completes a stored debt, which holds only its own part, with the
+// shares of the transactions linked to it. The caller holds the lock.
+func (r *DebtRepository) readLocked(d domain.Debt) domain.Debt {
+	sum, count := 0, 0
+	for _, t := range r.repo.transactions {
+		if t.DebtID != nil && *t.DebtID == d.ID {
+			sum += t.DebtShareInCents
+			count++
+		}
+	}
+	return d.WithLinked(sum, count)
+}
+
 func (r *DebtRepository) SaveDebt(d domain.Debt) (int, error) {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
 	d.ID = r.repo.nextID()
-	r.repo.debts[d.ID] = d
+	d.LinkedInCents = 0 // a new debt has no transactions yet
+	r.repo.debts[d.ID] = d.OwnPart()
 	r.adjustWalletLocked(d.WalletID, d.WalletEffectInCents())
 	return d.ID, nil
 }
@@ -35,7 +49,7 @@ func (r *DebtRepository) GetDebtByID(id int) (domain.Debt, error) {
 	if !ok {
 		return domain.Debt{}, domain.ErrDebtNotFound
 	}
-	return d, nil
+	return r.readLocked(d), nil
 }
 
 func (r *DebtRepository) FindDebtsByUser(userID int) ([]domain.Debt, error) {
@@ -44,7 +58,7 @@ func (r *DebtRepository) FindDebtsByUser(userID int) ([]domain.Debt, error) {
 	var res []domain.Debt
 	for _, d := range r.repo.debts {
 		if d.UserID == userID {
-			res = append(res, d)
+			res = append(res, r.readLocked(d))
 		}
 	}
 	return res, nil
@@ -57,9 +71,11 @@ func (r *DebtRepository) UpdateDebt(d domain.Debt) error {
 	if !ok {
 		return domain.ErrDebtNotFound
 	}
+	existing = r.readLocked(existing)
+	d.LinkedInCents = existing.LinkedInCents
 	r.adjustWalletLocked(existing.WalletID, -existing.WalletEffectInCents())
 	r.adjustWalletLocked(d.WalletID, d.WalletEffectInCents())
-	r.repo.debts[d.ID] = d
+	r.repo.debts[d.ID] = d.OwnPart()
 	return nil
 }
 

@@ -9,6 +9,7 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import TagChip from '$lib/components/TagChip.svelte';
 	import { tagsFor } from '$lib/tags';
+	import { fullPriceInCents } from '$lib/debts';
 	import type { Tag, TransactionDTO } from '$lib/types';
 
 	let {
@@ -48,7 +49,16 @@
 					{transaction.budgetName || transaction.goalName}
 				</span>
 			{/if}
-			{#if transaction.walletName}<span>{transaction.walletName}</span>{/if}
+			{#if transaction.debtShareInCents < 0}
+				<span title={transaction.debtName}>{t().transactions.partnerPaid}</span>
+			{:else if transaction.walletName}
+				<span>{transaction.walletName}</span>
+			{/if}
+			{#if transaction.debtShareInCents > 0}
+				<span title={transaction.debtName}
+					>{t().transactions.ofTotal(formatCurrency(fullPriceInCents(transaction)))}</span
+				>
+			{/if}
 		</span>
 		{#if txTags.length > 0}
 			<span class="tags">

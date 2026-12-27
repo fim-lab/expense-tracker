@@ -35,7 +35,7 @@ func newGoalFixture(t *testing.T) goalFixture {
 	if err := errors.Join(seed...); err != nil {
 		t.Fatalf("could not seed: %v", err)
 	}
-	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository())
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository(), repos.DebtRepository())
 	return goalFixture{
 		repos:           repos,
 		goalSvc:         NewGoalService(repos.GoalRepository(), repos.BudgetRepository(), repos.IncomeRepository(), repos.TagRepository()),

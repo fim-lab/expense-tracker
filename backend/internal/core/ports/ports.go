@@ -150,8 +150,11 @@ type DebtService interface {
 	GetDebts(userID int) ([]domain.Debt, error)
 	UpdateDebt(userID int, d domain.Debt) (domain.Debt, error)
 	// DeleteDebt settles the debt: its amount goes back to, or out of, its
-	// wallet.
+	// wallet. A debt with linked shared expenses cannot be deleted.
 	DeleteDebt(userID int, id int) error
+	// SettleDebt brings the shared debt to 0: its balance goes back to, or
+	// out of, its wallet, and the debt stays for the next shared expense.
+	SettleDebt(userID int, id int) (domain.Debt, error)
 }
 
 type PensionService interface {
@@ -389,7 +392,8 @@ type GoalRepository interface {
 
 // DebtRepository stores debts and keeps wallet balances in step: saving,
 // updating and deleting a debt apply, swap and undo its WalletEffectInCents on
-// its wallet in the same write.
+// its wallet in the same write. They store Debt.OwnPart and return the debt
+// with the shares of its linked transactions (Debt.WithLinked).
 type DebtRepository interface {
 	SaveDebt(d domain.Debt) (int, error)
 	GetDebtByID(id int) (domain.Debt, error)

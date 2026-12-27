@@ -4,7 +4,9 @@
 	import { resolve } from '$app/paths';
 	import TagChip from '$lib/components/TagChip.svelte';
 	import { budgetKey, goalKey, parseTargetKey, targetKey, type TargetKey } from '$lib/goals';
-	import type { Budget, Goal, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
+	import { debtNet, fullPriceInCents, splitShared } from '$lib/debts';
+	import { formatCurrency } from '$lib/utils';
+	import type { Budget, Debt, Goal, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -17,6 +19,8 @@
 		wallets: Wallet[];
 		/** All tags of the user, offered as chips to pick from. */
 		tags?: Tag[];
+		/** The user's debts; one marked as shared offers the "Shared" checkbox. */
+		debts?: Debt[];
 		/** Called after a successful save, before the dialog closes. */
 		onsaved: (isNew: boolean) => Promise<void> | void;
 	}
@@ -28,6 +32,7 @@
 		goals = [],
 		wallets,
 		tags = [],
+		debts = [],
 		onsaved
 	}: Props = $props();
 
@@ -40,7 +45,10 @@
 	let date = $state('');
 	let type = $state<TransactionType>('EXPENSE');
 	let description = $state('');
+	/** The full price: of a shared expense, only a half is the user's. */
 	let amount: number | null = $state(null);
+	let shared = $state(false);
+	let paidBy = $state<'ME' | 'PARTNER'>('ME');
 	/** The budget or goal, "b:<id>" / "g:<id>", or "" before one is chosen. */
 	let target: TargetKey = $state('');
 	let walletId = $state(0);
@@ -56,6 +64,24 @@
 		budgets.filter((b) => b.visible || (existing !== null && b.id === existing.budgetId))
 	);
 
+	// An already linked expense keeps its debt, even if another one is shared now.
+	const sharedDebt = $derived(
+		debts.find((d) => (existing?.debtId ? d.id === existing.debtId : d.isShared)) ?? null
+	);
+	const isShared = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
+	const partnerPaid = $derived(isShared && paidBy === 'PARTNER');
+	const split = $derived(splitShared(Math.round((amount ?? 0) * 100), paidBy === 'ME'));
+	/** The debt's balance without this expense, and with it as entered. */
+	const debtBefore = $derived.by(() =>
+		sharedDebt ? debtNet(sharedDebt) - (existing?.debtShareInCents ?? 0) : 0
+	);
+
+	function balanceLabel(net: number): string {
+		if (net === 0) return t().transactions.even;
+		const text = formatCurrency(Math.abs(net));
+		return net > 0 ? t().transactions.owedToYou(text) : t().transactions.youOwe(text);
+	}
+
 	function localToday(): string {
 		const now = new Date();
 		const pad = (n: number) => String(n).padStart(2, '0');
@@ -67,7 +93,9 @@
 		date = tx ? new Date(tx.date).toISOString().split('T')[0] : localToday();
 		type = tx?.type ?? 'EXPENSE';
 		description = tx?.description ?? '';
-		amount = tx ? tx.amountInCents / 100 : null;
+		amount = tx ? fullPriceInCents(tx) / 100 : null;
+		shared = tx !== null && tx.debtId !== null;
+		paidBy = tx && tx.debtShareInCents < 0 ? 'PARTNER' : 'ME';
 		target = targetKey(tx?.budgetId, tx?.goalId);
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		tagIds = [...(tx?.tagIds ?? [])];
@@ -122,7 +150,11 @@
 			errorMessage = t().common.amountPositive;
 			return;
 		}
-		if (!walletId) {
+		if (isShared && split.debtShareInCents === 0) {
+			errorMessage = t().transactions.sharedTooSmall;
+			return;
+		}
+		if (!walletId && !partnerPaid) {
 			errorMessage = t().common.selectAccountError;
 			return;
 		}
@@ -135,8 +167,11 @@
 		const common = {
 			date: new Date(date).toISOString(),
 			description: description.trim(),
-			amountInCents,
-			walletId,
+			amountInCents: isShared ? split.amountInCents : amountInCents,
+			debtId: isShared ? sharedDebt!.id : null,
+			debtShareInCents: isShared ? split.debtShareInCents : 0,
+			// Every transaction has an account; one the partner paid moves nothing on it.
+			walletId: partnerPaid ? sharedDebt!.walletId : walletId,
 			budgetId,
 			goalId,
 			type,
@@ -202,6 +237,38 @@
 					</label>
 				</div>
 
+				{#if sharedDebt && type === 'EXPENSE'}
+					<div class="shared">
+						<div class="shared-controls">
+							<label>
+								<input type="checkbox" bind:checked={shared} />
+								{t().transactions.shared}
+							</label>
+							{#if shared}
+								<div class="paid-by" role="radiogroup" aria-label={t().transactions.paidBy}>
+									<span>{t().transactions.paidBy}</span>
+									<label>
+										<input type="radio" name="paid-by" bind:group={paidBy} value="ME" />
+										{t().transactions.paidByMe}
+									</label>
+									<label>
+										<input type="radio" name="paid-by" bind:group={paidBy} value="PARTNER" />
+										{t().transactions.paidByPartner}
+									</label>
+								</div>
+							{/if}
+						</div>
+						{#if shared && split.debtShareInCents !== 0}
+							<small>
+								{t().transactions.yourShare(formatCurrency(split.amountInCents))} ·
+								{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
+									debtBefore + split.debtShareInCents
+								)}
+							</small>
+						{/if}
+					</div>
+				{/if}
+
 				<div class="grid">
 					<label>
 						{goals.length > 0 ? t().transactions.budgetOrGoal : t().common.budget}
@@ -227,15 +294,17 @@
 							{/if}
 						</select>
 					</label>
-					<label>
-						{t().common.account}
-						<select bind:value={walletId} required>
-							<option value={0} disabled>{t().common.selectAccount}</option>
-							{#each wallets as wallet (wallet.id)}
-								<option value={wallet.id}>{wallet.name}</option>
-							{/each}
-						</select>
-					</label>
+					{#if !partnerPaid}
+						<label>
+							{t().common.account}
+							<select bind:value={walletId} required>
+								<option value={0} disabled>{t().common.selectAccount}</option>
+								{#each wallets as wallet (wallet.id)}
+									<option value={wallet.id}>{wallet.name}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
 				</div>
 
 				<fieldset class="tags">
@@ -284,6 +353,33 @@
 		margin: 0;
 		padding: 0;
 		border: none;
+	}
+
+	.shared {
+		margin-bottom: var(--pico-spacing);
+	}
+
+	.shared-controls,
+	.paid-by {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 1rem;
+	}
+
+	.shared-controls {
+		column-gap: 2rem;
+	}
+
+	.shared label {
+		width: auto;
+		margin: 0;
+	}
+
+	.shared small {
+		display: block;
+		margin-top: 0.25rem;
+		color: var(--pico-muted-color);
 	}
 
 	.tags {

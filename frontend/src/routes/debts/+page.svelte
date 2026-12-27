@@ -8,9 +8,10 @@
 	import ScaleIcon from '$lib/components/icons/ScaleIcon.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
+	import CheckIcon from '$lib/components/icons/CheckIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import DebtDialog from '$lib/components/DebtDialog.svelte';
-	import { debtTotals } from '$lib/debts';
+	import { debtNet, debtTotals } from '$lib/debts';
 	import { formatCurrency } from '$lib/utils';
 	import { formatDay as formatDate, localToday } from '$lib/recurrence';
 	import type { Debt } from '$lib/types';
@@ -49,9 +50,9 @@
 		return walletNames.get(debt.walletId) ?? t().debts.itsAccount;
 	}
 
-	/** Signed: a claim counts positive, a liability negative. */
-	function netOf(debt: Debt): number {
-		return debt.direction === 'OWED_TO_ME' ? debt.amountInCents : -debt.amountInCents;
+	/** The shared debt stays when it is settled, for the next shared expense. */
+	function staysOpen(debt: Debt): boolean {
+		return debt.linkedCount > 0 || (debt.isShared && debt.amountInCents > 0);
 	}
 
 	async function settleDebt(debt: Debt) {
@@ -60,12 +61,18 @@
 			debt.direction === 'OWED_TO_ME'
 				? t().debts.goesBack(amount, walletName(debt))
 				: t().debts.takenOut(amount, walletName(debt));
-		if (!confirm(`${t().debts.settleConfirm(debt.description)} ${effect}`)) return;
+		const stays = staysOpen(debt);
+		const question = stays
+			? t().debts.settleUpConfirm(debt.description)
+			: t().debts.settleConfirm(debt.description);
+		if (!confirm(debt.amountInCents > 0 ? `${question} ${effect}` : question)) return;
 		busy.add(debt.id);
 		message = '';
 		errorMessage = '';
 		try {
-			const res = await fetch(`/api/debts/${debt.id}`, { method: 'DELETE' });
+			const res = stays
+				? await fetch(`/api/debts/${debt.id}/settle`, { method: 'POST' })
+				: await fetch(`/api/debts/${debt.id}`, { method: 'DELETE' });
 			if (!res.ok) {
 				errorMessage = t().debts.settleFailed(debt.description, await res.text());
 				return;
@@ -169,17 +176,21 @@
 								{debt.description}
 							</td>
 							<td class="col-direction">
-								{debt.direction === 'OWED_TO_ME' ? t().debts.owedToMe : t().debts.iOwe}
+								{#if debt.amountInCents === 0}
+									<span class="muted">–</span>
+								{:else}
+									{debt.direction === 'OWED_TO_ME' ? t().debts.owedToMe : t().debts.iOwe}
+								{/if}
 							</td>
 							<td class="col-account" title={walletNames.get(debt.walletId)}>
 								{walletNames.get(debt.walletId) ?? '–'}
 							</td>
 							<td
 								class="col-amount"
-								class:positive={debt.direction === 'OWED_TO_ME'}
-								class:negative={debt.direction === 'OWED_BY_ME'}
+								class:positive={debtNet(debt) > 0}
+								class:negative={debtNet(debt) < 0}
 							>
-								{formatCurrency(netOf(debt))}
+								{formatCurrency(debtNet(debt))}
 							</td>
 							<td class="col-actions">
 								<div class="actions">
@@ -193,16 +204,31 @@
 									>
 										<EditIcon />
 									</button>
-									<button
-										type="button"
-										class="icon-btn delete"
-										disabled={busy.has(debt.id)}
-										aria-label={t().debts.settleItem(debt.description)}
-										title={t().debts.settleTitle}
-										onclick={() => settleDebt(debt)}
-									>
-										<DeleteIcon />
-									</button>
+									{#if staysOpen(debt)}
+										<button
+											type="button"
+											class="icon-btn"
+											disabled={busy.has(debt.id) || debt.amountInCents === 0}
+											aria-label={t().debts.settleItem(debt.description)}
+											title={debt.amountInCents === 0
+												? t().debts.settledUp
+												: t().debts.settleUpTitle}
+											onclick={() => settleDebt(debt)}
+										>
+											<CheckIcon />
+										</button>
+									{:else}
+										<button
+											type="button"
+											class="icon-btn delete"
+											disabled={busy.has(debt.id)}
+											aria-label={t().debts.settleItem(debt.description)}
+											title={t().debts.settleTitle}
+											onclick={() => settleDebt(debt)}
+										>
+											<DeleteIcon />
+										</button>
+									{/if}
 								</div>
 							</td>
 						</tr>

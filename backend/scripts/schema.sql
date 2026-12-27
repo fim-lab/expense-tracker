@@ -65,6 +65,25 @@ CREATE TABLE IF NOT EXISTS goals (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Money lent (OWED_TO_ME) or borrowed (OWED_BY_ME) through a wallet. A debt
+-- is not a transaction, but it is part of the wallet's balance: the
+-- repository adjusts wallets.balance_cents on every insert, update and delete.
+-- A wallet with open debts cannot be deleted.
+CREATE TABLE IF NOT EXISTS debts (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE RESTRICT,
+    amount_in_cents BIGINT NOT NULL CHECK (amount_in_cents >= 0),
+    direction TEXT NOT NULL CHECK (direction IN ('OWED_TO_ME', 'OWED_BY_ME')),
+    due_date DATE,
+    -- The running balance shared expenses are booked on (transactions.debt_id).
+    -- amount_in_cents and direction are then only the debt's own part: the
+    -- balance shown adds the debt_share_cents of the linked transactions.
+    is_shared BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS transactions (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -80,8 +99,13 @@ CREATE TABLE IF NOT EXISTS transactions (
     is_pending BOOLEAN NOT NULL DEFAULT FALSE,
     -- list of tag ids, e.g. [3, 7]
     tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    -- a shared expense: amount_in_cents is the user's own part, and
+    -- debt_share_cents what it adds to the debt (positive: owed to the user)
+    debt_id INT REFERENCES debts(id),
+    debt_share_cents BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    CHECK (budget_id IS NULL OR goal_id IS NULL)
+    CHECK (budget_id IS NULL OR goal_id IS NULL),
+    CONSTRAINT transactions_debt_share CHECK ((debt_id IS NULL) = (debt_share_cents = 0))
 );
 
 -- A coloured label for transactions; transactions.tags lists tag ids.
@@ -198,21 +222,6 @@ CREATE TABLE IF NOT EXISTS income_shares (
     CHECK ((budget_id IS NULL) <> (goal_id IS NULL))
 );
 
--- Money lent (OWED_TO_ME) or borrowed (OWED_BY_ME) through a wallet. A debt
--- is not a transaction, but it is part of the wallet's balance: the
--- repository adjusts wallets.balance_cents on every insert, update and delete.
--- A wallet with open debts cannot be deleted.
-CREATE TABLE IF NOT EXISTS debts (
-    id SERIAL PRIMARY KEY,
-    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    description TEXT NOT NULL,
-    wallet_id INT NOT NULL REFERENCES wallets(id) ON DELETE RESTRICT,
-    amount_in_cents BIGINT NOT NULL CHECK (amount_in_cents > 0),
-    direction TEXT NOT NULL CHECK (direction IN ('OWED_TO_ME', 'OWED_BY_ME')),
-    due_date DATE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
 -- A retirement account whose value the user only learns from time to time:
 -- balance_in_cents is the last known balance, as of balance_date. It moves no
 -- money and is not tied to a wallet.
@@ -260,6 +269,9 @@ CREATE INDEX IF NOT EXISTS idx_incomes_user_id ON incomes(user_id);
 CREATE INDEX IF NOT EXISTS idx_income_shares_budget_id ON income_shares(budget_id);
 CREATE INDEX IF NOT EXISTS idx_debts_user_id ON debts(user_id);
 CREATE INDEX IF NOT EXISTS idx_debts_wallet_id ON debts(wallet_id);
+-- at most one debt per user is the running balance of shared expenses
+CREATE UNIQUE INDEX IF NOT EXISTS idx_debts_one_shared ON debts(user_id) WHERE is_shared;
+CREATE INDEX IF NOT EXISTS idx_transactions_debt_id ON transactions(debt_id);
 CREATE INDEX IF NOT EXISTS idx_pensions_user_id ON pensions(user_id);
 CREATE INDEX IF NOT EXISTS idx_assets_user_id ON assets(user_id);
 CREATE INDEX IF NOT EXISTS idx_goals_user_id ON goals(user_id);

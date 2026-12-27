@@ -1,0 +1,253 @@
+package services
+
+import (
+	"testing"
+	"time"
+
+	"github.com/fim-lab/expense-tracker/internal/core/domain"
+	"github.com/fim-lab/expense-tracker/internal/core/ports"
+)
+
+type sharedFixture struct {
+	debtFixture
+	txSvc    ports.TransactionService
+	budgetID int
+	debt     domain.Debt
+}
+
+// newSharedFixture has a shared debt on wallet B that starts with 45.00 owed
+// to the user.
+func newSharedFixture(t *testing.T) sharedFixture {
+	t.Helper()
+	d := newDebtFixture(t)
+	f := sharedFixture{
+		debtFixture: d,
+		txSvc:       NewTransactionService(d.repos.TransactionRepository(), d.repos.BudgetRepository(), d.repos.WalletRepository(), d.repos.TagRepository(), d.repos.GoalRepository(), d.repos.DebtRepository()),
+		budgetID:    20,
+	}
+	if err := d.repos.BudgetRepository().SaveBudget(domain.Budget{ID: f.budgetID, UserID: d.userID, Name: "Groceries"}); err != nil {
+		t.Fatalf("could not seed budget: %v", err)
+	}
+	f.debt = d.mustCreate(t, domain.Debt{Description: "Shared", WalletID: d.walletB, AmountInCents: 4500, Direction: domain.DebtOwedToMe, IsShared: true})
+	return f
+}
+
+// expense is a shared expense paid from wallet A.
+func (f sharedFixture) expense(amount, share int) domain.Transaction {
+	return domain.Transaction{
+		Date: time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC), Description: "Groceries", Type: domain.Expense,
+		WalletID: f.walletA, BudgetID: &f.budgetID, AmountInCents: amount, DebtID: &f.debt.ID, DebtShareInCents: share,
+	}
+}
+
+func (f sharedFixture) mustBook(t *testing.T, tx domain.Transaction) domain.Transaction {
+	t.Helper()
+	id, err := f.txSvc.CreateTransaction(f.userID, tx)
+	if err != nil {
+		t.Fatalf("CreateTransaction failed: %v", err)
+	}
+	tx.ID = id
+	return tx
+}
+
+// check compares the wallets, the budget and the signed balance of the debt,
+// and that a recalculation comes to the same wallet balances.
+func (f sharedFixture) check(t *testing.T, walletA, walletB, budget, debtNet int) {
+	t.Helper()
+	compare := func(when string) {
+		t.Helper()
+		if a, b := f.balance(t, f.walletA), f.balance(t, f.walletB); a != walletA || b != walletB {
+			t.Errorf("%s: expected wallets %d and %d, got %d and %d", when, walletA, walletB, a, b)
+		}
+	}
+	compare("after the write")
+	b, err := f.repos.BudgetRepository().GetBudgetByID(f.budgetID)
+	if err != nil || b.BalanceCents != budget {
+		t.Errorf("expected budget %d, got %d (%v)", budget, b.BalanceCents, err)
+	}
+	debt, err := f.svc.GetDebt(f.userID, f.debt.ID)
+	if err != nil || debt.NetInCents() != debtNet {
+		t.Errorf("expected debt %d, got %d (%v)", debtNet, debt.NetInCents(), err)
+	}
+	if _, err := f.walletSvc.RecalculateWalletBalances(f.userID); err != nil {
+		t.Fatalf("RecalculateWalletBalances failed: %v", err)
+	}
+	compare("after recalculating")
+}
+
+func TestSharedExpenses(t *testing.T) {
+	t.Run("paid by me takes both halves from the wallet and only mine from the budget", func(t *testing.T) {
+		f := newSharedFixture(t)
+		f.mustBook(t, f.expense(2000, 2000))
+		f.check(t, -4000, -4500, -2000, 6500)
+	})
+
+	t.Run("paid by the other person moves no money but the budget and the debt", func(t *testing.T) {
+		f := newSharedFixture(t)
+		f.mustBook(t, f.expense(2000, -2000))
+		f.check(t, 0, -4500, -2000, 2500)
+	})
+
+	t.Run("the debt changes direction when the balance crosses zero", func(t *testing.T) {
+		f := newSharedFixture(t)
+		f.mustBook(t, f.expense(6000, -6000))
+		f.check(t, 0, -4500, -6000, -1500)
+		debt, _ := f.svc.GetDebt(f.userID, f.debt.ID)
+		if debt.Direction != domain.DebtOwedByMe || debt.AmountInCents != 1500 {
+			t.Errorf("expected to owe 1500, got %+v", debt)
+		}
+	})
+
+	t.Run("editing, unlinking and deleting correct the debt and the wallet", func(t *testing.T) {
+		f := newSharedFixture(t)
+		tx := f.mustBook(t, f.expense(2000, 2000))
+
+		tx.AmountInCents, tx.DebtShareInCents = 1500, 1500
+		if err := f.txSvc.UpdateTransaction(f.userID, tx); err != nil {
+			t.Fatalf("UpdateTransaction failed: %v", err)
+		}
+		f.check(t, -3000, -4500, -1500, 6000)
+
+		tx.DebtShareInCents = -1500
+		if err := f.txSvc.UpdateTransaction(f.userID, tx); err != nil {
+			t.Fatalf("UpdateTransaction failed: %v", err)
+		}
+		f.check(t, 0, -4500, -1500, 3000)
+
+		plain := tx
+		plain.DebtID, plain.DebtShareInCents, plain.AmountInCents = nil, 0, 3000
+		if err := f.txSvc.UpdateTransaction(f.userID, plain); err != nil {
+			t.Fatalf("UpdateTransaction failed: %v", err)
+		}
+		f.check(t, -3000, -4500, -3000, 4500)
+
+		if err := f.txSvc.UpdateTransaction(f.userID, tx); err != nil {
+			t.Fatalf("UpdateTransaction failed: %v", err)
+		}
+		if err := f.txSvc.DeleteTransaction(f.userID, tx.ID); err != nil {
+			t.Fatalf("DeleteTransaction failed: %v", err)
+		}
+		f.check(t, 0, -4500, 0, 4500)
+	})
+
+	t.Run("settling up pays the balance and keeps debt and expenses", func(t *testing.T) {
+		f := newSharedFixture(t)
+		tx := f.mustBook(t, f.expense(2000, 2000))
+		settled, err := f.svc.SettleDebt(f.userID, f.debt.ID)
+		if err != nil || settled.AmountInCents != 0 {
+			t.Fatalf("expected a settled debt, got %+v (%v)", settled, err)
+		}
+		// 65.00 come in on wallet B, which had lent 45.00.
+		f.check(t, -4000, 2000, -2000, 0)
+
+		f.mustBook(t, f.expense(1000, 1000))
+		f.check(t, -6000, 2000, -3000, 1000)
+
+		// An expense deleted after it was settled leaves the difference open.
+		if err := f.txSvc.DeleteTransaction(f.userID, tx.ID); err != nil {
+			t.Fatalf("DeleteTransaction failed: %v", err)
+		}
+		f.check(t, -2000, 2000, -1000, -1000)
+	})
+
+	t.Run("editing the debt sets the whole balance", func(t *testing.T) {
+		f := newSharedFixture(t)
+		f.mustBook(t, f.expense(2000, 2000))
+		d, _ := f.svc.GetDebt(f.userID, f.debt.ID)
+		d.AmountInCents = 5000 // 15.00 paid back
+		d.LinkedInCents, d.LinkedCount = 999, 0
+		if _, err := f.svc.UpdateDebt(f.userID, d); err != nil {
+			t.Fatalf("UpdateDebt failed: %v", err)
+		}
+		f.check(t, -4000, -3000, -2000, 5000)
+	})
+
+	t.Run("a debt with linked expenses cannot be deleted", func(t *testing.T) {
+		f := newSharedFixture(t)
+		tx := f.mustBook(t, f.expense(2000, 2000))
+		if err := f.svc.DeleteDebt(f.userID, f.debt.ID); err != domain.ErrDebtHasExpenses {
+			t.Errorf("expected ErrDebtHasExpenses, got %v", err)
+		}
+		if err := f.txSvc.DeleteTransaction(f.userID, tx.ID); err != nil {
+			t.Fatalf("DeleteTransaction failed: %v", err)
+		}
+		if err := f.svc.DeleteDebt(f.userID, f.debt.ID); err != nil {
+			t.Errorf("expected the debt to be deletable again, got %v", err)
+		}
+	})
+
+	t.Run("only one shared debt, and only it can be settled up", func(t *testing.T) {
+		f := newSharedFixture(t)
+		other := domain.Debt{Description: "Tom", WalletID: f.walletA, AmountInCents: 100, Direction: domain.DebtOwedToMe}
+		plain := f.mustCreate(t, other)
+		if _, err := f.svc.SettleDebt(f.userID, plain.ID); err != domain.ErrDebtNotShared {
+			t.Errorf("expected ErrDebtNotShared, got %v", err)
+		}
+		plain.IsShared = true
+		if _, err := f.svc.UpdateDebt(f.userID, plain); err != domain.ErrSharedDebtExists {
+			t.Errorf("expected ErrSharedDebtExists, got %v", err)
+		}
+		if _, err := f.svc.SettleDebt(2, f.debt.ID); err != domain.ErrDebtNotFound {
+			t.Errorf("expected another user's settle to fail, got %v", err)
+		}
+	})
+
+	t.Run("an expense stays linked after the debt stops being shared", func(t *testing.T) {
+		f := newSharedFixture(t)
+		tx := f.mustBook(t, f.expense(2000, 2000))
+		d, _ := f.svc.GetDebt(f.userID, f.debt.ID)
+		d.IsShared = false
+		if _, err := f.svc.UpdateDebt(f.userID, d); err != nil {
+			t.Fatalf("UpdateDebt failed: %v", err)
+		}
+		if err := f.txSvc.UpdateTransaction(f.userID, tx); err != nil {
+			t.Errorf("expected the linked expense to stay editable, got %v", err)
+		}
+		if _, err := f.txSvc.CreateTransaction(f.userID, f.expense(100, 100)); err != domain.ErrDebtNotShared {
+			t.Errorf("expected ErrDebtNotShared, got %v", err)
+		}
+	})
+
+	t.Run("invalid shares are refused", func(t *testing.T) {
+		f := newSharedFixture(t)
+		income := f.expense(2000, 2000)
+		income.Type = domain.Income
+		noDebt := f.expense(2000, 2000)
+		noDebt.DebtID = nil
+		missing := f.expense(2000, 2000)
+		missingID := 9999
+		missing.DebtID = &missingID
+		for name, c := range map[string]struct {
+			tx   domain.Transaction
+			want error
+		}{
+			"income":                      {income, domain.ErrInvalidDebtShare},
+			"share without a debt":        {noDebt, domain.ErrInvalidDebtShare},
+			"no share":                    {f.expense(2000, 0), domain.ErrInvalidDebtShare},
+			"owes more than the own part": {f.expense(2000, -2001), domain.ErrInvalidDebtShare},
+			"unknown debt":                {missing, domain.ErrDebtNotFound},
+		} {
+			if _, err := f.txSvc.CreateTransaction(f.userID, c.tx); err != c.want {
+				t.Errorf("%s: expected %v, got %v", name, c.want, err)
+			}
+		}
+		// Another user's debt, on their own wallet.
+		foreign := f.expense(2000, 2000)
+		foreign.WalletID, foreign.BudgetID = 12, nil
+		if _, err := f.txSvc.CreateTransaction(2, foreign); err != domain.ErrDebtNotFound {
+			t.Errorf("expected ErrDebtNotFound for another user's debt, got %v", err)
+		}
+	})
+
+	t.Run("the search shows the share and the debt's name", func(t *testing.T) {
+		f := newSharedFixture(t)
+		f.mustBook(t, f.expense(2000, 2000))
+		res, err := f.txSvc.Search(f.userID, domain.TransactionSearchCriteria{})
+		if err != nil || len(res.Transactions) != 1 {
+			t.Fatalf("expected one transaction, got %+v (%v)", res, err)
+		}
+		if got := res.Transactions[0]; got.DebtShareInCents != 2000 || got.DebtName != "Shared" || res.SumInCents != -2000 {
+			t.Errorf("unexpected line %+v, sum %d", got, res.SumInCents)
+		}
+	})
+}

@@ -10,6 +10,7 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
 	import { tagsFor } from '$lib/tags';
+	import { fullPriceInCents } from '$lib/debts';
 	import { lineAmount, lineTagIds, lineTargets, toLines } from '$lib/transactionLines';
 	import type { Tag, TransactionDTO, Wallet } from '$lib/types';
 	import { t } from '$lib/i18n.svelte';
@@ -151,14 +152,26 @@
 		<td class="col-budget" title={tx.budgetName || tx.goalName}>
 			{tx.budgetName || tx.goalName}
 		</td>
-		<td class="col-account" title={tx.walletName}>
-			{#if walletColors.get(tx.walletName)}<span
-					class="account-dot"
-					style:--tone={walletColors.get(tx.walletName)}
-				></span>{/if}{tx.walletName}
-		</td>
+		{#if tx.debtShareInCents < 0}
+			<!-- The other person paid: nothing left an account. -->
+			<td class="col-account">–</td>
+		{:else}
+			<td class="col-account" title={tx.walletName}>
+				{#if walletColors.get(tx.walletName)}<span
+						class="account-dot"
+						style:--tone={walletColors.get(tx.walletName)}
+					></span>{/if}{tx.walletName}
+			</td>
+		{/if}
 		<td class="col-amount" class:expense={tx.type === 'EXPENSE'}>
 			{tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(tx.amountInCents)}
+			{#if tx.debtName}
+				<small class="shared" title={tx.debtName}
+					>{tx.debtShareInCents < 0
+						? t().transactions.partnerPaid
+						: t().transactions.ofTotal(formatCurrency(fullPriceInCents(tx)))}</small
+				>
+			{/if}
 		</td>
 		<td class="col-action">
 			<button
@@ -367,6 +380,7 @@
 	goals={data.goals}
 	wallets={data.wallets}
 	{tags}
+	debts={data.debts}
 	onsaved={invalidateAll}
 />
 
@@ -590,6 +604,13 @@
 
 	.toggle.expanded svg {
 		transform: none;
+	}
+
+	.shared {
+		display: block;
+		font-size: 0.75rem;
+		line-height: 1.2;
+		color: var(--pico-muted-color);
 	}
 
 	.badge {
