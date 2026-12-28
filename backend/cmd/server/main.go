@@ -168,7 +168,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Get("/transactions/{id}", transactionHandler.GetTransaction)
 	r.Post("/transactions", transactionHandler.CreateTransaction)
 	r.Post("/transactions/transfer", transactionHandler.Transfer)
-	r.Post("/transactions/tag", transactionHandler.SetTag)
+	r.Post("/transactions/bulk", transactionHandler.BulkUpdate)
 	r.Put("/transactions/{id}", transactionHandler.UpdateTransaction)
 	r.Delete("/transactions/{id}", transactionHandler.DeleteTransaction)
 	r.Post("/transactions/import", transactionHandler.ImportTransactions)

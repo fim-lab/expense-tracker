@@ -331,10 +331,41 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
 
-	oldT, ok := r.repo.transactions[t.ID]
-	if !ok {
+	if _, ok := r.repo.transactions[t.ID]; !ok {
 		return domain.ErrTransactionNotFound
 	}
+	r.updateLocked(t, true)
+	return nil
+}
+
+// UpdateTransactions checks that all transactions exist before it changes any,
+// so it is all-or-nothing like the Postgres version.
+func (r *TransactionRepository) UpdateTransactions(ts []domain.Transaction) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+
+	for _, t := range ts {
+		if _, ok := r.repo.transactions[t.ID]; !ok {
+			return domain.ErrTransactionNotFound
+		}
+	}
+	for _, t := range ts {
+		r.updateLocked(t, isNewBudget(r.repo.transactions[t.ID].BudgetID, t.BudgetID))
+	}
+	return nil
+}
+
+// isNewBudget reports whether an update books the transaction on a budget it
+// was not on before.
+func isNewBudget(oldID, newID *int) bool {
+	return newID != nil && (oldID == nil || *oldID != *newID)
+}
+
+// updateLocked replaces an existing transaction and moves its amounts from the
+// old balances to the new ones; showBudget makes its budget visible. The
+// caller holds the write lock.
+func (r *TransactionRepository) updateLocked(t domain.Transaction, showBudget bool) {
+	oldT := r.repo.transactions[t.ID]
 
 	oldAdjustment := oldT.AmountInCents
 	if oldT.Type == domain.Income {
@@ -362,7 +393,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 	if t.BudgetID != nil {
 		if budget, ok := r.repo.budgets[*t.BudgetID]; ok {
 			budget.BalanceCents += newAdjustment
-			budget.Visible = true
+			budget.Visible = budget.Visible || showBudget
 			r.repo.budgets[*t.BudgetID] = budget
 		}
 	}
@@ -371,8 +402,6 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		r.repo.wallets[t.WalletID] = wallet
 	}
 	r.adjustGoalLocked(t.GoalID, newAdjustment)
-
-	return nil
 }
 
 // adjustGoalLocked adds amount to the goal's balance, if there is a goal. The
@@ -483,34 +512,6 @@ func (r *TransactionRepository) CountTransactionsByWalletID(walletID int) (int, 
 		}
 	}
 	return count, nil
-}
-
-func (r *TransactionRepository) AddTagToTransactions(tagID int, transactionIDs []int) error {
-	r.repo.mu.Lock()
-	defer r.repo.mu.Unlock()
-	for _, id := range transactionIDs {
-		t, ok := r.repo.transactions[id]
-		if !ok || slices.Contains(t.TagIDs, tagID) {
-			continue
-		}
-		t.TagIDs = append(slices.Clone(t.TagIDs), tagID)
-		r.repo.transactions[id] = t
-	}
-	return nil
-}
-
-func (r *TransactionRepository) RemoveTagFromTransactions(tagID int, transactionIDs []int) error {
-	r.repo.mu.Lock()
-	defer r.repo.mu.Unlock()
-	for _, id := range transactionIDs {
-		t, ok := r.repo.transactions[id]
-		if !ok || !slices.Contains(t.TagIDs, tagID) {
-			continue
-		}
-		t.TagIDs = slices.DeleteFunc(slices.Clone(t.TagIDs), func(other int) bool { return other == tagID })
-		r.repo.transactions[id] = t
-	}
-	return nil
 }
 
 func (r *TransactionRepository) CountTransactionsPerTag(userID int) (map[int]int, error) {

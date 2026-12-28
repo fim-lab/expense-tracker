@@ -186,7 +186,7 @@ func TestTransactionTags(t *testing.T) {
 	t.Run("bulk assign and remove", func(t *testing.T) {
 		a := f.mustTransaction(t, nil)
 		b := f.mustTransaction(t, []int{fun.ID})
-		if err := f.txSvc.SetTagOnTransactions(f.userID, fun.ID, []int{a, b}, true); err != nil {
+		if err := f.txSvc.BulkUpdateTransactions(f.userID, domain.TransactionBulkChange{TransactionIDs: []int{a, b}, AddTagIDs: []int{fun.ID}}); err != nil {
 			t.Fatalf("assign failed: %v", err)
 		}
 		if got := f.tagIDsOf(t, a); len(got) != 1 || got[0] != fun.ID {
@@ -195,7 +195,7 @@ func TestTransactionTags(t *testing.T) {
 		if got := f.tagIDsOf(t, b); len(got) != 1 {
 			t.Errorf("expected b to carry the tag once, got %v", got)
 		}
-		if err := f.txSvc.SetTagOnTransactions(f.userID, fun.ID, []int{a, b}, false); err != nil {
+		if err := f.txSvc.BulkUpdateTransactions(f.userID, domain.TransactionBulkChange{TransactionIDs: []int{a, b}, RemoveTagIDs: []int{fun.ID}}); err != nil {
 			t.Fatalf("remove failed: %v", err)
 		}
 		if len(f.tagIDsOf(t, a)) != 0 || len(f.tagIDsOf(t, b)) != 0 {
@@ -205,10 +205,10 @@ func TestTransactionTags(t *testing.T) {
 
 	t.Run("bulk assign refuses another user's tag or transaction and changes nothing", func(t *testing.T) {
 		a := f.mustTransaction(t, nil)
-		if err := f.txSvc.SetTagOnTransactions(f.userID, foreign.ID, []int{a}, true); !errors.Is(err, domain.ErrTagNotFound) {
+		if err := f.txSvc.BulkUpdateTransactions(f.userID, domain.TransactionBulkChange{TransactionIDs: []int{a}, AddTagIDs: []int{foreign.ID}}); !errors.Is(err, domain.ErrTagNotFound) {
 			t.Errorf("expected ErrTagNotFound, got %v", err)
 		}
-		if err := f.txSvc.SetTagOnTransactions(2, foreign.ID, []int{a}, true); !errors.Is(err, domain.ErrTransactionNotFound) {
+		if err := f.txSvc.BulkUpdateTransactions(2, domain.TransactionBulkChange{TransactionIDs: []int{a}, AddTagIDs: []int{foreign.ID}}); !errors.Is(err, domain.ErrTransactionNotFound) {
 			t.Errorf("expected ErrTransactionNotFound, got %v", err)
 		}
 		if len(f.tagIDsOf(t, a)) != 0 {

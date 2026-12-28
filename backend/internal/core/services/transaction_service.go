@@ -214,26 +214,35 @@ func (s *transactionService) checkDebtShare(userID int, t domain.Transaction, li
 // budget or goal if it has one, is missing or belongs to another user, and
 // one booked on both a budget and a goal.
 func (s *transactionService) checkWalletAndBudgetOwnership(userID int, t domain.Transaction) error {
-	if t.BudgetID != nil && t.GoalID != nil {
+	if err := s.checkBudgetOrGoalOwnership(userID, t.BudgetID, t.GoalID); err != nil {
+		return err
+	}
+	return s.checkWalletOwnership(userID, t.WalletID)
+}
+
+func (s *transactionService) checkBudgetOrGoalOwnership(userID int, budgetID, goalID *int) error {
+	if budgetID != nil && goalID != nil {
 		return domain.ErrBudgetAndGoal
 	}
-	if t.GoalID != nil {
-		goal, err := s.goalRepo.GetGoalByID(*t.GoalID)
+	if goalID != nil {
+		goal, err := s.goalRepo.GetGoalByID(*goalID)
 		if err != nil || goal.UserID != userID {
 			return domain.ErrGoalNotFound
 		}
 	}
-
-	wallet, err := s.walletRepo.GetWalletByID(t.WalletID)
-	if err != nil || wallet.UserID != userID {
-		return domain.ErrWalletNotFound
-	}
-
-	if t.BudgetID != nil {
-		budget, err := s.budgetRepo.GetBudgetByID(*t.BudgetID)
+	if budgetID != nil {
+		budget, err := s.budgetRepo.GetBudgetByID(*budgetID)
 		if err != nil || budget.UserID != userID {
 			return domain.ErrBudgetNotFound
 		}
+	}
+	return nil
+}
+
+func (s *transactionService) checkWalletOwnership(userID int, walletID int) error {
+	wallet, err := s.walletRepo.GetWalletByID(walletID)
+	if err != nil || wallet.UserID != userID {
+		return domain.ErrWalletNotFound
 	}
 	return nil
 }
@@ -249,24 +258,29 @@ func (s *transactionService) checkTagOwnership(userID int, tagIDs []int) error {
 	return nil
 }
 
-func (s *transactionService) SetTagOnTransactions(userID int, tagID int, transactionIDs []int, assign bool) error {
-	if err := s.checkTagOwnership(userID, []int{tagID}); err != nil {
+func (s *transactionService) BulkUpdateTransactions(userID int, change domain.TransactionBulkChange) error {
+	if err := s.checkBudgetOrGoalOwnership(userID, change.BudgetID, change.GoalID); err != nil {
 		return err
 	}
-	ids := domain.UniqueIDs(transactionIDs)
+	if change.WalletID != nil {
+		if err := s.checkWalletOwnership(userID, *change.WalletID); err != nil {
+			return err
+		}
+	}
+	if err := s.checkTagOwnership(userID, domain.UniqueIDs(change.AddTagIDs)); err != nil {
+		return err
+	}
+
+	ids := domain.UniqueIDs(change.TransactionIDs)
+	updated := make([]domain.Transaction, 0, len(ids))
 	for _, id := range ids {
 		existing, err := s.transactionRepo.GetTransactionByID(id)
 		if err != nil || existing.UserID != userID {
 			return domain.ErrTransactionNotFound
 		}
+		updated = append(updated, change.ApplyTo(existing))
 	}
-	if len(ids) == 0 {
-		return nil
-	}
-	if assign {
-		return s.transactionRepo.AddTagToTransactions(tagID, ids)
-	}
-	return s.transactionRepo.RemoveTagFromTransactions(tagID, ids)
+	return s.transactionRepo.UpdateTransactions(updated)
 }
 
 func (s *transactionService) DeleteTransaction(userID int, id int) error {

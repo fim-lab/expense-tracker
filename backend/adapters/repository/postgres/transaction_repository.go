@@ -108,10 +108,38 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 	}
 	defer tx.Rollback()
 
+	if err := updateTransaction(tx, t, true); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UpdateTransactions updates all transactions and their balances in one SQL
+// transaction: either all of them are changed or none.
+func (r *TransactionRepository) UpdateTransactions(ts []domain.Transaction) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return fmt.Errorf("could not start transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	for _, t := range ts {
+		if err := updateTransaction(tx, t, false); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// updateTransaction updates one transaction and moves its amounts from the old
+// balances to the new ones inside the caller's SQL transaction. A hidden
+// budget is shown again when the transaction is newly booked on it, or always
+// with showBudget.
+func updateTransaction(tx *sql.Tx, t domain.Transaction, showBudget bool) error {
 	var oldT domain.Transaction
 	var oldNullBudgetID, oldNullGoalID sql.NullInt32
 	queryFetch := `SELECT amount_in_cents, type, budget_id, goal_id, wallet_id, debt_share_cents FROM transactions WHERE id = $1 AND user_id = $2`
-	err = tx.QueryRow(queryFetch, t.ID, t.UserID).Scan(&oldT.AmountInCents, &oldT.Type, &oldNullBudgetID, &oldNullGoalID, &oldT.WalletID, &oldT.DebtShareInCents)
+	err := tx.QueryRow(queryFetch, t.ID, t.UserID).Scan(&oldT.AmountInCents, &oldT.Type, &oldNullBudgetID, &oldNullGoalID, &oldT.WalletID, &oldT.DebtShareInCents)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return domain.ErrTransactionNotFound
@@ -159,8 +187,11 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 		newAdjustment = -t.AmountInCents
 	}
 
-	queryApplyBudget := `UPDATE budgets SET balance_cents = balance_cents + $1, visible = true WHERE id = $2`
-	_, err = tx.Exec(queryApplyBudget, newAdjustment, t.BudgetID)
+	if t.BudgetID != nil && (oldT.BudgetID == nil || *oldT.BudgetID != *t.BudgetID) {
+		showBudget = true
+	}
+	queryApplyBudget := `UPDATE budgets SET balance_cents = balance_cents + $1, visible = visible OR $3 WHERE id = $2`
+	_, err = tx.Exec(queryApplyBudget, newAdjustment, t.BudgetID, showBudget)
 	if err != nil {
 		return fmt.Errorf("failed to apply new budget balance: %w", err)
 	}
@@ -170,11 +201,7 @@ func (r *TransactionRepository) UpdateTransaction(t domain.Transaction) error {
 	if err != nil {
 		return fmt.Errorf("failed to apply new wallet balance: %w", err)
 	}
-	if err := adjustGoalBalance(tx, t.GoalID, newAdjustment); err != nil {
-		return err
-	}
-
-	return tx.Commit()
+	return adjustGoalBalance(tx, t.GoalID, newAdjustment)
 }
 
 func (r *TransactionRepository) GetTransactionByID(id int) (domain.Transaction, error) {
@@ -544,32 +571,6 @@ func (r *TransactionRepository) CountTransactionsByWalletID(walletID int) (int, 
 		return 0, fmt.Errorf("failed to count transactions for wallet ID %d: %w", walletID, err)
 	}
 	return count, nil
-}
-
-func (r *TransactionRepository) AddTagToTransactions(tagID int, transactionIDs []int) error {
-	if len(transactionIDs) == 0 {
-		return nil
-	}
-	args := []any{tagID}
-	query := `UPDATE transactions SET tags = ` + tagsArraySQL + ` || jsonb_build_array($1::int)
-		WHERE id IN (` + idPlaceholders(transactionIDs, &args) + `) AND NOT COALESCE(` + hasTagSQL + `, false)`
-	if _, err := r.db.Exec(query, args...); err != nil {
-		return fmt.Errorf("failed to add tag to transactions: %w", err)
-	}
-	return nil
-}
-
-func (r *TransactionRepository) RemoveTagFromTransactions(tagID int, transactionIDs []int) error {
-	if len(transactionIDs) == 0 {
-		return nil
-	}
-	args := []any{tagID}
-	query := `UPDATE transactions SET tags = ` + tagsWithoutSQL + `
-		WHERE id IN (` + idPlaceholders(transactionIDs, &args) + `) AND ` + hasTagSQL
-	if _, err := r.db.Exec(query, args...); err != nil {
-		return fmt.Errorf("failed to remove tag from transactions: %w", err)
-	}
-	return nil
 }
 
 func (r *TransactionRepository) CountTransactionsPerTag(userID int) (map[int]int, error) {
