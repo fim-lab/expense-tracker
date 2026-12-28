@@ -649,10 +649,6 @@ const tree = {
 			(name: string) => `Remove ${name}`,
 			(name) => `${name} entfernen`
 		),
-		tagFailed: tr(
-			(error: string) => `Could not change the tag: ${error}`,
-			(error) => `Der Tag konnte nicht geändert werden: ${error}`
-		),
 		count: tr(
 			(n: number) => `${n} ${plural(n, 'transaction', 'transactions')}`,
 			(n) => `${n} ${plural(n, 'Buchung', 'Buchungen')}`
@@ -698,6 +694,52 @@ const tree = {
 		none: tr('No transactions found.', 'Keine Buchungen gefunden.'),
 		noTagsBefore: tr('No tags yet:', 'Noch keine Tags:'),
 		noTagsLink: tr('create some on the Tags page', 'lege welche auf der Tags-Seite an')
+	},
+	bulkEdit: {
+		unchanged: tr('Unchanged', 'Unverändert'),
+		confirmTitle: tr('Save changes?', 'Änderungen speichern?'),
+		setBudget: tr(
+			(name: string, n: number) =>
+				`This sets the budget to “${name}” on ${n} ${plural(n, 'transaction', 'transactions')}.`,
+			(name, n) =>
+				`Das Budget wird bei ${n} ${plural(n, 'Buchung', 'Buchungen')} auf „${name}“ gesetzt.`
+		),
+		setGoal: tr(
+			(name: string, n: number) =>
+				`This sets the savings goal to “${name}” on ${n} ${plural(n, 'transaction', 'transactions')}.`,
+			(name, n) =>
+				`Das Sparziel wird bei ${n} ${plural(n, 'Buchung', 'Buchungen')} auf „${name}“ gesetzt.`
+		),
+		setAccount: tr(
+			(name: string, n: number) =>
+				`This sets the account to “${name}” on ${n} ${plural(n, 'transaction', 'transactions')}.`,
+			(name, n) =>
+				`Das Konto wird bei ${n} ${plural(n, 'Buchung', 'Buchungen')} auf „${name}“ gesetzt.`
+		),
+		addTag: tr(
+			(name: string, n: number) =>
+				`This adds the tag “${name}” to ${n} ${plural(n, 'transaction', 'transactions')}.`,
+			(name, n) => `Der Tag „${name}“ wird ${n} ${plural(n, 'Buchung', 'Buchungen')} hinzugefügt.`
+		),
+		removeTag: tr(
+			(name: string, n: number) =>
+				`This removes the tag “${name}” from ${n} ${plural(n, 'transaction', 'transactions')}.`,
+			(name, n) => `Der Tag „${name}“ wird von ${n} ${plural(n, 'Buchung', 'Buchungen')} entfernt.`
+		),
+		keepTag: tr(
+			(name: string) => `Leave ${name} as it is`,
+			(name) => `${name} unverändert lassen`
+		),
+		withoutAccount: tr(
+			(n: number) =>
+				`${n} ${plural(n, 'transaction', 'transactions')} paid by your partner ${plural(n, 'has', 'have')} no account to change.`,
+			(n) =>
+				`${n} vom Partner bezahlte ${plural(n, 'Buchung hat', 'Buchungen haben')} kein Konto, das geändert werden könnte.`
+		),
+		saveFailed: tr(
+			(error: string) => `Could not save the changes: ${error}`,
+			(error) => `Die Änderungen konnten nicht gespeichert werden: ${error}`
+		)
 	},
 	budgets: {
 		add: tr('Add budget', 'Budget hinzufügen'),

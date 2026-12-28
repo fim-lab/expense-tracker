@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 )
@@ -130,14 +129,4 @@ func unmarshalTagIDs(b []byte) []int {
 		return []int{}
 	}
 	return ids
-}
-
-// idPlaceholders appends ids to args and returns "$n, $n+1, ..." for them.
-func idPlaceholders(ids []int, args *[]any) string {
-	placeholders := make([]string, len(ids))
-	for i, id := range ids {
-		*args = append(*args, id)
-		placeholders[i] = fmt.Sprintf("$%d", len(*args))
-	}
-	return strings.Join(placeholders, ", ")
 }

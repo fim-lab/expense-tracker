@@ -113,7 +113,11 @@ A goal (`domain/goal.go`, UI "Sparziele") is an envelope like a budget: money is
 
 ### Tags
 
-A tag (`domain/tag.go`) is a name plus a `#rrggbb` color, unique per user ignoring case. Transactions refer to tags by id: `Transaction.TagIDs` (and `TransactionDTO.TagIDs`) live in the `transactions.tags` JSONB column as a list like `[3, 7]`; there is no join table. `UpdateTransaction` keeps the tags when `tagIds` is left out (nil) and clears them for `[]`. `TagRepository.DeleteTag` also strips the id from every transaction (both adapters). `POST /api/transactions/tag` (`{tagId, transactionIds, assign}`) adds a tag to, or removes it from, many transactions at once; `GET /api/transactions/search?tag_id=` filters by tag. Existing databases are migrated from the old free-text tags by `backend/scripts/migrate_tags.sql`.
+A tag (`domain/tag.go`) is a name plus a `#rrggbb` color, unique per user ignoring case. Transactions refer to tags by id: `Transaction.TagIDs` (and `TransactionDTO.TagIDs`) live in the `transactions.tags` JSONB column as a list like `[3, 7]`; there is no join table. `UpdateTransaction` keeps the tags when `tagIds` is left out (nil) and clears them for `[]`. `TagRepository.DeleteTag` also strips the id from every transaction (both adapters). `GET /api/transactions/search?tag_id=` filters by tag. Existing databases are migrated from the old free-text tags by `backend/scripts/migrate_tags.sql`.
+
+### Bulk changes
+
+`POST /api/transactions/bulk` (`domain.TransactionBulkChange`) sets a budget or goal, sets a wallet, and adds or removes tags on many transactions, all or nothing; what is left out stays. The wallet is left alone on shared expenses the other person paid (no wallet of the user's was involved). Unlike a single update, it un-hides a hidden budget only when a transaction is newly booked on it. On the transactions page, `BulkEditBar.svelte` stages the changes and sends them only after they were confirmed.
 
 ### Grouped transaction search
 

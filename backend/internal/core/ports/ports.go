@@ -18,10 +18,10 @@ type TransactionService interface {
 	UpdateTransaction(userID int, t domain.Transaction) error
 	DeleteTransaction(userID int, id int) error
 	GetTransactionByID(userID int, id int) (domain.Transaction, error)
-	// SetTagOnTransactions adds the tag to all given transactions, or removes
-	// it from them when assign is false. Nothing is changed unless the tag and
-	// every transaction are the user's.
-	SetTagOnTransactions(userID int, tagID int, transactionIDs []int, assign bool) error
+	// BulkUpdateTransactions makes the same change to all given transactions.
+	// Nothing is changed unless they, and everything they are moved to, are
+	// the user's.
+	BulkUpdateTransactions(userID int, change domain.TransactionBulkChange) error
 }
 
 type TagService interface {
@@ -290,16 +290,15 @@ type TransactionRepository interface {
 	CountSearchedLines(userID int, criteria domain.TransactionSearchCriteria) (int, error)
 	SumSearchedTransactionAmounts(userID int, criteria domain.TransactionSearchCriteria) (int, error)
 	UpdateTransaction(t domain.Transaction) error
+	// UpdateTransactions updates all transactions, with their balance changes,
+	// or none of them. Unlike UpdateTransaction, it shows a hidden budget again
+	// only when a transaction is newly booked on it.
+	UpdateTransactions(ts []domain.Transaction) error
 	DeleteTransaction(id int) error
 	DeleteAllByUser(userID int) error
 	CreateTransfer(from, to domain.Transaction) error
 	CountTransactionsByBudgetID(budgetID int) (int, error)
 	CountTransactionsByWalletID(walletID int) (int, error)
-	// AddTagToTransactions and RemoveTagFromTransactions change only the tags
-	// of the given transactions; a transaction that already has (or lacks)
-	// the tag is left as it is.
-	AddTagToTransactions(tagID int, transactionIDs []int) error
-	RemoveTagFromTransactions(tagID int, transactionIDs []int) error
 	// CountTransactionsPerTag maps each tag id to the number of the user's
 	// transactions carrying it.
 	CountTransactionsPerTag(userID int) (map[int]int, error)

@@ -254,28 +254,21 @@ func (h *TransactionHandler) UpdateTransaction(w http.ResponseWriter, r *http.Re
 	json.NewEncoder(w).Encode(transaction)
 }
 
-// SetTag adds a tag to, or with "assign": false removes it from, several
-// transactions at once.
-func (h *TransactionHandler) SetTag(w http.ResponseWriter, r *http.Request) {
+// BulkUpdate makes the same change to several transactions at once.
+func (h *TransactionHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 	userID := r.Context().Value("userID").(int)
-	var req struct {
-		TagID          int   `json:"tagId"`
-		TransactionIDs []int `json:"transactionIds"`
-		Assign         *bool `json:"assign"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	var change domain.TransactionBulkChange
+	if err := json.NewDecoder(r.Body).Decode(&change); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
-	assign := req.Assign == nil || *req.Assign
 
-	err := h.service.SetTagOnTransactions(userID, req.TagID, req.TransactionIDs, assign)
-	if err != nil {
-		if errors.Is(err, domain.ErrTagNotFound) || errors.Is(err, domain.ErrTransactionNotFound) {
+	if err := h.service.BulkUpdateTransactions(userID, change); err != nil {
+		if isTransactionInputError(err) || errors.Is(err, domain.ErrTransactionNotFound) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		http.Error(w, "Error tagging transactions", http.StatusInternalServerError)
+		http.Error(w, "Error updating transactions", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

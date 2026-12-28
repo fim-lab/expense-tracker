@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
+	import BulkEditBar from '$lib/components/BulkEditBar.svelte';
 	import TransactionFilterBar from '$lib/components/TransactionFilterBar.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
@@ -28,7 +28,7 @@
 	// The ids of the groups shown with their transactions.
 	const expanded = new SvelteSet<number>();
 
-	// Rows selected for bulk tagging.
+	// Rows selected for a bulk change.
 	const selected = new SvelteSet<number>();
 	const allSelected = $derived(
 		transactions.length > 0 && transactions.every((tx) => selected.has(tx.id))
@@ -36,7 +36,7 @@
 	const someSelected = $derived(!allSelected && transactions.some((tx) => selected.has(tx.id)));
 
 	// A new page or filter shows other rows: drop what is no longer listed.
-	// Rows that stay (after tagging, for one) stay selected.
+	// Rows that stay (after deleting another one, say) stay selected.
 	$effect(() => {
 		const listed = new Set(transactions.map((tx) => tx.id));
 		for (const id of [...selected]) {
@@ -46,32 +46,9 @@
 
 	const selectedRows = $derived(transactions.filter((tx) => selected.has(tx.id)));
 
-	/** Whether every selected row already carries the tag. */
-	function allSelectedHave(tagId: number): boolean {
-		return selectedRows.length > 0 && selectedRows.every((tx) => tx.tagIds?.includes(tagId));
-	}
-
-	let tagging = $state(false);
-
-	// Adds the tag to all selected rows, or removes it from all of them when
-	// they all carry it already.
-	async function toggleTagOnSelection(tag: Tag) {
-		const assign = !allSelectedHave(tag.id);
-		tagging = true;
-		try {
-			const res = await fetch('/api/transactions/tag', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ tagId: tag.id, transactionIds: [...selected], assign })
-			});
-			if (!res.ok) {
-				alert(t().transactions.tagFailed(await res.text()));
-				return;
-			}
-			await invalidateAll();
-		} finally {
-			tagging = false;
-		}
+	async function bulkSaved() {
+		selected.clear();
+		await invalidateAll();
 	}
 
 	/** Selects all of the rows, or none when they all are already. */
@@ -289,36 +266,16 @@
 		</div>
 	</header>
 
-	{#if selected.size > 0}
-		<div class="bulk-bar" aria-busy={tagging}>
-			<span class="bulk-count">{t().transactions.selected(selected.size)}</span>
-			{#if tags.length > 0}<span class="bulk-hint">{t().transactions.bulkHint}</span>{/if}
-			{#if tags.length > 0}
-				<!-- No role="group": Pico styles that as a joined button group. -->
-				<div class="bulk-tags">
-					{#each tags as tag (tag.id)}
-						{@const all = allSelectedHave(tag.id)}
-						<TagChip
-							{tag}
-							size="sm"
-							selected={all}
-							title={all
-								? t().transactions.bulkRemove(tag.name)
-								: t().transactions.bulkAdd(tag.name)}
-							onclick={() => !tagging && toggleTagOnSelection(tag)}
-						/>
-					{/each}
-				</div>
-			{:else}
-				<small
-					><a href={resolve('/tags')}>{t().transactions.createTags}</a>
-					{t().transactions.createTagsAfter}</small
-				>
-			{/if}
-			<button type="button" class="link-btn" onclick={() => selected.clear()}
-				>{t().filters.clear}</button
-			>
-		</div>
+	{#if selectedRows.length > 0}
+		<BulkEditBar
+			rows={selectedRows}
+			budgets={data.budgets}
+			goals={data.goals}
+			wallets={data.wallets}
+			{tags}
+			onsaved={bulkSaved}
+			onclear={() => selected.clear()}
+		/>
 	{/if}
 
 	{#if transactions.length > 0}
@@ -509,49 +466,6 @@
 		margin-right: 0.2rem;
 		border-radius: 50%;
 		vertical-align: middle;
-	}
-
-	.bulk-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1rem;
-		margin-bottom: var(--pico-spacing);
-		padding: 0.5rem 0.75rem;
-		border-radius: var(--pico-border-radius);
-		background: var(--selected-background);
-		font-size: 0.875rem;
-	}
-
-	.bulk-count {
-		font-weight: 600;
-	}
-
-	.bulk-hint {
-		color: var(--pico-muted-color);
-	}
-
-	.bulk-tags {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.375rem;
-		flex: 1 1 auto;
-	}
-
-	.bulk-tags :global(.chip.sm) {
-		padding: 0.1rem 0.55rem;
-		font-size: 0.8rem;
-	}
-
-	.link-btn {
-		width: auto;
-		margin: 0 0 0 auto;
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--pico-primary);
-		font-size: inherit;
-		text-decoration: underline;
 	}
 
 	.col-amount {

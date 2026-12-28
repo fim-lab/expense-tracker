@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type TransactionType string
 
@@ -66,4 +69,31 @@ func (t Transaction) ValidateDebtShare() error {
 		return ErrInvalidDebtShare
 	}
 	return nil
+}
+
+// TransactionBulkChange is one change made to several transactions at once.
+// What is left out (nil or empty) stays as it is on each of them.
+type TransactionBulkChange struct {
+	TransactionIDs []int `json:"transactionIds"`
+	// BudgetID or GoalID, at most one, replaces the budget or goal.
+	BudgetID *int `json:"budgetId"`
+	GoalID   *int `json:"goalId"`
+	// WalletID moves the transactions to another wallet, except the shared
+	// expenses the other person paid: those are on no wallet of the user's.
+	WalletID     *int  `json:"walletId"`
+	AddTagIDs    []int `json:"addTagIds"`
+	RemoveTagIDs []int `json:"removeTagIds"`
+}
+
+// ApplyTo returns the transaction with the change made to it.
+func (c TransactionBulkChange) ApplyTo(t Transaction) Transaction {
+	if c.BudgetID != nil || c.GoalID != nil {
+		t.BudgetID, t.GoalID = c.BudgetID, c.GoalID
+	}
+	if c.WalletID != nil && t.DebtShareInCents >= 0 {
+		t.WalletID = *c.WalletID
+	}
+	tagIDs := UniqueIDs(slices.Concat(t.TagIDs, c.AddTagIDs))
+	t.TagIDs = slices.DeleteFunc(tagIDs, func(id int) bool { return slices.Contains(c.RemoveTagIDs, id) })
+	return t
 }
