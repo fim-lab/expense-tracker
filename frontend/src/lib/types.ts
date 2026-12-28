@@ -123,6 +123,8 @@ export interface User {
 	username: string;
 	/** Year the user plans to retire, null when not set. */
 	retirementYear: number | null;
+	/** All income together once retired, in today's money; null when not set. */
+	targetMonthlyIncomeInCents: number | null;
 }
 
 export interface Budget {
@@ -379,10 +381,18 @@ export interface Asset {
 }
 
 /** A retirement account known only by its last reported balance. */
+/** A STATE pension has no balance, only the two monthly amounts of its statement. */
+export type PensionType = 'SAVINGS' | 'STATE';
+
 export interface Pension {
 	id: number;
 	userId: number;
 	name: string;
+	type: PensionType;
+	/** State pension: what is earned so far, per month. 0 for savings. */
+	guaranteedMonthlyInCents: number;
+	/** State pension: what is expected with contributions until retirement. */
+	projectedMonthlyInCents: number;
 	/** Last known balance, as of balanceDate. */
 	balanceInCents: number;
 	/** ISO timestamp pinned to 12:00 UTC. */
@@ -393,7 +403,10 @@ export interface Pension {
 	expectedGrowthBasisPoints: number;
 }
 
-/** A pension with its estimate at retirement; null without a retirement year. */
+/**
+ * A pension with its estimate at retirement; null without a retirement year. A
+ * state pension only has the income.
+ */
 export interface PensionDTO extends Pension {
 	projectedValueInCents: number | null;
 	monthlyIncomeInCents: number | null;
@@ -410,12 +423,29 @@ export interface RetirementDepotDTO {
 	monthlyIncomeInCents: number | null;
 }
 
+/** From when on paying in can stop and the target income is still reached. */
+export interface CoastEstimate {
+	/** The target income in the money of the retirement year. */
+	targetAtRetirementInCents: number;
+	/** Share of the target reached without paying in from today on. */
+	coastPercent: number;
+	/** The same when paying in until retirement. */
+	planPercent: number;
+	/** Null when paying in until retirement is not enough either. */
+	coastYear: number | null;
+}
+
 export interface PensionOverview {
+	targetMonthlyIncomeInCents: number | null;
+	/** Null without a target income, a future retirement year or any entry. */
+	coast: CoastEstimate | null;
 	pensions: PensionDTO[];
 	depots: RetirementDepotDTO[];
 	retirementYear: number | null;
 	/** Share of the value withdrawn per year, 400 = 4 %. */
 	withdrawalRateBasisPoints: number;
+	/** Assumed until retirement, 200 = 2 % per year. */
+	inflationBasisPoints: number;
 	/** The pensions alone; total wealth already counts the depots. */
 	totalBalanceInCents: number;
 	totalDepotValueInCents: number;

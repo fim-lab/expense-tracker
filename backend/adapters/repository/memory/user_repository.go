@@ -54,20 +54,25 @@ func (r *UserRepository) GetUserByID(userID int) (domain.User, error) {
 	return domain.User{}, domain.ErrUserNotFound
 }
 
-func (r *UserRepository) UpdateRetirementYear(userID int, year *int) error {
+func (r *UserRepository) UpdateRetirementPlan(userID int, year, targetMonthlyIncomeInCents *int) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
 	for username, user := range r.repo.users {
 		if user.ID == userID {
-			// Copy, so the caller's pointer is not shared with the stored user.
-			if year != nil {
-				y := *year
-				year = &y
-			}
-			user.RetirementYear = year
+			user.RetirementYear = copyInt(year)
+			user.TargetMonthlyIncomeInCents = copyInt(targetMonthlyIncomeInCents)
 			r.repo.users[username] = user
 			return nil
 		}
 	}
 	return domain.ErrUserNotFound
+}
+
+// copyInt keeps the caller's pointer from being shared with the stored user.
+func copyInt(v *int) *int {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
 }

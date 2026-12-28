@@ -8,6 +8,7 @@
 	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
 	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
+	import CoastCard from '$lib/components/CoastCard.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
 	import { formatCurrency, formatPercent as percent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
@@ -26,7 +27,12 @@
 	const retirementYear = $derived(overview.retirementYear);
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
-	const incomeExplanation = $derived(t().pensions.incomeExplanation(withdrawalRate));
+	const hasStatePension = $derived(pensions.some((p) => p.type === 'STATE'));
+	const inflationRate = $derived(percent(overview.inflationBasisPoints));
+	const incomeExplanation = $derived(
+		t().pensions.incomeExplanation(withdrawalRate) +
+			(hasStatePension ? ' ' + t().pensions.stateIncluded(inflationRate) : '')
+	);
 	const projectionExplanation = $derived(t().pensions.projectionExplanation(retirementYear));
 
 	let message = $state('');
@@ -84,6 +90,18 @@
 	{/if}
 </StatRow>
 
+{#if overview.coast && retirementYear !== null && overview.targetMonthlyIncomeInCents !== null}
+	<CoastCard
+		coast={overview.coast}
+		targetInCents={overview.targetMonthlyIncomeInCents}
+		{retirementYear}
+		withdrawalRateBasisPoints={overview.withdrawalRateBasisPoints}
+		inflationBasisPoints={overview.inflationBasisPoints}
+	/>
+{:else if hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
+	<p class="hint">{t().coast.setTarget}</p>
+{/if}
+
 <article>
 	<header class="toolbar">
 		<button type="button" class="add-btn" onclick={() => openDialog(null)}
@@ -104,7 +122,7 @@
 
 		<ul class="tiles">
 			{#each pensions as pension (pension.id)}
-				<li class="tile">
+				<li class="tile" class:state={pension.type === 'STATE'}>
 					<div class="tile-main">
 						<div class="tile-head">
 							<span class="tile-name" title={pension.name}>{pension.name}</span>
@@ -121,15 +139,36 @@
 						<span class="tile-sub">
 							{t().stocks.asOf(formatDay(pension.balanceDate.slice(0, 10), 'numeric'))}
 						</span>
-						<span class="tile-balance">{formatCurrency(pension.balanceInCents)}</span>
-						<span class="tile-sub">
-							{#if pension.monthlyContributionInCents > 0}
-								+{formatCurrency(pension.monthlyContributionInCents)} / {t().pensions.month} ·
-							{/if}
-							{percent(pension.expectedGrowthBasisPoints)}
-							{t().pensions.perYear}
-						</span>
+						{#if pension.type === 'STATE'}
+							<span class="tile-balance">{formatCurrency(pension.projectedMonthlyInCents)}</span>
+							<span class="tile-sub">
+								{t().pensions.projectedPerMonth} ·
+								{t().pensions.earnedSoFar(formatCurrency(pension.guaranteedMonthlyInCents))}
+							</span>
+						{:else}
+							<span class="tile-balance">{formatCurrency(pension.balanceInCents)}</span>
+							<span class="tile-sub">
+								{#if pension.monthlyContributionInCents > 0}
+									+{formatCurrency(pension.monthlyContributionInCents)} / {t().pensions.month} ·
+								{/if}
+								{percent(pension.expectedGrowthBasisPoints)}
+								{t().pensions.perYear}
+							</span>
+						{/if}
 					</div>
+					{#if pension.type === 'STATE' && pension.monthlyIncomeInCents !== null}
+						<dl class="tile-projection">
+							<div>
+								<dt>
+									{t().pensions.monthlyIncome} ({retirementYear})
+									<span class="info" data-tooltip={t().pensions.stateIncomeTooltip(inflationRate)}
+										>ⓘ</span
+									>
+								</dt>
+								<dd>{formatCurrency(pension.monthlyIncomeInCents)}</dd>
+							</div>
+						</dl>
+					{/if}
 					{#if pension.projectedValueInCents !== null}
 						<dl class="tile-projection">
 							<div>
@@ -263,6 +302,10 @@
 		border-radius: var(--pico-border-radius);
 	}
 
+	.tile.state {
+		border-left-color: var(--pico-color-green-500);
+	}
+
 	.tile.depot {
 		border-left-color: var(--pico-secondary);
 	}
@@ -337,6 +380,11 @@
 		margin: 0;
 		padding: 0.5rem 1rem 0.75rem;
 		border-top: 1px solid var(--pico-muted-border-color);
+	}
+
+	/* Only the income: a state pension has no value at retirement. */
+	.tile.state .tile-projection {
+		grid-template-columns: 1fr;
 	}
 
 	.tile-projection dt {

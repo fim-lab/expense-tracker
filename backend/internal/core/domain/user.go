@@ -6,6 +6,9 @@ type User struct {
 	PasswordHash string `json:"-"`
 	// RetirementYear is the year the user plans to retire, nil when not set.
 	RetirementYear *int `json:"retirementYear"`
+	// TargetMonthlyIncomeInCents is what the user wants to live on per month
+	// once retired, all income together and in today's money; nil when not set.
+	TargetMonthlyIncomeInCents *int `json:"targetMonthlyIncomeInCents"`
 }
 
 // Bounds for a plausible retirement year; past years are allowed for users

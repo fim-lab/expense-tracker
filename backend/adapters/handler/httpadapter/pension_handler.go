@@ -26,6 +26,8 @@ func writePensionError(w http.ResponseWriter, err error, fallback string) {
 		http.Error(w, err.Error(), http.StatusUnauthorized)
 	case errors.Is(err, domain.ErrMissingPensionName),
 		errors.Is(err, domain.ErrInvalidPensionBalance),
+		errors.Is(err, domain.ErrInvalidPensionType),
+		errors.Is(err, domain.ErrInvalidStatePension),
 		errors.Is(err, domain.ErrMissingPensionBalanceDate),
 		errors.Is(err, domain.ErrInvalidMonthlyContribution),
 		errors.Is(err, domain.ErrInvalidExpectedGrowth):

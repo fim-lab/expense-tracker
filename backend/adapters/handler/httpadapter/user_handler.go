@@ -35,8 +35,8 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(user)
 }
 
-// UpdateUser changes the user's own settings. Only the retirement year can be
-// set so far; null clears it.
+// UpdateUser changes the user's retirement plan, both values at once: null (or
+// leaving one out) clears it.
 func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value("userID").(int)
 	if !ok {
@@ -45,17 +45,18 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		RetirementYear *int `json:"retirementYear"`
+		RetirementYear             *int `json:"retirementYear"`
+		TargetMonthlyIncomeInCents *int `json:"targetMonthlyIncomeInCents"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
-	if err := h.userService.SetRetirementYear(userID, req.RetirementYear); err != nil {
+	if err := h.userService.SetRetirementPlan(userID, req.RetirementYear, req.TargetMonthlyIncomeInCents); err != nil {
 		log.Printf("Error updating user %d: %v", userID, err)
 		switch err {
-		case domain.ErrInvalidRetirementYear:
+		case domain.ErrInvalidRetirementYear, domain.ErrInvalidTargetIncome:
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		case domain.ErrUserNotFound:
 			http.Error(w, err.Error(), http.StatusNotFound)

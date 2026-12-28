@@ -44,9 +44,12 @@ func (s *userService) GetUserByID(userID int) (domain.User, error) {
 	return s.repo.GetUserByID(userID)
 }
 
-func (s *userService) SetRetirementYear(userID int, year *int) error {
+func (s *userService) SetRetirementPlan(userID int, year, targetMonthlyIncomeInCents *int) error {
 	if year != nil && (*year < domain.MinRetirementYear || *year > domain.MaxRetirementYear) {
 		return domain.ErrInvalidRetirementYear
 	}
-	return s.repo.UpdateRetirementYear(userID, year)
+	if targetMonthlyIncomeInCents != nil && *targetMonthlyIncomeInCents <= 0 {
+		return domain.ErrInvalidTargetIncome
+	}
+	return s.repo.UpdateRetirementPlan(userID, year, targetMonthlyIncomeInCents)
 }

@@ -76,8 +76,9 @@ type WalletService interface {
 type UserService interface {
 	Authenticate(username, password string) (domain.User, error)
 	GetUserByID(userID int) (domain.User, error)
-	// SetRetirementYear stores the user's planned retirement year; nil clears it.
-	SetRetirementYear(userID int, year *int) error
+	// SetRetirementPlan stores the user's planned retirement year and target
+	// monthly income; nil clears either.
+	SetRetirementPlan(userID int, year, targetMonthlyIncomeInCents *int) error
 }
 
 type SessionService interface {
@@ -220,7 +221,7 @@ type UserRepository interface {
 	GetUserByUsername(username string) (domain.User, error)
 	GetUserByID(userID int) (domain.User, error)
 	SaveUser(u domain.User) error
-	UpdateRetirementYear(userID int, year *int) error
+	UpdateRetirementPlan(userID int, year, targetMonthlyIncomeInCents *int) error
 }
 
 type SessionRepository interface {

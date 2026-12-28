@@ -1,6 +1,19 @@
 package domain
 
-import "time"
+import (
+	"math"
+	"time"
+)
+
+type PensionType string
+
+const (
+	// PensionSavings is an account with a balance.
+	PensionSavings PensionType = "SAVINGS"
+	// PensionState is an entitlement to a monthly payment, without a balance:
+	// it never counts towards total wealth.
+	PensionState PensionType = "STATE"
+)
 
 // A Pension is a retirement account the user only knows the value of from
 // time to time: BalanceInCents is the last known balance, as of BalanceDate.
@@ -10,6 +23,14 @@ type Pension struct {
 	ID     int    `json:"id"`
 	UserID int    `json:"userId"`
 	Name   string `json:"name"`
+	// Type is PensionSavings when left out.
+	Type PensionType `json:"type"`
+	// GuaranteedMonthlyInCents and ProjectedMonthlyInCents are only set on a
+	// state pension and come from its yearly statement, as of BalanceDate: the
+	// monthly payment earned so far, and the one expected when contributions
+	// go on until retirement, without future pension increases.
+	GuaranteedMonthlyInCents int `json:"guaranteedMonthlyInCents"`
+	ProjectedMonthlyInCents  int `json:"projectedMonthlyInCents"`
 	// BalanceInCents is the last known balance, as of BalanceDate.
 	BalanceInCents int       `json:"balanceInCents"`
 	BalanceDate    time.Time `json:"balanceDate"`
@@ -19,9 +40,17 @@ type Pension struct {
 	ExpectedGrowthBasisPoints int `json:"expectedGrowthBasisPoints"`
 }
 
-// Normalize pins BalanceDate to 12:00 UTC (it is a DATE column). Call it
-// before Validate.
+// Normalize pins BalanceDate to 12:00 UTC (it is a DATE column), and clears
+// what the type does not use. Call it before Validate.
 func (p *Pension) Normalize() {
+	if p.Type == "" {
+		p.Type = PensionSavings
+	}
+	if p.Type == PensionState {
+		p.BalanceInCents, p.MonthlyContributionInCents, p.ExpectedGrowthBasisPoints = 0, 0, 0
+	} else {
+		p.GuaranteedMonthlyInCents, p.ProjectedMonthlyInCents = 0, 0
+	}
 	if !p.BalanceDate.IsZero() {
 		d := p.BalanceDate.UTC()
 		p.BalanceDate = CalendarDate(d.Year(), d.Month(), d.Day())
@@ -38,6 +67,15 @@ func (p Pension) Validate() error {
 	if p.BalanceDate.IsZero() {
 		return ErrMissingPensionBalanceDate
 	}
+	switch p.Type {
+	case PensionSavings:
+	case PensionState:
+		if p.GuaranteedMonthlyInCents < 0 || p.ProjectedMonthlyInCents <= 0 || p.ProjectedMonthlyInCents < p.GuaranteedMonthlyInCents {
+			return ErrInvalidStatePension
+		}
+	default:
+		return ErrInvalidPensionType
+	}
 	return ValidateGrowthPlan(p.MonthlyContributionInCents, p.ExpectedGrowthBasisPoints)
 }
 
@@ -47,8 +85,23 @@ func (p Pension) ProjectedValueInCents(retirementDate time.Time) int {
 	return ProjectValueInCents(p.BalanceInCents, p.BalanceDate, retirementDate, p.MonthlyContributionInCents, p.ExpectedGrowthBasisPoints)
 }
 
+// StateIncomeInCents estimates the monthly payment of a state pension at
+// retirement when contributions stop on 'stop': between the guaranteed and the
+// projected amount, in proportion to the time paid in since the statement. The
+// amounts are taken to rise with inflation from the statement on.
+func (p Pension) StateIncomeInCents(stop, retirement time.Time) int {
+	share := 1.0
+	if total := wholeMonthsBetween(p.BalanceDate, retirement); total > 0 {
+		share = min(float64(wholeMonthsBetween(p.BalanceDate, stop))/float64(total), 1)
+	}
+	missing := float64(p.ProjectedMonthlyInCents - p.GuaranteedMonthlyInCents)
+	monthly := p.GuaranteedMonthlyInCents + int(math.Round(missing*share))
+	return InflateInCents(monthly, p.BalanceDate, retirement)
+}
+
 // PensionDTO is a pension with its estimate at retirement. Both estimates are
-// nil while the user has no retirement year.
+// nil while the user has no retirement year; a state pension never has a
+// projected value.
 type PensionDTO struct {
 	Pension
 	ProjectedValueInCents *int `json:"projectedValueInCents"`
@@ -75,6 +128,12 @@ type PensionOverview struct {
 	Depots                    []RetirementDepotDTO `json:"depots"`
 	RetirementYear            *int                 `json:"retirementYear"`
 	WithdrawalRateBasisPoints int                  `json:"withdrawalRateBasisPoints"`
+	InflationBasisPoints      int                  `json:"inflationBasisPoints"`
+	// TargetMonthlyIncomeInCents is the user's setting, nil without one.
+	TargetMonthlyIncomeInCents *int `json:"targetMonthlyIncomeInCents"`
+	// Coast is nil without a target income, a retirement year in the future
+	// and at least one pension or depot.
+	Coast *CoastEstimate `json:"coast"`
 	// TotalBalanceInCents is the pensions alone: total wealth already counts
 	// the depots.
 	TotalBalanceInCents    int `json:"totalBalanceInCents"`

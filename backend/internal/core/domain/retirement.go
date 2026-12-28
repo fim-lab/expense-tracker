@@ -40,15 +40,24 @@ func RetirementDate(retirementYear int) time.Time {
 // rate; the months of a last, incomplete year only add their contributions,
 // without growth. A 'to' before 'from' returns startInCents unchanged.
 func ProjectValueInCents(startInCents int, from, to time.Time, monthlyContributionInCents, growthBasisPoints int) int {
+	return projectUntilStopInCents(startInCents, from, to, to, monthlyContributionInCents, growthBasisPoints)
+}
+
+// projectUntilStopInCents is ProjectValueInCents with contributions only until
+// 'stop'; the value keeps growing until 'to'.
+func projectUntilStopInCents(startInCents int, from, stop, to time.Time, monthlyContributionInCents, growthBasisPoints int) int {
 	months := wholeMonthsBetween(from, to)
+	paidMonths := min(wholeMonthsBetween(from, stop), months)
 	growth := 1 + float64(growthBasisPoints)/10000
 	contribution := float64(monthlyContributionInCents)
 
 	value := float64(startInCents)
 	for range months / 12 {
-		value = (value + 12*contribution) * growth
+		paid := min(paidMonths, 12)
+		value = (value + float64(paid)*contribution) * growth
+		paidMonths -= paid
 	}
-	value += float64(months%12) * contribution
+	value += float64(paidMonths) * contribution
 	return int(math.Round(value))
 }
 
