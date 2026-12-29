@@ -6,7 +6,9 @@ export interface LoanBill extends Recurring {
 	id: number;
 	description: string;
 	walletId: number;
+	/** The budget of the interest. */
 	budgetId: number | null;
+	repaymentBudgetId: number | null;
 	interestInCents: number;
 	repaymentInCents: number;
 }
@@ -20,6 +22,7 @@ export function loanBills(debts: Debt[]): LoanBill[] {
 						description: d.description,
 						walletId: d.walletId,
 						budgetId: d.budgetId,
+						repaymentBudgetId: d.repaymentBudgetId,
 						amountInCents: d.nextPayment.amountInCents,
 						interestInCents: d.nextPayment.interestInCents,
 						repaymentInCents: d.nextPayment.repaymentInCents,

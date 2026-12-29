@@ -3,6 +3,7 @@ package httpadapter
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 
@@ -167,7 +168,15 @@ func (h *DebtHandler) PayInstallment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	debt, err := h.service.PayInstallment(userID, id)
+	var body struct {
+		Description string `json:"description"`
+	}
+	// The description is optional, and so is the body.
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	debt, err := h.service.PayInstallment(userID, id, body.Description)
 	if err != nil {
 		log.Printf("Error paying installment of debt %d for user %d: %v", id, userID, err)
 		writeDebtError(w, err, "Could not book the payment")
@@ -176,8 +185,35 @@ func (h *DebtHandler) PayInstallment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, debt)
 }
 
-// SettleDebt books an amount the user paid or received on the shared debt, or
-// an extra repayment on a loan.
+// RepayLoan books an extra repayment on a loan.
+func (h *DebtHandler) RepayLoan(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(w, r)
+	if !ok {
+		return
+	}
+	id, ok := idFromURL(w, r, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		AmountInCents int    `json:"amountInCents"`
+		BudgetID      *int   `json:"budgetId"`
+		Description   string `json:"description"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	debt, err := h.service.RepayLoan(userID, id, body.AmountInCents, body.BudgetID, body.Description)
+	if err != nil {
+		log.Printf("Error repaying debt %d for user %d: %v", id, userID, err)
+		writeDebtError(w, err, "Could not book the repayment")
+		return
+	}
+	writeJSON(w, http.StatusOK, debt)
+}
+
+// SettleDebt books an amount the user paid or received on the shared debt.
 func (h *DebtHandler) SettleDebt(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(w, r)
 	if !ok {

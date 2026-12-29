@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
@@ -112,14 +113,11 @@ func (s *debtService) SettleDebt(userID int, id int, amountInCents int, paidByMe
 	if err != nil {
 		return domain.Debt{}, err
 	}
-	if !d.IsLoan() && !d.IsShared && d.LinkedCount == 0 {
+	if d.IsLoan() || (!d.IsShared && d.LinkedCount == 0) {
 		return domain.Debt{}, domain.ErrDebtNotShared
 	}
 	if amountInCents <= 0 {
 		return domain.Debt{}, domain.ErrInvalidAmount
-	}
-	if d.IsLoan() {
-		return s.repayLoan(userID, d, amountInCents, paidByMe)
 	}
 	d = d.WithPayment(amountInCents, paidByMe)
 	if err := s.debtRepo.UpdateDebt(d); err != nil {
@@ -128,21 +126,29 @@ func (s *debtService) SettleDebt(userID int, id int, amountInCents int, paidByMe
 	return d, nil
 }
 
-// repayLoan books an extra repayment. It has no interest, so no budget either.
-func (s *debtService) repayLoan(userID int, d domain.Debt, amountInCents int, paidByMe bool) (domain.Debt, error) {
-	if !paidByMe {
+func (s *debtService) RepayLoan(userID int, id int, amountInCents int, budgetID *int, description string) (domain.Debt, error) {
+	d, err := s.findOwned(userID, id)
+	if err != nil {
+		return domain.Debt{}, err
+	}
+	if !d.IsLoan() {
 		return domain.Debt{}, domain.ErrInvalidLoan
+	}
+	if amountInCents <= 0 {
+		return domain.Debt{}, domain.ErrInvalidAmount
 	}
 	if amountInCents > -d.NetInCents() {
 		return domain.Debt{}, domain.ErrRepaymentTooHigh
 	}
-	if _, err := s.bookLoanPayment(userID, d, 0, amountInCents); err != nil {
+	repayment := s.loanPart(d, amountInCents, budgetID, description)
+	repayment.DebtShareInCents = amountInCents
+	if _, err := s.transactionService.CreateTransaction(userID, repayment); err != nil {
 		return domain.Debt{}, err
 	}
 	return s.debtRepo.GetDebtByID(d.ID)
 }
 
-func (s *debtService) PayInstallment(userID int, id int) (domain.Debt, error) {
+func (s *debtService) PayInstallment(userID int, id int, description string) (domain.Debt, error) {
 	d, err := s.findOwned(userID, id)
 	if err != nil {
 		return domain.Debt{}, err
@@ -154,7 +160,18 @@ func (s *debtService) PayInstallment(userID int, id int) (domain.Debt, error) {
 	if payment.RepaymentInCents < 0 {
 		return domain.Debt{}, domain.ErrInstallmentTooLow
 	}
-	transactionID, err := s.bookLoanPayment(userID, d, payment.InterestInCents, payment.RepaymentInCents)
+
+	// The newest is listed first: the interest above the repayment.
+	var parts []domain.Transaction
+	if payment.RepaymentInCents > 0 {
+		repayment := s.loanPart(d, payment.RepaymentInCents, d.RepaymentBudgetID, description)
+		repayment.DebtShareInCents = payment.RepaymentInCents
+		parts = append(parts, repayment)
+	}
+	if payment.InterestInCents > 0 {
+		parts = append(parts, s.loanPart(d, payment.InterestInCents, d.BudgetID, description))
+	}
+	transactionIDs, err := s.transactionService.CreateTransactions(userID, parts)
 	if err != nil {
 		return domain.Debt{}, fmt.Errorf("could not book loan payment: %w", err)
 	}
@@ -162,9 +179,11 @@ func (s *debtService) PayInstallment(userID int, id int) (domain.Debt, error) {
 	advanced, err := s.advancePayment(id)
 	if err != nil {
 		// The payment would still be due and a second click would book it
-		// twice: take the transaction back.
-		if delErr := s.transactionService.DeleteTransaction(userID, transactionID); delErr != nil {
-			return domain.Debt{}, fmt.Errorf("could not advance loan (%v) and could not roll back transaction %d: %w", err, transactionID, delErr)
+		// twice: take the transactions back.
+		for _, transactionID := range transactionIDs {
+			if delErr := s.transactionService.DeleteTransaction(userID, transactionID); delErr != nil {
+				return domain.Debt{}, fmt.Errorf("could not advance loan (%v) and could not roll back transaction %d: %w", err, transactionID, delErr)
+			}
 		}
 		return domain.Debt{}, err
 	}
@@ -185,26 +204,25 @@ func (s *debtService) advancePayment(id int) (domain.Debt, error) {
 	return d, nil
 }
 
-// bookLoanPayment books an expense over the interest that is linked to the loan
-// by the repayment. Interest alone does not move the debt: it is not linked.
-func (s *debtService) bookLoanPayment(userID int, d domain.Debt, interest, repayment int) (int, error) {
+// loanPart is an expense dated today that is linked to the loan without
+// lowering it: an interest. A repayment also sets DebtShareInCents.
+func (s *debtService) loanPart(d domain.Debt, amountInCents int, budgetID *int, description string) domain.Transaction {
+	if description = strings.TrimSpace(description); description == "" {
+		description = d.Description
+	}
 	isPending := false
 	today := s.now()
-	t := domain.Transaction{
-		Date:          domain.CalendarDate(today.Year(), today.Month(), today.Day()),
-		WalletID:      d.WalletID,
-		Description:   d.Description,
-		AmountInCents: interest,
-		Type:          domain.Expense,
-		IsPending:     &isPending,
+	return domain.Transaction{
+		Date:             domain.CalendarDate(today.Year(), today.Month(), today.Day()),
+		WalletID:         d.WalletID,
+		BudgetID:         budgetID,
+		Description:      description,
+		AmountInCents:    amountInCents,
+		Type:             domain.Expense,
+		IsPending:        &isPending,
+		DebtID:           &d.ID,
+		FullPriceInCents: amountInCents,
 	}
-	if interest > 0 {
-		t.BudgetID = d.BudgetID
-	}
-	if repayment > 0 {
-		t.DebtID, t.DebtShareInCents, t.FullPriceInCents = &d.ID, repayment, interest+repayment
-	}
-	return s.transactionService.CreateTransaction(userID, t)
 }
 
 func (s *debtService) validate(userID int, d domain.Debt) error {
@@ -215,8 +233,11 @@ func (s *debtService) validate(userID int, d domain.Debt) error {
 	if err != nil || wallet.UserID != userID {
 		return domain.ErrWalletNotFound
 	}
-	if d.BudgetID != nil {
-		budget, err := s.budgetRepo.GetBudgetByID(*d.BudgetID)
+	for _, budgetID := range []*int{d.BudgetID, d.RepaymentBudgetID} {
+		if budgetID == nil {
+			continue
+		}
+		budget, err := s.budgetRepo.GetBudgetByID(*budgetID)
 		if err != nil || budget.UserID != userID {
 			return domain.ErrBudgetNotFound
 		}

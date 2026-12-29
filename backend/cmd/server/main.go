@@ -233,6 +233,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Delete("/debts/{id}", debtHandler.DeleteDebt)
 	r.Post("/debts/{id}/settle", debtHandler.SettleDebt)
 	r.Post("/debts/{id}/pay", debtHandler.PayInstallment)
+	r.Post("/debts/{id}/repay", debtHandler.RepayLoan)
 	r.Get("/debts/{id}/projection", debtHandler.GetProjection)
 
 	r.Get("/stocks", stockHandler.GetStocks)

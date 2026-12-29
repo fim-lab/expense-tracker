@@ -86,12 +86,13 @@ CREATE TABLE IF NOT EXISTS debts (
     -- Loan terms, empty for a simple debt: the yearly interest (350 = 3.5%)
     -- and a fixed monthly payment (0 for none, interest included), due on
     -- payment_day, next on next_payment_date, with its interest booked on
-    -- budget_id.
+    -- budget_id and the rest on repayment_budget_id.
     interest_rate_basis_points INT NOT NULL DEFAULT 0 CHECK (interest_rate_basis_points BETWEEN 0 AND 10000),
     installment_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (installment_in_cents >= 0),
     payment_day INT NOT NULL DEFAULT 0 CHECK (payment_day BETWEEN 0 AND 31),
     next_payment_date DATE,
     budget_id INT REFERENCES budgets(id) ON DELETE SET NULL,
+    repayment_budget_id INT REFERENCES budgets(id) ON DELETE SET NULL,
     -- the borrowed money never came into the wallet, so the debt itself does
     -- not count towards the wallet's balance
     outside_wallet BOOLEAN NOT NULL DEFAULT FALSE,
@@ -113,8 +114,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     is_pending BOOLEAN NOT NULL DEFAULT FALSE,
     -- list of tag ids, e.g. [3, 7]
     tags JSONB NOT NULL DEFAULT '[]'::jsonb,
-    -- a payment on a loan: amount_in_cents is the interest, debt_share_cents
-    -- the repayment and full_price_cents both.
+    -- a part of a payment on a loan: full_price_cents is amount_in_cents, and
+    -- debt_share_cents too for the repayment, but 0 for the interest;
     -- a shared expense: amount_in_cents is the user's own part,
     -- debt_share_cents what it adds to the debt (positive: owed to the user)
     -- and full_price_cents what it cost both together
@@ -123,7 +124,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     full_price_cents BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CHECK (budget_id IS NULL OR goal_id IS NULL),
-    CONSTRAINT transactions_debt_share CHECK ((debt_id IS NULL) = (debt_share_cents = 0) AND (debt_id IS NULL) = (full_price_cents = 0))
+    CONSTRAINT transactions_debt_share CHECK ((debt_id IS NOT NULL OR debt_share_cents = 0) AND (debt_id IS NULL) = (full_price_cents = 0))
 );
 
 -- A coloured label for transactions; transactions.tags lists tag ids.

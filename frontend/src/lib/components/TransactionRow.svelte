@@ -8,7 +8,6 @@
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import TagChip from '$lib/components/TagChip.svelte';
-	import { sharedNote } from '$lib/sharedNote';
 	import { tagsFor } from '$lib/tags';
 	import type { Tag, TransactionDTO } from '$lib/types';
 
@@ -51,13 +50,9 @@
 					{transaction.budgetName || transaction.goalName}
 				</span>
 			{/if}
-			{#if transaction.debtShareInCents < 0}
-				<span title={transaction.debtName}>{sharedNote(transaction)}</span>
-			{:else if transaction.walletName}
+			<!-- Nothing left an account when the other person paid. -->
+			{#if transaction.walletName && transaction.debtShareInCents >= 0}
 				<span>{transaction.walletName}</span>
-			{/if}
-			{#if transaction.debtShareInCents > 0}
-				<span title={transaction.debtName}>{sharedNote(transaction)}</span>
 			{/if}
 		</span>
 		{#if txTags.length > 0}

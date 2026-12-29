@@ -31,12 +31,11 @@ type Transaction struct {
 	// DebtID links a shared expense to the user's shared debt. AmountInCents
 	// is then only the user's own part, and DebtShareInCents what the expense
 	// adds to the debt: positive, the other person's part, when the user paid
-	// everything; -AmountInCents when the other person did. It is 0 exactly
-	// when there is no DebtID. Any split is possible: AmountInCents is 0 when
+	// everything; -AmountInCents when the other person did. It is 0
+	// without a DebtID. Any split is possible: AmountInCents is 0 when
 	// the user paid something that is entirely the other person's.
 	//
-	// A payment on a loan is linked the same way: AmountInCents is the
-	// interest and DebtShareInCents, always positive, the repayment.
+	// The two parts of a payment on a loan are linked too, see IsLoanPart.
 	DebtID           *int `json:"debtId"`
 	DebtShareInCents int  `json:"debtShareInCents"`
 	// FullPriceInCents is what a shared expense cost both together, 0 when
@@ -46,13 +45,28 @@ type Transaction struct {
 }
 
 // WalletEffectInCents is what the transaction adds to its wallet's balance. A
-// shared expense takes out what the user really paid: both parts, or nothing
-// when the other person paid.
+// shared expense takes out what the user really paid: the full price, or
+// nothing when the other person paid. The adapters repeat this in SQL.
 func (t Transaction) WalletEffectInCents() int {
-	if t.Type == Expense {
-		return -(t.AmountInCents + t.DebtShareInCents)
+	switch {
+	case t.Type != Expense:
+		return t.AmountInCents
+	case t.DebtShareInCents < 0:
+		return 0
+	case t.DebtShareInCents > 0:
+		return -t.FullPriceInCents
 	}
-	return t.AmountInCents
+	return -t.AmountInCents
+}
+
+// IsLoanPart reports whether the transaction is the interest or the repayment
+// of a payment on a loan. Both are linked to the loan and paid by the user
+// alone, so FullPriceInCents is AmountInCents; the repayment also lowers the
+// debt by it (DebtShareInCents), the interest by nothing. A grouped search
+// shows both parts as one line.
+func (t Transaction) IsLoanPart() bool {
+	return t.DebtID != nil && t.FullPriceInCents == t.AmountInCents &&
+		(t.DebtShareInCents == 0 || t.DebtShareInCents == t.AmountInCents)
 }
 
 // ValidateDebtShare checks that the debt link and its share fit together.
@@ -63,7 +77,13 @@ func (t Transaction) ValidateDebtShare() error {
 		}
 		return nil
 	}
-	if t.Type != Expense || t.DebtShareInCents == 0 || t.AmountInCents < 0 {
+	if t.Type != Expense || t.AmountInCents < 0 {
+		return ErrInvalidDebtShare
+	}
+	if t.IsLoanPart() {
+		return nil
+	}
+	if t.DebtShareInCents == 0 {
 		return ErrInvalidDebtShare
 	}
 	if t.DebtShareInCents > 0 && t.FullPriceInCents != t.AmountInCents+t.DebtShareInCents {

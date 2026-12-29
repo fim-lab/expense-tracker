@@ -205,10 +205,10 @@ func (s *transactionService) checkDebtShare(userID int, t domain.Transaction, li
 	if err != nil || debt.UserID != userID {
 		return domain.ErrDebtNotFound
 	}
+	if debt.IsLoan() != t.IsLoanPart() {
+		return domain.ErrInvalidDebtShare
+	}
 	if debt.IsLoan() {
-		if t.DebtShareInCents < 0 {
-			return domain.ErrInvalidDebtShare
-		}
 		return nil
 	}
 	if !debt.IsShared && (linkedDebtID == nil || *linkedDebtID != debt.ID) {

@@ -403,6 +403,7 @@ const tree = {
 		),
 		nextPaymentDate: tr('Next payment', 'Nächste Rate'),
 		budget: tr('Budget for the interest', 'Budget für die Zinsen'),
+		repaymentBudget: tr('Budget for the repayment', 'Budget für die Tilgung'),
 		runsUntil: tr('Runs until', 'Läuft bis'),
 		runsUntilHint: tr('E.g. the end of the fixed interest rate', 'Z. B. das Ende der Zinsbindung'),
 		paidFromHint: tr(
@@ -484,25 +485,16 @@ const tree = {
 			(name, split, left) => `„${name}“ bezahlt: ${split}. Noch ${left} offen.`
 		),
 		payTitle: tr(
-			'Book the interest as an expense and lower the debt by the rest',
-			'Zinsen als Ausgabe buchen und die Schuld um den Rest senken'
+			'Book interest and repayment and lower the debt by the repayment',
+			'Zinsen und Tilgung buchen und die Schuld um die Tilgung senken'
 		),
-		interestOf: tr(
-			(amount: string) => `interest part of ${amount}`,
-			(amount) => `Zinsanteil von ${amount}`
+		rateName: tr(
+			(name: string) => `${name} rate`,
+			(name) => `${name} Rate`
 		),
-		repaymentOf: tr(
-			(amount: string) => `${amount} repaid`,
-			(amount) => `${amount} getilgt`
-		),
-		interestPart: tr('Of which interest (€)', 'Davon Zinsen (€)'),
-		interestTooHigh: tr(
-			'The interest must be lower than the payment.',
-			'Die Zinsen müssen niedriger als die Rate sein.'
-		),
-		repayment: tr(
-			(amount: string) => `Repayment: ${amount}`,
-			(amount) => `Tilgung: ${amount}`
+		repaymentName: tr(
+			(name: string) => `${name} repayment`,
+			(name) => `${name} Rückzahlung`
 		)
 	},
 
@@ -875,15 +867,6 @@ const tree = {
 			'Your partner paid and none of it is yours, so there is nothing to record.',
 			'Dein Partner hat bezahlt und nichts davon ist für dich, also gibt es nichts zu buchen.'
 		),
-		forPartner: tr(
-			(amount: string) => `${amount} for partner`,
-			(amount) => `${amount} für Partner`
-		),
-		ofTotal: tr(
-			(amount: string) => `of ${amount}`,
-			(amount) => `von ${amount}`
-		),
-		partnerPaid: tr('partner paid', 'Partner hat bezahlt'),
 		expense: tr('Expense', 'Ausgabe'),
 		income: tr('Income', 'Einnahme'),
 		addTag: tr(

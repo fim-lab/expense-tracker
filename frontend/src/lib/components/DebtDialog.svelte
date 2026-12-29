@@ -11,7 +11,7 @@
 		/** The debt to edit, or null to add a new one. */
 		debt: Debt | null;
 		wallets: Wallet[];
-		/** The interest of a loan is booked on one of them. */
+		/** Interest and repayments of a loan are booked on them. */
 		budgets: Budget[];
 		/** Called after a successful save, before the dialog closes. */
 		onsaved: (saved: Debt, isNew: boolean) => Promise<void> | void;
@@ -32,6 +32,7 @@
 	let installment: number | null = $state(null);
 	let nextPaymentDate = $state('');
 	let budgetId = $state(0);
+	let repaymentBudgetId = $state(0);
 	let outsideWallet = $state(true);
 	let errorMessage = $state('');
 	let saving = $state(false);
@@ -44,7 +45,9 @@
 	const isLoan = $derived(hasTerms && direction === 'OWED_BY_ME' && !isShared);
 	// Its payments could not be told from shared expenses otherwise.
 	const mustStayLoan = $derived(debt !== null && debt.isLoan && debt.linkedCount > 0);
-	const budgetOptions = $derived(budgets.filter((b) => b.visible || b.id === debt?.budgetId));
+	const budgetOptions = $derived(
+		budgets.filter((b) => b.visible || b.id === debt?.budgetId || b.id === debt?.repaymentBudgetId)
+	);
 	const amountInCents = $derived(Math.round((amount ?? 0) * 100));
 	const rateBasisPoints = $derived(Math.round((rate ?? 0) * 100));
 	const installmentInCents = $derived(Math.round((installment ?? 0) * 100));
@@ -62,6 +65,7 @@
 		installment = debt?.installmentInCents ? debt.installmentInCents / 100 : null;
 		nextPaymentDate = debt?.nextPaymentDate?.slice(0, 10) ?? '';
 		budgetId = debt?.budgetId ?? 0;
+		repaymentBudgetId = debt?.repaymentBudgetId ?? 0;
 		// Most loans that are entered are already running, or paid a seller.
 		outsideWallet = debt?.isLoan ? debt.outsideWallet : true;
 		errorMessage = '';
@@ -121,6 +125,7 @@
 					: Number(nextPaymentDate.slice(8, 10))
 				: 0,
 			budgetId: paysMonthly && budgetId ? budgetId : null,
+			repaymentBudgetId: paysMonthly && repaymentBudgetId ? repaymentBudgetId : null,
 			outsideWallet: isLoan && outsideWallet
 		};
 
@@ -222,11 +227,11 @@
 					</label>
 				</div>
 				{#if installmentInCents > 0}
+					<label>
+						{t().loans.nextPaymentDate}
+						<input type="date" bind:value={nextPaymentDate} required />
+					</label>
 					<div class="grid">
-						<label>
-							{t().loans.nextPaymentDate}
-							<input type="date" bind:value={nextPaymentDate} required />
-						</label>
 						{#if rateBasisPoints > 0}
 							<label>
 								{t().loans.budget}
@@ -239,6 +244,18 @@
 								</select>
 							</label>
 						{/if}
+						<label>
+							{t().loans.repaymentBudget}
+							<select
+								bind:value={() => repaymentBudgetId || '', (id) => (repaymentBudgetId = Number(id))}
+								required
+							>
+								<option value="" disabled>{t().common.selectBudget}</option>
+								{#each budgetOptions as budget (budget.id)}
+									<option value={budget.id}>{budget.name}</option>
+								{/each}
+							</select>
+						</label>
 					</div>
 				{/if}
 			{/if}

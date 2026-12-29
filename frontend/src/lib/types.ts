@@ -28,15 +28,16 @@ export interface Transaction {
 	isPending: boolean;
 	/** Ids of the user's tags; left out of an update, the tags are kept. */
 	tagIds: number[];
-	/** A shared expense: the debt it moves, else null. */
+	/** The debt a shared expense or a part of a loan payment belongs to, else null. */
 	debtId: number | null;
 	/**
 	 * What a shared expense adds to the debt; amountInCents is then only the
 	 * user's own part. Positive: the other person's part, the user paid
-	 * everything. -amountInCents: the other person paid. Else 0.
+	 * everything. -amountInCents: the other person paid. Else 0. A repayment of
+	 * a loan has amountInCents here, the interest 0.
 	 */
 	debtShareInCents: number;
-	/** What a shared expense cost both together, else 0. */
+	/** What a shared expense cost both together; amountInCents for a loan payment; else 0. */
 	fullPriceInCents: number;
 }
 
@@ -56,10 +57,6 @@ export interface TransactionDTO {
 	debtShareInCents: number;
 	/** See Transaction.fullPriceInCents. */
 	fullPriceInCents: number;
-	/** Description of the debt a shared expense moves, else "". */
-	debtName: string;
-	/** The debt is a loan: amountInCents is the interest, debtShareInCents the repayment. */
-	isLoanPayment: boolean;
 	/** Shared by the transactions a grouped search shows as one line, else null. */
 	groupId: number | null;
 }
@@ -281,6 +278,8 @@ export interface Debt {
 	nextPaymentDate: string | null;
 	/** The budget the interest is booked on. */
 	budgetId: number | null;
+	/** The budget the rest of the payment, the repayment, is booked on. */
+	repaymentBudgetId: number | null;
 	/** The borrowed money never came into the account. */
 	outsideWallet: boolean;
 	/** Has interest, monthly payments or outsideWallet. Only in the list, like nextPayment. */

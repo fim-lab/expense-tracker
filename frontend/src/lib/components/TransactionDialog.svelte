@@ -70,9 +70,11 @@
 	const sharedDebt = $derived(
 		debts.find((d) => (existing?.debtId ? d.id === existing.debtId : d.isShared)) ?? null
 	);
-	/** A payment on a loan: the user's part is the interest, the rest repays it. */
-	const isLoanPayment = $derived(sharedDebt?.isLoan ?? false);
-	const isShared = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
+	/** The interest or the repayment of a loan payment, which is all the user's. */
+	const isLoanPart = $derived(sharedDebt?.isLoan ?? false);
+	const isRepayment = $derived.by(() => isLoanPart && (existing?.debtShareInCents ?? 0) > 0);
+	const isLinked = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
+	const isShared = $derived(isLinked && !isLoanPart);
 	const partnerPaid = $derived(isShared && paidBy === 'PARTNER');
 	const fullPrice = $derived(Math.round((amount ?? 0) * 100));
 	const paidByMe = $derived(paidBy === 'ME');
@@ -86,7 +88,6 @@
 	/** Why the parts cannot be saved like this, or "". */
 	const splitError = $derived.by(() => {
 		if (mine === null) return '';
-		if (isLoanPayment) return mine < 0 || mine >= fullPrice ? t().loans.interestTooHigh : '';
 		if (mine < 0 || mine > fullPrice) return t().transactions.partOutOfRange;
 		if (debtShare !== 0) return '';
 		return paidByMe ? t().transactions.partAllMine : t().transactions.partNoneMine;
@@ -98,9 +99,7 @@
 
 	function setMine(euros: number | null | undefined) {
 		const cents = euros === null || euros === undefined ? null : Math.round(euros * 100);
-		split = isLoanPayment
-			? { kind: 'CUSTOM', ownPartInCents: cents }
-			: splitChoice(cents, fullPrice, paidByMe);
+		split = splitChoice(cents, fullPrice, paidByMe);
 	}
 
 	function localToday(): string {
@@ -118,9 +117,7 @@
 		shared = tx !== null && tx.debtId !== null;
 		paidBy = tx && tx.debtShareInCents < 0 ? 'PARTNER' : 'ME';
 		split = tx?.debtId
-			? isLoanPayment
-				? { kind: 'CUSTOM', ownPartInCents: tx.amountInCents }
-				: splitChoice(tx.amountInCents, tx.fullPriceInCents, tx.debtShareInCents > 0)
+			? splitChoice(tx.amountInCents, tx.fullPriceInCents, tx.debtShareInCents > 0)
 			: { kind: 'HALF', flipCent: false };
 		target = targetKey(tx?.budgetId, tx?.goalId);
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
@@ -194,9 +191,9 @@
 			date: new Date(date).toISOString(),
 			description: description.trim(),
 			amountInCents: isShared ? mine! : amountInCents,
-			debtId: isShared ? sharedDebt!.id : null,
-			debtShareInCents: isShared ? debtShare : 0,
-			fullPriceInCents: isShared ? fullPrice : 0,
+			debtId: isLinked ? sharedDebt!.id : null,
+			debtShareInCents: isShared ? debtShare : isLinked && isRepayment ? amountInCents : 0,
+			fullPriceInCents: isLinked ? fullPrice : 0,
 			// Every transaction has an account; one the partner paid moves nothing on it.
 			walletId: partnerPaid ? sharedDebt!.walletId : walletId,
 			budgetId,
@@ -264,25 +261,14 @@
 					</label>
 				</div>
 
-				{#if sharedDebt && isLoanPayment && type === 'EXPENSE'}
-					<label>
-						{t().loans.interestPart}
-						<input
-							type="number"
-							step="0.01"
-							min="0"
-							required
-							bind:value={() => (mine === null ? null : mine / 100), setMine}
-						/>
-						{#if mine !== null && !splitError}
-							<small>
-								{t().loans.repayment(formatCurrency(fullPrice - mine))} ·
-								{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
-									debtBefore + debtShare
-								)}
-							</small>
-						{/if}
-					</label>
+				{#if sharedDebt && isLoanPart}
+					{#if isRepayment && fullPrice > 0 && type === 'EXPENSE'}
+						<p class="loan-balance">
+							{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
+								debtBefore + fullPrice
+							)}
+						</p>
+					{/if}
 				{:else if sharedDebt && type === 'EXPENSE'}
 					<div class="shared">
 						<div class="shared-controls">
@@ -442,6 +428,11 @@
 </dialog>
 
 <style>
+	.loan-balance {
+		color: var(--pico-muted-color);
+		font-size: 0.875rem;
+	}
+
 	fieldset {
 		margin: 0;
 		padding: 0;

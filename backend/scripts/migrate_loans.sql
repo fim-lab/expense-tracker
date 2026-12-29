@@ -10,3 +10,8 @@ ALTER TABLE debts ADD COLUMN IF NOT EXISTS payment_day INT NOT NULL DEFAULT 0 CH
 ALTER TABLE debts ADD COLUMN IF NOT EXISTS next_payment_date DATE;
 ALTER TABLE debts ADD COLUMN IF NOT EXISTS budget_id INT REFERENCES budgets(id) ON DELETE SET NULL;
 ALTER TABLE debts ADD COLUMN IF NOT EXISTS outside_wallet BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS repayment_budget_id INT REFERENCES budgets(id) ON DELETE SET NULL;
+
+-- The interest of a loan payment is linked to the loan without lowering it.
+ALTER TABLE transactions DROP CONSTRAINT IF EXISTS transactions_debt_share;
+ALTER TABLE transactions ADD CONSTRAINT transactions_debt_share CHECK ((debt_id IS NOT NULL OR debt_share_cents = 0) AND (debt_id IS NULL) = (full_price_cents = 0));

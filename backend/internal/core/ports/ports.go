@@ -157,13 +157,14 @@ type DebtService interface {
 	DeleteDebt(userID int, id int) error
 	// SettleDebt books money that changed hands on the shared debt: out of its
 	// wallet when the user paid it, into it when the user received it. The
-	// debt stays, with its new balance. On a loan, it books an extra repayment
-	// as a transaction, which can only be paid by the user and not be higher
-	// than the balance.
+	// debt stays, with its new balance.
 	SettleDebt(userID int, id int, amountInCents int, paidByMe bool) (domain.Debt, error)
-	// PayInstallment books the monthly payment of a loan that is due next: an
-	// expense dated today over its interest, whose rest lowers the debt.
-	PayInstallment(userID int, id int) (domain.Debt, error)
+	// PayInstallment books the monthly payment of a loan that is due next: one
+	// expense dated today for its interest and one for the repayment, which
+	// lowers the debt. Both get the description, or the loan's if it is empty.
+	PayInstallment(userID int, id int, description string) (domain.Debt, error)
+	// RepayLoan books an extra repayment on a loan, at most what is still owed.
+	RepayLoan(userID int, id int, amountInCents int, budgetID *int, description string) (domain.Debt, error)
 }
 
 type PensionService interface {

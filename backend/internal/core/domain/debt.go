@@ -52,11 +52,13 @@ type Debt struct {
 	InterestRateBasisPoints int `json:"interestRateBasisPoints"`
 	// InstallmentInCents is the fixed monthly payment, interest included; 0
 	// when nothing is paid monthly. It is due on PaymentDay (1-31), next on
-	// NextPaymentDate (12:00 UTC), and its interest is booked on BudgetID.
+	// NextPaymentDate (12:00 UTC). Its interest is booked on BudgetID, the rest
+	// on RepaymentBudgetID.
 	InstallmentInCents int        `json:"installmentInCents"`
 	PaymentDay         int        `json:"paymentDay"`
 	NextPaymentDate    *time.Time `json:"nextPaymentDate"`
 	BudgetID           *int       `json:"budgetId"`
+	RepaymentBudgetID  *int       `json:"repaymentBudgetId"`
 	// OutsideWallet says the borrowed money never came into the wallet, e.g.
 	// because the bank paid the seller of a house. The debt itself then does
 	// not touch the wallet; its payments still do.

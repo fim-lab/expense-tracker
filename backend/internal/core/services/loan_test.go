@@ -13,6 +13,8 @@ func loanDay(y int, m time.Month, d int) *time.Time {
 	return &date
 }
 
+const repaymentBudgetID = 22
+
 // newLoanFixture has a house loan of 300,000.00 at 3.6 % on wallet A, paid
 // back with 1,500.00 a month from 2027-01-31 on: 900.00 of the first payment
 // is interest.
@@ -25,6 +27,9 @@ func newLoanFixture(t *testing.T, change func(d *domain.Debt)) sharedFixture {
 	if err := d.repos.BudgetRepository().SaveBudget(domain.Budget{ID: f.budgetID, UserID: d.userID, Name: "Housing"}); err != nil {
 		t.Fatalf("could not seed budget: %v", err)
 	}
+	if err := d.repos.BudgetRepository().SaveBudget(domain.Budget{ID: repaymentBudgetID, UserID: d.userID, Name: "Repayments"}); err != nil {
+		t.Fatalf("could not seed budget: %v", err)
+	}
 	loan := f.houseLoan()
 	if change != nil {
 		change(&loan)
@@ -34,21 +39,29 @@ func newLoanFixture(t *testing.T, change func(d *domain.Debt)) sharedFixture {
 }
 
 func (f sharedFixture) houseLoan() domain.Debt {
-	budgetID := f.budgetID
+	budgetID, repaymentID := f.budgetID, repaymentBudgetID
 	return domain.Debt{
 		Description: "House", WalletID: f.walletA, AmountInCents: 30000000, Direction: domain.DebtOwedByMe,
 		InterestRateBasisPoints: 360, InstallmentInCents: 150000, NextPaymentDate: loanDay(2027, 1, 31),
-		BudgetID: &budgetID, OutsideWallet: true,
+		BudgetID: &budgetID, RepaymentBudgetID: &repaymentID, OutsideWallet: true,
 	}
 }
 
 func (f sharedFixture) mustPay(t *testing.T) domain.Debt {
 	t.Helper()
-	d, err := f.svc.PayInstallment(f.userID, f.debt.ID)
+	d, err := f.svc.PayInstallment(f.userID, f.debt.ID, "")
 	if err != nil {
 		t.Fatalf("PayInstallment failed: %v", err)
 	}
 	return d
+}
+
+func (f sharedFixture) checkRepaymentBudget(t *testing.T, want int) {
+	t.Helper()
+	b, err := f.repos.BudgetRepository().GetBudgetByID(repaymentBudgetID)
+	if err != nil || b.BalanceCents != want {
+		t.Errorf("expected repayment budget %d, got %d (%v)", want, b.BalanceCents, err)
+	}
 }
 
 func (f sharedFixture) transactions(t *testing.T) []domain.TransactionDTO {
@@ -80,9 +93,10 @@ func TestLoanPayments(t *testing.T) {
 		if !paid.NextPaymentDate.Equal(*loanDay(2027, 2, 28)) {
 			t.Errorf("expected the next payment on 2027-02-28, got %v", paid.NextPaymentDate)
 		}
+		f.checkRepaymentBudget(t, -60000)
 		txs := f.transactions(t)
-		if len(txs) != 1 || txs[0].AmountInCents != 90000 || txs[0].FullPriceInCents != 150000 || !txs[0].IsLoanPayment {
-			t.Errorf("expected one loan payment with 900.00 interest, got %+v", txs)
+		if len(txs) != 2 || txs[0].AmountInCents != 90000 || txs[1].AmountInCents != 60000 {
+			t.Errorf("expected 900.00 interest and 600.00 repayment, got %+v", txs)
 		}
 
 		// Interest of the second month is on the lower balance: 898.20.
@@ -93,13 +107,63 @@ func TestLoanPayments(t *testing.T) {
 		}
 	})
 
-	t.Run("deleting a payment raises the debt again", func(t *testing.T) {
+	t.Run("deleting both parts undoes a payment", func(t *testing.T) {
 		f := newLoanFixture(t, nil)
 		f.mustPay(t)
-		if err := f.txSvc.DeleteTransaction(f.userID, f.transactions(t)[0].ID); err != nil {
-			t.Fatalf("DeleteTransaction failed: %v", err)
+		for _, tx := range f.transactions(t) {
+			if err := f.txSvc.DeleteTransaction(f.userID, tx.ID); err != nil {
+				t.Fatalf("DeleteTransaction failed: %v", err)
+			}
 		}
 		f.check(t, 0, 0, 0, -30000000)
+		f.checkRepaymentBudget(t, 0)
+	})
+
+	t.Run("editing the repayment moves the debt along", func(t *testing.T) {
+		f := newLoanFixture(t, nil)
+		f.mustPay(t)
+		tx, err := f.txSvc.GetTransactionByID(f.userID, f.transactions(t)[1].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tx.AmountInCents, tx.DebtShareInCents, tx.FullPriceInCents = 60100, 60100, 60100
+		if err := f.txSvc.UpdateTransaction(f.userID, tx); err != nil {
+			t.Fatalf("UpdateTransaction failed: %v", err)
+		}
+		f.check(t, -150100, 0, -90000, -29939900)
+		f.checkRepaymentBudget(t, -60100)
+
+		tx.AmountInCents = 100
+		if err := f.txSvc.UpdateTransaction(f.userID, tx); !errors.Is(err, domain.ErrInvalidDebtShare) {
+			t.Errorf("expected a loan to refuse a shared expense, got %v", err)
+		}
+	})
+
+	t.Run("both parts are one line named as asked", func(t *testing.T) {
+		f := newLoanFixture(t, nil)
+		if _, err := f.svc.PayInstallment(f.userID, f.debt.ID, " House rate "); err != nil {
+			t.Fatalf("PayInstallment failed: %v", err)
+		}
+		if _, err := f.txSvc.CreateTransaction(f.userID, domain.Transaction{
+			Date: *loanDay(2027, 1, 15), Description: "House rate", Type: domain.Expense, WalletID: f.walletA, AmountInCents: 1,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		walletID := f.walletA
+		res, err := f.txSvc.Search(f.userID, domain.TransactionSearchCriteria{Grouped: true, WalletID: &walletID})
+		if err != nil {
+			t.Fatalf("Search failed: %v", err)
+		}
+		if res.Lines != 2 || res.Total != 3 || res.SumInCents != -150001 {
+			t.Fatalf("expected 2 lines of 3 transactions over 1,500.01, got %+v", res)
+		}
+		other, interest, repayment := res.Transactions[0], res.Transactions[1], res.Transactions[2]
+		if other.GroupID != nil || interest.GroupID == nil || repayment.GroupID == nil || *interest.GroupID != *repayment.GroupID {
+			t.Errorf("expected only the two parts to be grouped, got %+v", res.Transactions)
+		}
+		if interest.Description != "House rate" {
+			t.Errorf("expected the given description, got %q", interest.Description)
+		}
 	})
 
 	t.Run("the last payment is only what is still owed", func(t *testing.T) {
@@ -107,7 +171,7 @@ func TestLoanPayments(t *testing.T) {
 		f.mustPay(t)
 		f.check(t, -100300, 0, -300, 0)
 
-		if _, err := f.svc.PayInstallment(f.userID, f.debt.ID); !errors.Is(err, domain.ErrNoPaymentDue) {
+		if _, err := f.svc.PayInstallment(f.userID, f.debt.ID, ""); !errors.Is(err, domain.ErrNoPaymentDue) {
 			t.Errorf("expected ErrNoPaymentDue, got %v", err)
 		}
 		debts, _ := f.svc.GetDebts(f.userID)
@@ -125,23 +189,31 @@ func TestLoanPayments(t *testing.T) {
 	t.Run("nothing is due after the due date", func(t *testing.T) {
 		f := newLoanFixture(t, func(d *domain.Debt) { d.DueDate = loanDay(2027, 2, 1) })
 		f.mustPay(t)
-		if _, err := f.svc.PayInstallment(f.userID, f.debt.ID); !errors.Is(err, domain.ErrNoPaymentDue) {
+		if _, err := f.svc.PayInstallment(f.userID, f.debt.ID, ""); !errors.Is(err, domain.ErrNoPaymentDue) {
 			t.Errorf("expected ErrNoPaymentDue, got %v", err)
 		}
 	})
 
-	t.Run("an extra repayment is booked without a budget", func(t *testing.T) {
+	t.Run("an extra repayment is one transaction on its budget", func(t *testing.T) {
 		f := newLoanFixture(t, nil)
-		if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, 1000000, true); err != nil {
-			t.Fatalf("SettleDebt failed: %v", err)
+		budgetID := repaymentBudgetID
+		if _, err := f.svc.RepayLoan(f.userID, f.debt.ID, 1000000, &budgetID, "House repayment"); err != nil {
+			t.Fatalf("RepayLoan failed: %v", err)
 		}
 		f.check(t, -1000000, 0, 0, -29000000)
+		f.checkRepaymentBudget(t, -1000000)
+		if txs := f.transactions(t); len(txs) != 1 || txs[0].AmountInCents != 1000000 {
+			t.Errorf("expected one transaction over 10,000.00, got %+v", txs)
+		}
 
-		if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, 29000001, true); !errors.Is(err, domain.ErrRepaymentTooHigh) {
+		if _, err := f.svc.RepayLoan(f.userID, f.debt.ID, 29000001, &budgetID, ""); !errors.Is(err, domain.ErrRepaymentTooHigh) {
 			t.Errorf("expected ErrRepaymentTooHigh, got %v", err)
 		}
-		if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, 100, false); !errors.Is(err, domain.ErrInvalidLoan) {
-			t.Errorf("expected ErrInvalidLoan, got %v", err)
+		if _, err := f.svc.RepayLoan(2, f.debt.ID, 100, nil, ""); !errors.Is(err, domain.ErrDebtNotFound) {
+			t.Errorf("expected ErrDebtNotFound, got %v", err)
+		}
+		if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, 100, true); !errors.Is(err, domain.ErrDebtNotShared) {
+			t.Errorf("expected ErrDebtNotShared, got %v", err)
 		}
 	})
 
@@ -169,7 +241,7 @@ func TestLoanPayments(t *testing.T) {
 
 	t.Run("another user can neither pay nor project it", func(t *testing.T) {
 		f := newLoanFixture(t, nil)
-		if _, err := f.svc.PayInstallment(2, f.debt.ID); !errors.Is(err, domain.ErrDebtNotFound) {
+		if _, err := f.svc.PayInstallment(2, f.debt.ID, ""); !errors.Is(err, domain.ErrDebtNotFound) {
 			t.Errorf("expected ErrDebtNotFound, got %v", err)
 		}
 		if _, err := f.svc.GetProjection(2, f.debt.ID); !errors.Is(err, domain.ErrDebtNotFound) {
@@ -190,6 +262,8 @@ func TestLoanValidation(t *testing.T) {
 		{"a payment below the interest", func(d *domain.Debt) { d.InstallmentInCents = 89999 }, domain.ErrInstallmentTooLow},
 		{"no payment date", func(d *domain.Debt) { d.NextPaymentDate = nil }, domain.ErrMissingPaymentDate},
 		{"no budget for the interest", func(d *domain.Debt) { d.BudgetID = nil }, domain.ErrBudgetNotFound},
+		{"no budget for the repayment", func(d *domain.Debt) { d.RepaymentBudgetID = nil }, domain.ErrBudgetNotFound},
+		{"someone else's repayment budget", func(d *domain.Debt) { d.RepaymentBudgetID = &otherBudget }, domain.ErrBudgetNotFound},
 		{"someone else's budget", func(d *domain.Debt) { d.BudgetID = &otherBudget }, domain.ErrBudgetNotFound},
 		{"a negative rate", func(d *domain.Debt) { d.InterestRateBasisPoints = -1 }, domain.ErrInvalidInterestRate},
 	}

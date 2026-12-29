@@ -112,7 +112,11 @@
 		message = '';
 		errorMessage = '';
 		try {
-			const res = await fetch(`/api/debts/${loan.id}/pay`, { method: 'POST' });
+			const res = await fetch(`/api/debts/${loan.id}/pay`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ description: t().loans.rateName(loan.description) })
+			});
 			if (!res.ok) {
 				errorMessage = t().bills.payFailed(loan.description, await res.text());
 				return;
@@ -127,6 +131,14 @@
 		} finally {
 			busy.delete(key);
 		}
+	}
+
+	/** The budgets of the interest and the repayment: "Interest, House". */
+	function loanBudgets(loan: LoanBill): string | undefined {
+		const names = [loan.budgetId, loan.repaymentBudgetId]
+			.map((id) => budgetNames.get(id ?? 0))
+			.filter(Boolean);
+		return [...new Set(names)].join(', ') || undefined;
 	}
 
 	function splitText(loan: LoanBill): string {
@@ -209,7 +221,7 @@
 				<tbody>
 					{#each rows as { key, item, bill, loan } (key)}
 						{@const day = dueDay(item)}
-						{@const budgetName = budgetNames.get(item.budgetId ?? 0)}
+						{@const budgetName = loan ? loanBudgets(loan) : budgetNames.get(item.budgetId ?? 0)}
 						<tr>
 							<td
 								class="col-date"

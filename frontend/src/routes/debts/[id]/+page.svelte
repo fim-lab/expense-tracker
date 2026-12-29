@@ -3,7 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import DebtDialog from '$lib/components/DebtDialog.svelte';
 	import LoanChart from '$lib/components/LoanChart.svelte';
-	import SettleDialog from '$lib/components/SettleDialog.svelte';
+	import RepayDialog from '$lib/components/RepayDialog.svelte';
 	import { outcomeLabel } from '$lib/loanOutcome';
 	import { formatCurrency, formatEuros, formatPercent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
@@ -25,9 +25,9 @@
 		message = t().messages.saved(saved.description);
 	}
 
-	async function handleRepaid(repaid: Debt, amountInCents: number) {
+	async function handleRepaid(amountInCents: number) {
 		await invalidateAll();
-		message = t().debts.settledAmount(formatCurrency(amountInCents), repaid.description);
+		message = t().debts.settledAmount(formatCurrency(amountInCents), debt.description);
 	}
 </script>
 
@@ -99,7 +99,13 @@
 	budgets={data.budgets}
 	onsaved={handleSaved}
 />
-<SettleDialog bind:open={repayOpen} {debt} {walletName} onsettled={handleRepaid} />
+<RepayDialog
+	bind:open={repayOpen}
+	{debt}
+	budgets={data.budgets}
+	{walletName}
+	onrepaid={handleRepaid}
+/>
 
 <style>
 	.top {

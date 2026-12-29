@@ -3,11 +3,10 @@ package domain
 import "time"
 
 // A loan is a debt of the user's with terms: interest, a fixed monthly
-// payment, or money that never came into a wallet (IsLoan). Its payments are
-// expenses linked to the debt like shared ones: AmountInCents is the interest,
-// what the user really spends, and DebtShareInCents the repayment that lowers
-// the debt. Deleting such a payment therefore raises the debt again, and
-// RecalculateWalletBalances needs to know nothing about loans.
+// payment, or money that never came into a wallet (IsLoan). A payment is booked
+// as up to two expenses linked to the debt (Transaction.IsLoanPart), each on
+// its own budget: the interest, and the repayment that lowers the debt.
+// Deleting the repayment therefore raises the debt again.
 
 // maxLoanMonths ends the projection of a loan that is (nearly) never paid off.
 const maxLoanMonths = 1200
@@ -201,7 +200,7 @@ func (d *Debt) normalizeLoan() {
 	if d.InstallmentInCents == 0 || d.NextPaymentDate == nil || d.NextPaymentDate.IsZero() {
 		d.NextPaymentDate = nil
 		if d.InstallmentInCents == 0 {
-			d.PaymentDay, d.BudgetID = 0, nil
+			d.PaymentDay, d.BudgetID, d.RepaymentBudgetID = 0, nil, nil
 		}
 		return
 	}
@@ -238,8 +237,12 @@ func (d Debt) validateLoan() error {
 	if d.InterestRateBasisPoints > 0 && d.BudgetID == nil {
 		return ErrBudgetNotFound
 	}
-	if d.InstallmentInCents < d.monthlyInterest(d.owedInCents()) {
+	interest := d.monthlyInterest(d.owedInCents())
+	if d.InstallmentInCents < interest {
 		return ErrInstallmentTooLow
+	}
+	if d.InstallmentInCents > interest && d.RepaymentBudgetID == nil {
+		return ErrBudgetNotFound
 	}
 	return nil
 }
