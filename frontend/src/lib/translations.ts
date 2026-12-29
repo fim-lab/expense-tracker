@@ -550,8 +550,8 @@ const tree = {
 			(year) => `Ziel ${year} erreicht`
 		),
 		never: tr(
-			(percent: number, year: number) => `goal not reached, ${percent} % by ${year}`,
-			(percent, year) => `Ziel nicht erreicht, ${percent} % bis ${year}`
+			(percent: number, year: number) => `goal not reached, ${percent}\u00a0% by ${year}`,
+			(percent, year) => `Ziel nicht erreicht, ${percent}\u00a0% bis ${year}`
 		),
 		setTarget: tr(
 			'Set a target monthly income in the settings (gear icon) to see when you reach your goal.',

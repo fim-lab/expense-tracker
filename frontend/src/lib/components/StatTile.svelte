@@ -11,7 +11,8 @@
 		note = '',
 		href = '',
 		title = '',
-		menu
+		menu,
+		fill
 	}: {
 		label: string;
 		amountInCents?: number;
@@ -27,13 +28,19 @@
 		title?: string;
 		/** Placed in the tile's corner; only for tiles without href. */
 		menu?: Snippet;
+		/** Fills the icon badge from the bottom, up to this percentage. */
+		fill?: { percent: number; color: 'water' | 'fire' };
 	} = $props();
 
 	const shown = $derived(value || formatCurrency(amountInCents));
+	const level = $derived(Math.max(0, Math.min(100, fill?.percent ?? 0)));
 </script>
 
 {#snippet content()}
-	<span class="badge" aria-hidden="true">{@render icon()}</span>
+	<span class="badge" class:filling={fill} aria-hidden="true">
+		{#if fill}<span class="fill {fill.color}" style:height={`${level}%`}></span>{/if}
+		{@render icon()}
+	</span>
 	<span class="text">
 		<span class="label">{label}</span>
 		<span class="amount">{shown}</span>
@@ -94,6 +101,38 @@
 		border-radius: var(--pico-border-radius);
 		background: color-mix(in srgb, var(--tone) 14%, transparent);
 		color: var(--tone);
+	}
+
+	/* The icon stays on top of the fill, in the text color: the tone would
+	   get lost on it. */
+	.filling {
+		position: relative;
+		overflow: hidden;
+		color: var(--pico-color);
+	}
+
+	.filling > :global(svg) {
+		position: relative;
+	}
+
+	.fill {
+		position: absolute;
+		inset: auto 0 0;
+		transition: height 0.4s ease-out;
+	}
+
+	.water {
+		background: linear-gradient(to top, rgb(2 132 199 / 75%), rgb(56 189 248 / 65%));
+	}
+
+	.fire {
+		background: linear-gradient(to top, rgb(220 38 38 / 75%), rgb(251 146 60 / 70%));
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.fill {
+			transition: none;
+		}
 	}
 
 	.text {
