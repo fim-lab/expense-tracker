@@ -4,6 +4,8 @@
 	import { resolve } from '$app/paths';
 	import type { User } from '$lib/types';
 	import { LANGUAGES, type LanguageCode } from '$lib/language';
+	import { INFLATION_BASIS_POINTS, todaysValueInCents } from '$lib/retirement';
+	import { formatEuros, formatPercent } from '$lib/utils';
 	import { language as currentLanguage, setLanguage, t } from '$lib/i18n.svelte';
 
 	interface Props {
@@ -57,6 +59,12 @@
 	/** In euros. */
 	let targetIncome: number | null = $state(null);
 	let savedTargetInCents: number | null = $state(null);
+	/** What the typed target buys today; null while it or the year is missing. */
+	const targetToday = $derived(
+		Number(targetIncome) > 0 && Number(retirementYear) >= MIN_YEAR
+			? todaysValueInCents(Number(targetIncome) * 100, Number(retirementYear))
+			: null
+	);
 	let language = $state<LanguageCode>('en');
 	let loading = $state(false);
 	let saving = $state(false);
@@ -212,7 +220,15 @@
 						placeholder={t().pensions.optionalPlaceholder}
 						disabled={loading}
 					/>
-					<small>{t().settings.targetIncomeHint}</small>
+					<small
+						>{t().settings.targetIncomeHint}
+						{#if targetToday !== null}
+							{t().settings.targetIncomeToday(
+								formatPercent(INFLATION_BASIS_POINTS),
+								formatEuros(targetToday)
+							)}
+						{/if}</small
+					>
 				</label>
 			</div>
 			<div class="grid">

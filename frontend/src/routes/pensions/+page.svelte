@@ -28,10 +28,9 @@
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
 	const hasStatePension = $derived(pensions.some((p) => p.type === 'STATE'));
-	const inflationRate = $derived(percent(overview.inflationBasisPoints));
 	const incomeExplanation = $derived(
 		t().pensions.incomeExplanation(withdrawalRate) +
-			(hasStatePension ? ' ' + t().pensions.stateIncluded(inflationRate) : '')
+			(hasStatePension ? ' ' + t().pensions.stateIncluded : '')
 	);
 	const projectionExplanation = $derived(t().pensions.projectionExplanation(retirementYear));
 
@@ -96,7 +95,6 @@
 		targetInCents={overview.targetMonthlyIncomeInCents}
 		{retirementYear}
 		withdrawalRateBasisPoints={overview.withdrawalRateBasisPoints}
-		inflationBasisPoints={overview.inflationBasisPoints}
 	/>
 {:else if hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
 	<p class="hint">{t().coast.setTarget}</p>
@@ -156,19 +154,6 @@
 							</span>
 						{/if}
 					</div>
-					{#if pension.type === 'STATE' && pension.monthlyIncomeInCents !== null}
-						<dl class="tile-projection">
-							<div>
-								<dt>
-									{t().pensions.monthlyIncome} ({retirementYear})
-									<span class="info" data-tooltip={t().pensions.stateIncomeTooltip(inflationRate)}
-										>ⓘ</span
-									>
-								</dt>
-								<dd>{formatCurrency(pension.monthlyIncomeInCents)}</dd>
-							</div>
-						</dl>
-					{/if}
 					{#if pension.projectedValueInCents !== null}
 						<dl class="tile-projection">
 							<div>
@@ -380,11 +365,6 @@
 		margin: 0;
 		padding: 0.5rem 1rem 0.75rem;
 		border-top: 1px solid var(--pico-muted-border-color);
-	}
-
-	/* Only the income: a state pension has no value at retirement. */
-	.tile.state .tile-projection {
-		grid-template-columns: 1fr;
 	}
 
 	.tile-projection dt {

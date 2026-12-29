@@ -136,8 +136,13 @@ const tree = {
 		),
 		targetIncome: tr('Target monthly income (EUR)', 'Gewünschtes Monatseinkommen (EUR)'),
 		targetIncomeHint: tr(
-			"What you want to live on in retirement, state pension included, in today's money.",
-			'Wovon du in der Rente leben möchtest, inklusive gesetzlicher Rente, in heutiger Kaufkraft.'
+			'What you want to live on per month in retirement, state pension included.',
+			'Wovon du in der Rente im Monat leben möchtest, inklusive gesetzlicher Rente.'
+		),
+		targetIncomeToday: tr(
+			(inflation: string, today: string) =>
+				`At ${inflation} inflation, this equals ${today} today.`,
+			(inflation, today) => `Bei ${inflation} Inflation entspricht das heute ${today}.`
 		),
 		targetIncomeInvalid: tr(
 			'The target income must be greater than zero.',
@@ -511,8 +516,8 @@ const tree = {
 		),
 		projected: tr('Projected pension per month (EUR)', 'Voraussichtliche Rente im Monat (EUR)'),
 		projectedHint: tr(
-			'With contributions until retirement; take the amount without future increases.',
-			'Mit Beiträgen bis zur Rente; nimm den Betrag ohne Rentenanpassungen.'
+			'What you would get with contributions until retirement.',
+			'Was du mit weiteren Beiträgen bis zur Rente bekommst.'
 		),
 		statementDate: tr('Statement of', 'Bescheid vom'),
 		stateInvalid: tr(
@@ -524,15 +529,9 @@ const tree = {
 			(amount: string) => `${amount} earned so far`,
 			(amount) => `${amount} bisher erreicht`
 		),
-		stateIncomeTooltip: tr(
-			(rate: string) => `The projected pension, rising ${rate} a year with inflation`,
-			(rate) => `Die voraussichtliche Rente, mit der Inflation um ${rate} pro Jahr erhöht`
-		),
 		stateIncluded: tr(
-			(rate: string) =>
-				`Plus the projected state pension, assumed to rise ${rate} a year with inflation.`,
-			(rate) =>
-				`Dazu kommt die voraussichtliche gesetzliche Rente, die annahmegemäß mit der Inflation um ${rate} pro Jahr steigt.`
+			'Plus the projected state pension.',
+			'Dazu kommt die voraussichtliche gesetzliche Rente.'
 		)
 	},
 
@@ -540,10 +539,10 @@ const tree = {
 		title: tr('Coast FIRE', 'Coast FIRE'),
 		explanationLabel: tr('How is this calculated?', 'Wie wird das berechnet?'),
 		explanation: tr(
-			(inflation: string, withdrawal: string, year: number) =>
-				`Assumes you stop paying in, both into your savings and into the state pension. Savings keep growing at their expected rates and then pay out ${withdrawal} a year. The state pension is estimated between the current and the projected amount, depending on when you stop. Your target and the state pension rise with ${inflation} inflation a year until ${year}. Not included: taxes, health insurance and deductions for retiring early.`,
-			(inflation, withdrawal, year) =>
-				`Annahme: Du zahlst nichts mehr ein, weder in deine Ersparnisse noch in die gesetzliche Rente. Die Ersparnisse wachsen weiter mit der erwarteten Rate, danach werden ${withdrawal} pro Jahr entnommen. Die gesetzliche Rente wird zwischen bisher erreichtem und voraussichtlichem Betrag geschätzt, je nachdem, wann du aufhörst. Dein Ziel und die gesetzliche Rente steigen bis ${year} mit ${inflation} Inflation pro Jahr. Nicht enthalten: Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
+			(inflation: string, withdrawal: string) =>
+				`Assumes you stop paying in, both into your savings and into the state pension. Savings keep growing at their expected rates and then pay out ${withdrawal} a year. The state pension is estimated between the current and the projected amount, depending on when you stop. All amounts are used as you entered them; ${inflation} inflation a year only goes into what your target is worth today. Not included: taxes, health insurance and deductions for retiring early.`,
+			(inflation, withdrawal) =>
+				`Annahme: Du zahlst nichts mehr ein, weder in deine Ersparnisse noch in die gesetzliche Rente. Die Ersparnisse wachsen weiter mit der erwarteten Rate, danach werden ${withdrawal} pro Jahr entnommen. Die gesetzliche Rente wird zwischen bisher erreichtem und voraussichtlichem Betrag geschätzt, je nachdem, wann du aufhörst. Alle Beträge gelten so, wie du sie eingegeben hast; ${inflation} Inflation pro Jahr fließen nur in den heutigen Wert deines Ziels ein. Nicht enthalten: Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
 		),
 		reached: tr(
 			'You could stop paying in today and still reach your target income.',
@@ -566,10 +565,8 @@ const tree = {
 				`Auch mit den geplanten Einzahlungen bis ${year} würdest du nur ${percent} % erreichen.`
 		),
 		target: tr(
-			(today: string, later: string, year: number) =>
-				`Target: ${today} a month in today's money, ${later} in ${year}`,
-			(today, later, year) =>
-				`Ziel: ${today} im Monat in heutiger Kaufkraft, ${later} im Jahr ${year}`
+			(target: string, today: string) => `Target: ${target} a month (${today} today)`,
+			(target, today) => `Ziel: ${target} im Monat (heute ${today})`
 		),
 		setTarget: tr(
 			'Set a target monthly income in the settings (gear icon) to see when you could stop paying in.',

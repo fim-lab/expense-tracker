@@ -1,32 +1,25 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
 	import type { CoastEstimate } from '$lib/types';
-	import { formatCurrency, formatPercent } from '$lib/utils';
+	import { INFLATION_BASIS_POINTS, todaysValueInCents } from '$lib/retirement';
+	import { formatEuros, formatPercent } from '$lib/utils';
 
 	interface Props {
 		coast: CoastEstimate;
-		/** The target in today's money. */
+		/** The target income at retirement. */
 		targetInCents: number;
 		retirementYear: number;
 		withdrawalRateBasisPoints: number;
-		inflationBasisPoints: number;
 	}
 
-	let {
-		coast,
-		targetInCents,
-		retirementYear,
-		withdrawalRateBasisPoints,
-		inflationBasisPoints
-	}: Props = $props();
+	let { coast, targetInCents, retirementYear, withdrawalRateBasisPoints }: Props = $props();
 
 	const reached = $derived(coast.coastPercent >= 100);
 	const shown = $derived(Math.max(0, Math.min(100, coast.coastPercent)));
 	const explanation = $derived(
 		t().coast.explanation(
-			formatPercent(inflationBasisPoints),
-			formatPercent(withdrawalRateBasisPoints),
-			retirementYear
+			formatPercent(INFLATION_BASIS_POINTS),
+			formatPercent(withdrawalRateBasisPoints)
 		)
 	);
 </script>
@@ -70,9 +63,8 @@
 	</p>
 	<small
 		>{t().coast.target(
-			formatCurrency(targetInCents),
-			formatCurrency(coast.targetAtRetirementInCents),
-			retirementYear
+			formatEuros(targetInCents),
+			formatEuros(todaysValueInCents(targetInCents, retirementYear) ?? targetInCents)
 		)}</small
 	>
 </section>

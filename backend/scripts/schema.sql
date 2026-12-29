@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     retirement_year INT,
-    -- all income together per month once retired, in today's money
+    -- all income together per month once retired, as an amount of that time
     target_monthly_income_in_cents BIGINT CHECK (target_monthly_income_in_cents > 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );

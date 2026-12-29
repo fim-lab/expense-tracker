@@ -34,6 +34,14 @@ export const formatCurrency = (cents: number) => {
 	});
 };
 
+/** Full euros, for estimates where cents would only pretend precision. */
+export const formatEuros = (cents: number) =>
+	(cents / 100).toLocaleString('de-DE', {
+		style: 'currency',
+		currency: 'EUR',
+		maximumFractionDigits: 0
+	});
+
 export async function searchTransactions(
 	criteria: TransactionSearchCriteria
 ): Promise<PaginatedTransactions> {

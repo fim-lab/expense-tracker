@@ -28,7 +28,7 @@ type Pension struct {
 	// GuaranteedMonthlyInCents and ProjectedMonthlyInCents are only set on a
 	// state pension and come from its yearly statement, as of BalanceDate: the
 	// monthly payment earned so far, and the one expected when contributions
-	// go on until retirement, without future pension increases.
+	// go on until retirement. They are used as they are, never raised.
 	GuaranteedMonthlyInCents int `json:"guaranteedMonthlyInCents"`
 	ProjectedMonthlyInCents  int `json:"projectedMonthlyInCents"`
 	// BalanceInCents is the last known balance, as of BalanceDate.
@@ -87,16 +87,14 @@ func (p Pension) ProjectedValueInCents(retirementDate time.Time) int {
 
 // StateIncomeInCents estimates the monthly payment of a state pension at
 // retirement when contributions stop on 'stop': between the guaranteed and the
-// projected amount, in proportion to the time paid in since the statement. The
-// amounts are taken to rise with inflation from the statement on.
+// projected amount, in proportion to the time paid in since the statement.
 func (p Pension) StateIncomeInCents(stop, retirement time.Time) int {
 	share := 1.0
 	if total := wholeMonthsBetween(p.BalanceDate, retirement); total > 0 {
 		share = min(float64(wholeMonthsBetween(p.BalanceDate, stop))/float64(total), 1)
 	}
 	missing := float64(p.ProjectedMonthlyInCents - p.GuaranteedMonthlyInCents)
-	monthly := p.GuaranteedMonthlyInCents + int(math.Round(missing*share))
-	return InflateInCents(monthly, p.BalanceDate, retirement)
+	return p.GuaranteedMonthlyInCents + int(math.Round(missing*share))
 }
 
 // PensionDTO is a pension with its estimate at retirement. Both estimates are
@@ -128,7 +126,6 @@ type PensionOverview struct {
 	Depots                    []RetirementDepotDTO `json:"depots"`
 	RetirementYear            *int                 `json:"retirementYear"`
 	WithdrawalRateBasisPoints int                  `json:"withdrawalRateBasisPoints"`
-	InflationBasisPoints      int                  `json:"inflationBasisPoints"`
 	// TargetMonthlyIncomeInCents is the user's setting, nil without one.
 	TargetMonthlyIncomeInCents *int `json:"targetMonthlyIncomeInCents"`
 	// Coast is nil without a target income, a retirement year in the future

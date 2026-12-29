@@ -11,28 +11,32 @@ import (
 func TestEstimateCoast(t *testing.T) {
 	today := day(2026, time.January, 1)
 	retirement := domain.RetirementDate(2036)
-	// 1000.00 in today's money is 1000 * 1.02^10 = 1218.99 in 2036.
-	const target, targetAtRetirement = 100_000, 121_899
+	const target = 100_000
 	// Without growth, 300 * 12 / 4% = 90000.00 pays 300.00 a month.
 	savings := func(value, contribution int) []domain.GrowthPlan {
 		return []domain.GrowthPlan{{ValueInCents: value, From: today, MonthlyContributionInCents: contribution}}
 	}
 
-	t.Run("the target is raised by inflation", func(t *testing.T) {
-		got := domain.EstimateCoast(savings(0, 0), nil, target, today, retirement)
-		if got == nil || got.TargetAtRetirementInCents != targetAtRetirement {
-			t.Fatalf("estimate = %+v, want a target of %d", got, targetAtRetirement)
+	t.Run("the target is taken as it is, without inflation", func(t *testing.T) {
+		// 300000.00 pay exactly 1000.00 a month.
+		got := domain.EstimateCoast(savings(30_000_000, 0), nil, target, today, retirement)
+		if got == nil || got.CoastPercent != 100 || got.PlanPercent != 100 {
+			t.Errorf("estimate = %+v, want exactly 100 %%", got)
 		}
-		if got.CoastPercent != 0 || got.PlanPercent != 0 || got.CoastYear != nil {
+	})
+
+	t.Run("nothing saved reaches nothing", func(t *testing.T) {
+		got := domain.EstimateCoast(savings(0, 0), nil, target, today, retirement)
+		if got == nil || got.CoastPercent != 0 || got.PlanPercent != 0 || got.CoastYear != nil {
 			t.Errorf("estimate = %+v, want nothing reached", got)
 		}
 	})
 
 	t.Run("finds the first year in which paying in can stop", func(t *testing.T) {
-		// 365697.00 are needed; 5000.00 a month reach that after 74 months.
+		// 300000.00 are needed; 5000.00 a month reach that after 60 months.
 		got := domain.EstimateCoast(savings(0, 500_000), nil, target, today, retirement)
-		if got.CoastPercent != 0 || got.PlanPercent < 100 || got.CoastYear == nil || *got.CoastYear != 2032 {
-			t.Errorf("estimate = %+v, want the year 2032", got)
+		if got.CoastPercent != 0 || got.PlanPercent < 100 || got.CoastYear == nil || *got.CoastYear != 2031 {
+			t.Errorf("estimate = %+v, want the year 2031", got)
 		}
 	})
 
@@ -46,20 +50,20 @@ func TestEstimateCoast(t *testing.T) {
 	t.Run("stopping at once keeps the growth", func(t *testing.T) {
 		grow := []domain.GrowthPlan{{ValueInCents: 1_000_000, From: today, MonthlyContributionInCents: 100, GrowthBasisPoints: 700}}
 		got := domain.EstimateCoast(grow, nil, 1_000, today, retirement)
-		// 10000 * 1.07^10 = 19671.51 pays 65.57 a month; the target is 12.19.
-		if got.CoastPercent != 6_557*100/1_219 {
-			t.Errorf("coast percent = %d, want %d", got.CoastPercent, 6_557*100/1_219)
+		// 10000 * 1.07^10 = 19671.51 pays 65.57 a month; the target is 10.00.
+		if got.CoastPercent != 655 {
+			t.Errorf("coast percent = %d, want 655", got.CoastPercent)
 		}
 	})
 
 	t.Run("a state pension is interpolated between its two amounts", func(t *testing.T) {
 		p := domain.Pension{Type: domain.PensionState, GuaranteedMonthlyInCents: 40_000, ProjectedMonthlyInCents: 120_000, BalanceDate: today}
 		for stop, want := range map[time.Time]int{
-			today:                       48_760,  // 400 * 1.02^10
-			day(2031, time.January, 1):  97_520,  // 800 * 1.02^10
-			retirement:                  146_279, // 1200 * 1.02^10
-			retirement.AddDate(5, 0, 0): 146_279,
-			day(2020, time.January, 1):  48_760,
+			today:                       40_000,
+			day(2031, time.January, 1):  80_000,
+			retirement:                  120_000,
+			retirement.AddDate(5, 0, 0): 120_000,
+			day(2020, time.January, 1):  40_000,
 		} {
 			if got := p.StateIncomeInCents(stop, retirement); got != want {
 				t.Errorf("stopping %s: income = %d, want %d", stop.Format(time.DateOnly), got, want)
@@ -99,9 +103,9 @@ func TestStatePension(t *testing.T) {
 		if overview.TotalBalanceInCents != 1_000_000 || *overview.TotalProjectedValueInCents != 1_360_800 {
 			t.Errorf("overview = %+v, want the savings alone in the values", overview)
 		}
-		// 45.36 from the savings plus 1200 * 1.02^2.
-		if got := *overview.TotalMonthlyIncomeInCents; got != 4_536+124_848 {
-			t.Errorf("total monthly income = %d, want %d", got, 4_536+124_848)
+		// 45.36 from the savings plus the projected 1200.00 as they are.
+		if got := *overview.TotalMonthlyIncomeInCents; got != 4_536+120_000 {
+			t.Errorf("total monthly income = %d, want %d", got, 4_536+120_000)
 		}
 		if p := overview.Pensions[1]; p.ProjectedValueInCents != nil || p.MonthlyIncomeInCents == nil {
 			t.Errorf("state pension = %+v, want an income without a value", p)

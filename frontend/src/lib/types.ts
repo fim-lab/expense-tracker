@@ -123,7 +123,7 @@ export interface User {
 	username: string;
 	/** Year the user plans to retire, null when not set. */
 	retirementYear: number | null;
-	/** All income together once retired, in today's money; null when not set. */
+	/** All income together once retired, as an amount of that time; null when not set. */
 	targetMonthlyIncomeInCents: number | null;
 }
 
@@ -425,8 +425,6 @@ export interface RetirementDepotDTO {
 
 /** From when on paying in can stop and the target income is still reached. */
 export interface CoastEstimate {
-	/** The target income in the money of the retirement year. */
-	targetAtRetirementInCents: number;
 	/** Share of the target reached without paying in from today on. */
 	coastPercent: number;
 	/** The same when paying in until retirement. */
@@ -444,8 +442,6 @@ export interface PensionOverview {
 	retirementYear: number | null;
 	/** Share of the value withdrawn per year, 400 = 4 %. */
 	withdrawalRateBasisPoints: number;
-	/** Assumed until retirement, 200 = 2 % per year. */
-	inflationBasisPoints: number;
 	/** The pensions alone; total wealth already counts the depots. */
 	totalBalanceInCents: number;
 	totalDepotValueInCents: number;

@@ -58,7 +58,6 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		RetirementYear:             user.RetirementYear,
 		TargetMonthlyIncomeInCents: user.TargetMonthlyIncomeInCents,
 		WithdrawalRateBasisPoints:  domain.WithdrawalRateBasisPoints,
-		InflationBasisPoints:       domain.InflationBasisPoints,
 	}
 	totalProjected, stateIncome := 0, 0
 	var savings []domain.GrowthPlan

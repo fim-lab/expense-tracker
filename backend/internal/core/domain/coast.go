@@ -1,20 +1,6 @@
 package domain
 
-import (
-	"math"
-	"time"
-)
-
-// InflationBasisPoints is the yearly inflation assumed until retirement (2%).
-// It raises the target income, and the state pension with it.
-const InflationBasisPoints = 200
-
-// InflateInCents is what an amount in the money of 'from' comes to in the
-// money of 'to'.
-func InflateInCents(amountInCents int, from, to time.Time) int {
-	years := float64(wholeMonthsBetween(from, to)) / 12
-	return int(math.Round(float64(amountInCents) * math.Pow(1+float64(InflationBasisPoints)/10000, years)))
-}
+import "time"
 
 // GrowthPlan is savings with a value on a day, a monthly contribution and an
 // expected growth: a pension or a depot.
@@ -28,9 +14,6 @@ type GrowthPlan struct {
 // CoastEstimate answers from when on the user could stop paying in and still
 // reach the target income at retirement ("coast FIRE").
 type CoastEstimate struct {
-	// TargetAtRetirementInCents is the target income in the money of the
-	// retirement year.
-	TargetAtRetirementInCents int `json:"targetAtRetirementInCents"`
 	// CoastPercent is the share of the target reached when nothing is paid in
 	// from today on, PlanPercent when everything is paid in until retirement.
 	// Both are rounded down, so 100 means reached.
@@ -41,13 +24,13 @@ type CoastEstimate struct {
 	CoastYear *int `json:"coastYear"`
 }
 
-// EstimateCoast works out the coast estimate for a target income in today's
-// money. It is nil when the retirement is not in the future.
-func EstimateCoast(savings []GrowthPlan, statePensions []Pension, targetInCents int, today, retirement time.Time) *CoastEstimate {
-	if targetInCents <= 0 || !retirement.After(today) {
+// EstimateCoast works out the coast estimate for a target income. All
+// amounts are taken as they are, without inflation. It is nil when the
+// retirement is not in the future.
+func EstimateCoast(savings []GrowthPlan, statePensions []Pension, target int, today, retirement time.Time) *CoastEstimate {
+	if target <= 0 || !retirement.After(today) {
 		return nil
 	}
-	target := InflateInCents(targetInCents, today, retirement)
 
 	incomeWhenStopping := func(stop time.Time) int {
 		value, income := 0, 0
@@ -61,9 +44,8 @@ func EstimateCoast(savings []GrowthPlan, statePensions []Pension, targetInCents 
 	}
 
 	estimate := CoastEstimate{
-		TargetAtRetirementInCents: target,
-		CoastPercent:              incomeWhenStopping(today) * 100 / target,
-		PlanPercent:               incomeWhenStopping(retirement) * 100 / target,
+		CoastPercent: incomeWhenStopping(today) * 100 / target,
+		PlanPercent:  incomeWhenStopping(retirement) * 100 / target,
 	}
 	if estimate.PlanPercent < 100 {
 		return &estimate
