@@ -70,6 +70,8 @@
 	const sharedDebt = $derived(
 		debts.find((d) => (existing?.debtId ? d.id === existing.debtId : d.isShared)) ?? null
 	);
+	/** A payment on a loan: the user's part is the interest, the rest repays it. */
+	const isLoanPayment = $derived(sharedDebt?.isLoan ?? false);
 	const isShared = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
 	const partnerPaid = $derived(isShared && paidBy === 'PARTNER');
 	const fullPrice = $derived(Math.round((amount ?? 0) * 100));
@@ -84,6 +86,7 @@
 	/** Why the parts cannot be saved like this, or "". */
 	const splitError = $derived.by(() => {
 		if (mine === null) return '';
+		if (isLoanPayment) return mine < 0 || mine >= fullPrice ? t().loans.interestTooHigh : '';
 		if (mine < 0 || mine > fullPrice) return t().transactions.partOutOfRange;
 		if (debtShare !== 0) return '';
 		return paidByMe ? t().transactions.partAllMine : t().transactions.partNoneMine;
@@ -95,7 +98,9 @@
 
 	function setMine(euros: number | null | undefined) {
 		const cents = euros === null || euros === undefined ? null : Math.round(euros * 100);
-		split = splitChoice(cents, fullPrice, paidByMe);
+		split = isLoanPayment
+			? { kind: 'CUSTOM', ownPartInCents: cents }
+			: splitChoice(cents, fullPrice, paidByMe);
 	}
 
 	function localToday(): string {
@@ -113,7 +118,9 @@
 		shared = tx !== null && tx.debtId !== null;
 		paidBy = tx && tx.debtShareInCents < 0 ? 'PARTNER' : 'ME';
 		split = tx?.debtId
-			? splitChoice(tx.amountInCents, tx.fullPriceInCents, tx.debtShareInCents > 0)
+			? isLoanPayment
+				? { kind: 'CUSTOM', ownPartInCents: tx.amountInCents }
+				: splitChoice(tx.amountInCents, tx.fullPriceInCents, tx.debtShareInCents > 0)
 			: { kind: 'HALF', flipCent: false };
 		target = targetKey(tx?.budgetId, tx?.goalId);
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
@@ -257,7 +264,26 @@
 					</label>
 				</div>
 
-				{#if sharedDebt && type === 'EXPENSE'}
+				{#if sharedDebt && isLoanPayment && type === 'EXPENSE'}
+					<label>
+						{t().loans.interestPart}
+						<input
+							type="number"
+							step="0.01"
+							min="0"
+							required
+							bind:value={() => (mine === null ? null : mine / 100), setMine}
+						/>
+						{#if mine !== null && !splitError}
+							<small>
+								{t().loans.repayment(formatCurrency(fullPrice - mine))} ·
+								{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
+									debtBefore + debtShare
+								)}
+							</small>
+						{/if}
+					</label>
+				{:else if sharedDebt && type === 'EXPENSE'}
 					<div class="shared">
 						<div class="shared-controls">
 							<label>

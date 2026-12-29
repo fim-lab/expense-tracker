@@ -241,7 +241,7 @@ func (r *TransactionRepository) GetTransactionCount(userID int) (int, error) {
 
 func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, offset int) ([]domain.TransactionDTO, error) {
 	query := `
-		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags, t.debt_share_cents, t.full_price_cents, COALESCE(debt.description, '')
+		SELECT t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags, t.debt_share_cents, t.full_price_cents, COALESCE(debt.description, ''), COALESCE(debt.interest_rate_basis_points > 0 OR debt.installment_in_cents > 0 OR debt.outside_wallet, FALSE)
 		FROM transactions t
 		LEFT JOIN budgets b ON t.budget_id = b.id
 		LEFT JOIN goals g ON t.goal_id = g.id
@@ -263,7 +263,7 @@ func (r *TransactionRepository) FindTransactionsByUser(userID int, limit int, of
 		var nullWalletName sql.NullString
 		var isPending *bool
 		var tags []byte
-		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags, &t.DebtShareInCents, &t.FullPriceInCents, &t.DebtName)
+		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags, &t.DebtShareInCents, &t.FullPriceInCents, &t.DebtName, &t.IsLoanPayment)
 		if err != nil {
 			return nil, err
 		}
@@ -347,7 +347,7 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 	first := (criteria.Page - 1) * criteria.PageSize
 	n := len(args)
 
-	columns := `t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags, t.debt_share_cents, t.full_price_cents, COALESCE(debt.description, '')`
+	columns := `t.id, t.date, t.description, t.amount_in_cents, t.type, t.is_pending, b.name as budget_name, g.name as goal_name, w.name as wallet_name, t.tags, t.debt_share_cents, t.full_price_cents, COALESCE(debt.description, ''), COALESCE(debt.interest_rate_basis_points > 0 OR debt.installment_in_cents > 0 OR debt.outside_wallet, FALSE)`
 	joins := `
 		LEFT JOIN budgets b ON t.budget_id = b.id
 		LEFT JOIN goals g ON t.goal_id = g.id
@@ -392,7 +392,7 @@ func (r *TransactionRepository) SearchTransactions(userID int, criteria domain.T
 		var nullWalletName sql.NullString
 		var isPending *bool
 		var tags []byte
-		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags, &t.DebtShareInCents, &t.FullPriceInCents, &t.DebtName, &t.GroupID)
+		err := rows.Scan(&t.ID, &t.Date, &t.Description, &t.AmountInCents, &t.Type, &isPending, &nullBudgetName, &nullGoalName, &nullWalletName, &tags, &t.DebtShareInCents, &t.FullPriceInCents, &t.DebtName, &t.IsLoanPayment, &t.GroupID)
 		if err != nil {
 			return nil, err
 		}

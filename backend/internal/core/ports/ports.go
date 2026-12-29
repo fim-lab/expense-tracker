@@ -147,16 +147,23 @@ type DebtService interface {
 	CreateDebt(userID int, d domain.Debt) (domain.Debt, error)
 	GetDebt(userID int, id int) (domain.Debt, error)
 	// GetDebts returns the user's debts, those with a due date first, soonest
-	// first.
-	GetDebts(userID int) ([]domain.Debt, error)
+	// first, and loans that are paid off last.
+	GetDebts(userID int) ([]domain.DebtDTO, error)
+	// GetProjection returns how a loan is expected to continue from today on.
+	GetProjection(userID int, id int) (domain.LoanProjection, error)
 	UpdateDebt(userID int, d domain.Debt) (domain.Debt, error)
 	// DeleteDebt settles the debt: its amount goes back to, or out of, its
 	// wallet. A debt with linked shared expenses cannot be deleted.
 	DeleteDebt(userID int, id int) error
 	// SettleDebt books money that changed hands on the shared debt: out of its
 	// wallet when the user paid it, into it when the user received it. The
-	// debt stays, with its new balance.
+	// debt stays, with its new balance. On a loan, it books an extra repayment
+	// as a transaction, which can only be paid by the user and not be higher
+	// than the balance.
 	SettleDebt(userID int, id int, amountInCents int, paidByMe bool) (domain.Debt, error)
+	// PayInstallment books the monthly payment of a loan that is due next: an
+	// expense dated today over its interest, whose rest lowers the debt.
+	PayInstallment(userID int, id int) (domain.Debt, error)
 }
 
 type PensionService interface {

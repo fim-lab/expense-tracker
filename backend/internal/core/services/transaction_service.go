@@ -192,7 +192,7 @@ func (s *transactionService) UpdateTransaction(userID int, t domain.Transaction)
 }
 
 // checkDebtShare checks the link of a shared expense to its debt: the debt is
-// the user's and used for shared expenses. A transaction already linked to
+// the user's and either used for shared expenses or a loan being paid back. A transaction already linked to
 // linkedDebtID may stay there after the debt stopped being used for them.
 func (s *transactionService) checkDebtShare(userID int, t domain.Transaction, linkedDebtID *int) error {
 	if err := t.ValidateDebtShare(); err != nil {
@@ -204,6 +204,12 @@ func (s *transactionService) checkDebtShare(userID int, t domain.Transaction, li
 	debt, err := s.debtRepo.GetDebtByID(*t.DebtID)
 	if err != nil || debt.UserID != userID {
 		return domain.ErrDebtNotFound
+	}
+	if debt.IsLoan() {
+		if t.DebtShareInCents < 0 {
+			return domain.ErrInvalidDebtShare
+		}
+		return nil
 	}
 	if !debt.IsShared && (linkedDebtID == nil || *linkedDebtID != debt.ID) {
 		return domain.ErrDebtNotShared

@@ -9,7 +9,7 @@
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
 		open: boolean;
-		/** The shared debt to settle, with an open balance. */
+		/** The shared debt to settle, or a loan to pay back early, with an open balance. */
 		debt: Debt | null;
 		/** The account the money moves on. */
 		walletName: string;
@@ -32,12 +32,13 @@
 	const paidByMe = $derived(paidBy === 'ME');
 	/** Whoever is owed the balance pays: more is lent instead of settled. */
 	const raises = $derived(paidByMe === (debt?.direction === 'OWED_TO_ME'));
+	const isLoan = $derived(debt?.isLoan ?? false);
 	const before = $derived(debt ? debtNet(debt) : 0);
 	const after = $derived(paidByMe ? before + amountInCents : before - amountInCents);
 
-	/** The whole balance when settling; new money has no default. */
+	/** The whole balance when settling; new money and extra repayments have no default. */
 	function presetAmount() {
-		amount = debt && !raises ? debt.amountInCents / 100 : null;
+		amount = debt && !raises && !debt.isLoan ? debt.amountInCents / 100 : null;
 		// Selected, so another amount can be typed right away.
 		tick().then(() => {
 			amountInput?.focus();
@@ -73,6 +74,11 @@
 			return;
 		}
 
+		if (isLoan && amountInCents > debt.amountInCents) {
+			errorMessage = t().loans.extraRepaymentTooHigh(formatCurrency(debt.amountInCents));
+			return;
+		}
+
 		saving = true;
 		try {
 			const res = await fetch(`/api/debts/${debt.id}/settle`, {
@@ -96,33 +102,39 @@
 	<article>
 		<header>
 			<button type="button" class="close" aria-label={t().common.close} onclick={close}></button>
-			<h3 id="settle-dialog-title">{t().debts.settleUpName(debt?.description ?? '')}</h3>
+			<h3 id="settle-dialog-title">
+				{isLoan
+					? t().loans.extraRepaymentFor(debt?.description ?? '')
+					: t().debts.settleUpName(debt?.description ?? '')}
+			</h3>
 		</header>
 
 		<form id="settle-form" onsubmit={handleSubmit}>
-			<fieldset class="paid-by">
-				<legend class="visually-hidden">{t().debts.whoPaid}</legend>
-				<label>
-					<input
-						type="radio"
-						name="settle-paid-by"
-						bind:group={paidBy}
-						value="ME"
-						onchange={presetAmount}
-					/>
-					{t().debts.iPaid}
-				</label>
-				<label>
-					<input
-						type="radio"
-						name="settle-paid-by"
-						bind:group={paidBy}
-						value="PARTNER"
-						onchange={presetAmount}
-					/>
-					{t().debts.iReceived}
-				</label>
-			</fieldset>
+			{#if !isLoan}
+				<fieldset class="paid-by">
+					<legend class="visually-hidden">{t().debts.whoPaid}</legend>
+					<label>
+						<input
+							type="radio"
+							name="settle-paid-by"
+							bind:group={paidBy}
+							value="ME"
+							onchange={presetAmount}
+						/>
+						{t().debts.iPaid}
+					</label>
+					<label>
+						<input
+							type="radio"
+							name="settle-paid-by"
+							bind:group={paidBy}
+							value="PARTNER"
+							onchange={presetAmount}
+						/>
+						{t().debts.iReceived}
+					</label>
+				</fieldset>
+			{/if}
 			<label>
 				{t().common.amountEur}
 				<input
@@ -154,7 +166,7 @@
 				>{t().common.cancel}</button
 			>
 			<button type="submit" form="settle-form" disabled={saving} aria-busy={saving}
-				>{raises ? t().common.save : t().debts.settleUpTitle}</button
+				>{raises || isLoan ? t().common.save : t().debts.settleUpTitle}</button
 			>
 		</footer>
 	</article>

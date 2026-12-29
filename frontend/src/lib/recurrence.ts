@@ -65,14 +65,15 @@ export function addMonths(isoDay: IsoDay, months: number, day?: number): IsoDay 
 /**
  * The money due before `until` (exclusive): every occurrence from each item's
  * next due date on, so overdue items count, and an overdue monthly item can
- * count twice.
+ * count twice. An item with an end is not counted after it.
  */
 export function dueBeforeInCents(items: Recurring[], until: IsoDay): number {
 	let sum = 0;
 	for (const item of items) {
 		const period = frequencyMonths(item.frequency);
+		const last = item.lastDueDate?.slice(0, 10) ?? null;
 		let due = dueDayOf(item);
-		for (let i = 1; due < until && i <= 24; i++) {
+		for (let i = 1; due < until && (last === null || due <= last) && i <= 24; i++) {
 			sum += item.amountInCents;
 			due = addMonths(dueDayOf(item), i * period, item.dueDay);
 		}

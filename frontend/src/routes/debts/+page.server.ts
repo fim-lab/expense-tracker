@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { Debt, Wallet } from '$lib/types';
+import type { Budget, Debt, LoanProjection, Wallet } from '$lib/types';
 
 export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	const cookieHeader = cookies
@@ -17,13 +17,27 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		return res.json();
 	};
 
-	const [debts, wallets] = await Promise.all([
+	const [debtList, wallets, budgets] = await Promise.all([
 		authedApiFetch('/debts'),
-		authedApiFetch('/wallets')
+		authedApiFetch('/wallets'),
+		authedApiFetch('/budgets')
 	]);
+	const debts = (debtList ?? []) as Debt[];
+
+	// The course of every loan that is not paid off yet.
+	const loans = await Promise.all(
+		debts
+			.filter((d) => d.isLoan && d.amountInCents > 0)
+			.map(async (debt) => ({
+				debt,
+				projection: (await authedApiFetch(`/debts/${debt.id}/projection`)) as LoanProjection | null
+			}))
+	);
 
 	return {
-		debts: (debts ?? []) as Debt[],
+		debts,
+		loans,
+		budgets: (budgets ?? []) as Budget[],
 		wallets: (wallets ?? []) as Wallet[]
 	};
 };

@@ -45,12 +45,31 @@ type Debt struct {
 	// Both are derived on read.
 	LinkedInCents int `json:"linkedInCents"`
 	LinkedCount   int `json:"linkedCount"`
+
+	// The terms of a loan, see loan.go. All are empty for a simple debt.
+	//
+	// InterestRateBasisPoints is the yearly rate, 350 = 3.5 %.
+	InterestRateBasisPoints int `json:"interestRateBasisPoints"`
+	// InstallmentInCents is the fixed monthly payment, interest included; 0
+	// when nothing is paid monthly. It is due on PaymentDay (1-31), next on
+	// NextPaymentDate (12:00 UTC), and its interest is booked on BudgetID.
+	InstallmentInCents int        `json:"installmentInCents"`
+	PaymentDay         int        `json:"paymentDay"`
+	NextPaymentDate    *time.Time `json:"nextPaymentDate"`
+	BudgetID           *int       `json:"budgetId"`
+	// OutsideWallet says the borrowed money never came into the wallet, e.g.
+	// because the bank paid the seller of a house. The debt itself then does
+	// not touch the wallet; its payments still do.
+	OutsideWallet bool `json:"outsideWallet"`
 }
 
 // WalletEffectInCents is what the debt adds to its wallet's balance: lending
 // takes money out, borrowing puts it in. The linked shares are left out, their
-// transactions moved that money.
+// transactions moved that money. So is all of a loan paid out elsewhere.
 func (d Debt) WalletEffectInCents() int {
+	if d.OutsideWallet {
+		return 0
+	}
 	return d.LinkedInCents - d.NetInCents()
 }
 
@@ -123,6 +142,7 @@ func (d *Debt) Normalize() {
 			d.DueDate = &pinned
 		}
 	}
+	d.normalizeLoan()
 }
 
 func (d Debt) Validate() error {
@@ -136,5 +156,5 @@ func (d Debt) Validate() error {
 	if d.Direction != DebtOwedToMe && d.Direction != DebtOwedByMe {
 		return ErrInvalidDebtDirection
 	}
-	return nil
+	return d.validateLoan()
 }

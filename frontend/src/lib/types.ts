@@ -58,6 +58,8 @@ export interface TransactionDTO {
 	fullPriceInCents: number;
 	/** Description of the debt a shared expense moves, else "". */
 	debtName: string;
+	/** The debt is a loan: amountInCents is the interest, debtShareInCents the repayment. */
+	isLoanPayment: boolean;
 	/** Shared by the transactions a grouped search shows as one line, else null. */
 	groupId: number | null;
 }
@@ -201,6 +203,8 @@ export interface Recurring {
 	/** 0 for monthly items; the month for yearly ones; the cycle start (1-3) for quarterly ones. */
 	dueMonth: number;
 	nextDueDate: string;
+	/** The last time it is due, for a loan that ends; otherwise left out. */
+	lastDueDate?: string | null;
 }
 
 export interface Bill extends Recurring {
@@ -268,6 +272,43 @@ export interface Debt {
 	linkedInCents: number;
 	/** Number of linked shared expenses; the debt cannot be deleted while > 0. */
 	linkedCount: number;
+	/** Yearly interest of a loan, 350 = 3.5 %. */
+	interestRateBasisPoints: number;
+	/** Fixed monthly payment of a loan, interest included; 0 for none. */
+	installmentInCents: number;
+	/** Day of the month it is due (1-31), 0 without monthly payments. */
+	paymentDay: number;
+	nextPaymentDate: string | null;
+	/** The budget the interest is booked on. */
+	budgetId: number | null;
+	/** The borrowed money never came into the account. */
+	outsideWallet: boolean;
+	/** Has interest, monthly payments or outsideWallet. Only in the list, like nextPayment. */
+	isLoan: boolean;
+	/** Null when nothing is paid monthly (any more). */
+	nextPayment: LoanPayment | null;
+}
+
+export interface LoanPayment {
+	date: string;
+	/** Interest plus repayment; less than the installment for the last one. */
+	amountInCents: number;
+	interestInCents: number;
+	repaymentInCents: number;
+	/** Date of the last expected payment, null without an end in sight. */
+	lastDate: string | null;
+}
+
+/** GET /api/debts/{id}/projection: how a loan is expected to continue. */
+export interface LoanProjection {
+	/** Starts with the balance today; no other point when there is no end in sight. */
+	points: { date: string; balanceInCents: number }[];
+	/** Null when it is not paid off by the due date. */
+	payoffDate: string | null;
+	/** What is left at the last point. */
+	remainingInCents: number;
+	/** All interest until the last point. */
+	interestInCents: number;
 }
 
 export type TradeType = 'BUY' | 'SELL';

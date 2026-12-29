@@ -18,6 +18,8 @@ type TransactionDTO struct {
 	DebtShareInCents int    `json:"debtShareInCents"`
 	FullPriceInCents int    `json:"fullPriceInCents"`
 	DebtName         string `json:"debtName"`
+	// IsLoanPayment tells a payment on a loan from a shared expense.
+	IsLoanPayment bool `json:"isLoanPayment"`
 	// GroupID is shared by the transactions a grouped search shows as one line
 	// (see TransactionSearchCriteria.Grouped); nil for a line of its own. It is
 	// derived on read and only identifies the group within one result.

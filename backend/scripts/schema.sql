@@ -83,6 +83,18 @@ CREATE TABLE IF NOT EXISTS debts (
     -- amount_in_cents and direction are then only the debt's own part: the
     -- balance shown adds the debt_share_cents of the linked transactions.
     is_shared BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Loan terms, empty for a simple debt: the yearly interest (350 = 3.5%)
+    -- and a fixed monthly payment (0 for none, interest included), due on
+    -- payment_day, next on next_payment_date, with its interest booked on
+    -- budget_id.
+    interest_rate_basis_points INT NOT NULL DEFAULT 0 CHECK (interest_rate_basis_points BETWEEN 0 AND 10000),
+    installment_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (installment_in_cents >= 0),
+    payment_day INT NOT NULL DEFAULT 0 CHECK (payment_day BETWEEN 0 AND 31),
+    next_payment_date DATE,
+    budget_id INT REFERENCES budgets(id) ON DELETE SET NULL,
+    -- the borrowed money never came into the wallet, so the debt itself does
+    -- not count towards the wallet's balance
+    outside_wallet BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -101,6 +113,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     is_pending BOOLEAN NOT NULL DEFAULT FALSE,
     -- list of tag ids, e.g. [3, 7]
     tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    -- a payment on a loan: amount_in_cents is the interest, debt_share_cents
+    -- the repayment and full_price_cents both.
     -- a shared expense: amount_in_cents is the user's own part,
     -- debt_share_cents what it adds to the debt (positive: owed to the user)
     -- and full_price_cents what it cost both together

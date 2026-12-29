@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
-	import type { Debt, DebtDirection, Wallet } from '$lib/types';
+	import { monthlyInterest } from '$lib/debts';
+	import { formatCurrency } from '$lib/utils';
+	import type { Budget, Debt, DebtDirection, Wallet } from '$lib/types';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -9,11 +11,13 @@
 		/** The debt to edit, or null to add a new one. */
 		debt: Debt | null;
 		wallets: Wallet[];
+		/** The interest of a loan is booked on one of them. */
+		budgets: Budget[];
 		/** Called after a successful save, before the dialog closes. */
 		onsaved: (saved: Debt, isNew: boolean) => Promise<void> | void;
 	}
 
-	let { open = $bindable(), debt, wallets, onsaved }: Props = $props();
+	let { open = $bindable(), debt, wallets, budgets, onsaved }: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
@@ -23,12 +27,28 @@
 	let walletId = $state(0);
 	let dueDate = $state('');
 	let isShared = $state(false);
+	let hasTerms = $state(false);
+	let rate: number | null = $state(null);
+	let installment: number | null = $state(null);
+	let nextPaymentDate = $state('');
+	let budgetId = $state(0);
+	let outsideWallet = $state(true);
 	let errorMessage = $state('');
 	let saving = $state(false);
 
 	const isNew = $derived(debt === null);
 	// Only the running balance of shared expenses can be even.
 	const canBeZero = $derived(isShared || (debt?.linkedCount ?? 0) > 0);
+
+	// Only money the user borrowed can have loan terms.
+	const isLoan = $derived(hasTerms && direction === 'OWED_BY_ME' && !isShared);
+	// Its payments could not be told from shared expenses otherwise.
+	const mustStayLoan = $derived(debt !== null && debt.isLoan && debt.linkedCount > 0);
+	const budgetOptions = $derived(budgets.filter((b) => b.visible || b.id === debt?.budgetId));
+	const amountInCents = $derived(Math.round((amount ?? 0) * 100));
+	const rateBasisPoints = $derived(Math.round((rate ?? 0) * 100));
+	const installmentInCents = $derived(Math.round((installment ?? 0) * 100));
+	const firstInterest = $derived(monthlyInterest(amountInCents, rateBasisPoints));
 
 	function reset() {
 		description = debt?.description ?? '';
@@ -37,6 +57,13 @@
 		walletId = debt?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		dueDate = debt?.dueDate ? debt.dueDate.slice(0, 10) : '';
 		isShared = debt?.isShared ?? false;
+		hasTerms = debt?.isLoan ?? false;
+		rate = debt?.interestRateBasisPoints ? debt.interestRateBasisPoints / 100 : null;
+		installment = debt?.installmentInCents ? debt.installmentInCents / 100 : null;
+		nextPaymentDate = debt?.nextPaymentDate?.slice(0, 10) ?? '';
+		budgetId = debt?.budgetId ?? 0;
+		// Most loans that are entered are already running, or paid a seller.
+		outsideWallet = debt?.isLoan ? debt.outsideWallet : true;
 		errorMessage = '';
 		saving = false;
 	}
@@ -59,7 +86,6 @@
 		e.preventDefault();
 		errorMessage = '';
 
-		const amountInCents = Math.round((amount ?? 0) * 100);
 		if (amountInCents < 0 || (amountInCents === 0 && !canBeZero)) {
 			errorMessage = t().common.amountPositive;
 			return;
@@ -69,6 +95,15 @@
 			return;
 		}
 
+		if (isLoan && installmentInCents > 0 && installmentInCents < firstInterest) {
+			errorMessage = t().loans.installmentTooLow(formatCurrency(firstInterest));
+			return;
+		}
+
+		const paysMonthly = isLoan && installmentInCents > 0;
+		// A payment due on the 31st may be next on the 28th: it only moves to
+		// another day when the date was changed.
+		const dateKept = nextPaymentDate === debt?.nextPaymentDate?.slice(0, 10);
 		const payload = {
 			description: description.trim(),
 			amountInCents,
@@ -76,7 +111,17 @@
 			walletId,
 			isShared,
 			// A calendar date: the API pins it to 12:00 UTC.
-			dueDate: dueDate ? `${dueDate}T12:00:00Z` : null
+			dueDate: dueDate ? `${dueDate}T12:00:00Z` : null,
+			interestRateBasisPoints: isLoan ? rateBasisPoints : 0,
+			installmentInCents: paysMonthly ? installmentInCents : 0,
+			nextPaymentDate: paysMonthly ? `${nextPaymentDate}T12:00:00Z` : null,
+			paymentDay: paysMonthly
+				? dateKept
+					? debt!.paymentDay
+					: Number(nextPaymentDate.slice(8, 10))
+				: 0,
+			budgetId: paysMonthly && budgetId ? budgetId : null,
+			outsideWallet: isLoan && outsideWallet
 		};
 
 		saving = true;
@@ -109,7 +154,7 @@
 			<fieldset class="direction">
 				<legend>{t().debts.direction}</legend>
 				<label>
-					<input type="radio" bind:group={direction} value="OWED_TO_ME" />
+					<input type="radio" bind:group={direction} value="OWED_TO_ME" disabled={mustStayLoan} />
 					{t().debts.lent} <span class="hint">{t().debts.lentHint}</span>
 				</label>
 				<label>
@@ -130,7 +175,7 @@
 
 			<div class="grid">
 				<label>
-					{t().common.amountEur}
+					{isLoan ? t().loans.amountOwed : t().common.amountEur}
 					<input
 						type="number"
 						bind:value={amount}
@@ -140,13 +185,66 @@
 					/>
 				</label>
 				<label>
-					{t().common.dueDate} <small>{t().common.optional}</small>
+					{isLoan ? t().loans.runsUntil : t().common.dueDate}
+					<small>{t().common.optional}</small>
 					<input type="date" bind:value={dueDate} />
+					{#if isLoan}<small>{t().loans.runsUntilHint}</small>{/if}
 				</label>
 			</div>
 
+			{#if direction === 'OWED_BY_ME' && !isShared}
+				<label>
+					<input
+						type="checkbox"
+						bind:checked={hasTerms}
+						disabled={mustStayLoan}
+						aria-describedby="debt-loan-hint"
+					/>
+					{t().loans.toggle}
+				</label>
+				<small id="debt-loan-hint" class="checkbox-hint"
+					>{mustStayLoan ? t().loans.hasPayments : t().loans.toggleHint}</small
+				>
+			{/if}
+
+			{#if isLoan}
+				<div class="grid">
+					<label>
+						{t().loans.rateInput}
+						<input type="number" bind:value={rate} step="0.01" min="0" max="100" placeholder="0" />
+					</label>
+					<label>
+						{t().loans.installment} <small>{t().common.optional}</small>
+						<input type="number" bind:value={installment} step="0.01" min="0" />
+						{#if installmentInCents > 0 && firstInterest > 0}
+							<small>{t().loans.installmentHint(formatCurrency(firstInterest))}</small>
+						{/if}
+					</label>
+				</div>
+				{#if installmentInCents > 0}
+					<div class="grid">
+						<label>
+							{t().loans.nextPaymentDate}
+							<input type="date" bind:value={nextPaymentDate} required />
+						</label>
+						{#if rateBasisPoints > 0}
+							<label>
+								{t().loans.budget}
+								<!-- '' instead of 0 lets the browser ask for a choice. -->
+								<select bind:value={() => budgetId || '', (id) => (budgetId = Number(id))} required>
+									<option value="" disabled>{t().common.selectBudget}</option>
+									{#each budgetOptions as budget (budget.id)}
+										<option value={budget.id}>{budget.name}</option>
+									{/each}
+								</select>
+							</label>
+						{/if}
+					</div>
+				{/if}
+			{/if}
+
 			<label>
-				{isShared
+				{isShared || isLoan
 					? t().common.account
 					: direction === 'OWED_TO_ME'
 						? t().debts.paidFrom
@@ -160,17 +258,31 @@
 				<small>
 					{isShared
 						? t().debts.sharedAccountHint
-						: direction === 'OWED_TO_ME'
-							? t().debts.paidFromHint
-							: t().debts.paidIntoHint}
+						: isLoan
+							? t().loans.paidFromHint
+							: direction === 'OWED_TO_ME'
+								? t().debts.paidFromHint
+								: t().debts.paidIntoHint}
 				</small>
 			</label>
 
-			<label>
-				<input type="checkbox" bind:checked={isShared} aria-describedby="debt-shared-hint" />
-				{t().debts.shared}
-			</label>
-			<small id="debt-shared-hint">{t().debts.sharedHint}</small>
+			{#if isLoan}
+				<label>
+					<input
+						type="checkbox"
+						bind:checked={outsideWallet}
+						aria-describedby="debt-outside-hint"
+					/>
+					{t().loans.outside}
+				</label>
+				<small id="debt-outside-hint">{t().loans.outsideHint}</small>
+			{:else}
+				<label>
+					<input type="checkbox" bind:checked={isShared} aria-describedby="debt-shared-hint" />
+					{t().debts.shared}
+				</label>
+				<small id="debt-shared-hint">{t().debts.sharedHint}</small>
+			{/if}
 
 			{#if errorMessage}
 				<p class="error-message" role="alert">{errorMessage}</p>
@@ -205,6 +317,11 @@
 
 	.direction .hint {
 		color: var(--pico-muted-color);
+	}
+
+	.checkbox-hint {
+		display: block;
+		margin-bottom: var(--pico-spacing);
 	}
 
 	footer {

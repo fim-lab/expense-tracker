@@ -34,6 +34,9 @@ type Transaction struct {
 	// everything; -AmountInCents when the other person did. It is 0 exactly
 	// when there is no DebtID. Any split is possible: AmountInCents is 0 when
 	// the user paid something that is entirely the other person's.
+	//
+	// A payment on a loan is linked the same way: AmountInCents is the
+	// interest and DebtShareInCents, always positive, the repayment.
 	DebtID           *int `json:"debtId"`
 	DebtShareInCents int  `json:"debtShareInCents"`
 	// FullPriceInCents is what a shared expense cost both together, 0 when

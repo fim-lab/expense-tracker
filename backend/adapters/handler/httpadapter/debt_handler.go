@@ -30,6 +30,15 @@ func writeDebtError(w http.ResponseWriter, err error, fallback string) {
 		errors.Is(err, domain.ErrSharedDebtExists),
 		errors.Is(err, domain.ErrDebtNotShared),
 		errors.Is(err, domain.ErrDebtHasExpenses),
+		errors.Is(err, domain.ErrInvalidLoan),
+		errors.Is(err, domain.ErrInvalidInterestRate),
+		errors.Is(err, domain.ErrInstallmentTooLow),
+		errors.Is(err, domain.ErrMissingPaymentDate),
+		errors.Is(err, domain.ErrInvalidDueDay),
+		errors.Is(err, domain.ErrNoPaymentDue),
+		errors.Is(err, domain.ErrRepaymentTooHigh),
+		errors.Is(err, domain.ErrLoanHasPayments),
+		errors.Is(err, domain.ErrBudgetNotFound),
 		errors.Is(err, domain.ErrWalletNotFound):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
@@ -47,9 +56,6 @@ func (h *DebtHandler) GetDebts(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Error fetching debts for user %d: %v", userID, err)
 		writeDebtError(w, err, "Could not fetch debts")
 		return
-	}
-	if debts == nil {
-		debts = []domain.Debt{}
 	}
 	writeJSON(w, http.StatusOK, debts)
 }
@@ -132,7 +138,46 @@ func (h *DebtHandler) DeleteDebt(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// SettleDebt books an amount the user paid or received on the shared debt.
+// GetProjection returns how a loan is expected to continue.
+func (h *DebtHandler) GetProjection(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(w, r)
+	if !ok {
+		return
+	}
+	id, ok := idFromURL(w, r, "id")
+	if !ok {
+		return
+	}
+	projection, err := h.service.GetProjection(userID, id)
+	if err != nil {
+		log.Printf("Error projecting debt %d for user %d: %v", id, userID, err)
+		writeDebtError(w, err, "Could not project debt")
+		return
+	}
+	writeJSON(w, http.StatusOK, projection)
+}
+
+// PayInstallment books the monthly payment of a loan that is due next.
+func (h *DebtHandler) PayInstallment(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(w, r)
+	if !ok {
+		return
+	}
+	id, ok := idFromURL(w, r, "id")
+	if !ok {
+		return
+	}
+	debt, err := h.service.PayInstallment(userID, id)
+	if err != nil {
+		log.Printf("Error paying installment of debt %d for user %d: %v", id, userID, err)
+		writeDebtError(w, err, "Could not book the payment")
+		return
+	}
+	writeJSON(w, http.StatusOK, debt)
+}
+
+// SettleDebt books an amount the user paid or received on the shared debt, or
+// an extra repayment on a loan.
 func (h *DebtHandler) SettleDebt(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(w, r)
 	if !ok {

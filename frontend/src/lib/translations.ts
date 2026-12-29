@@ -380,6 +380,132 @@ const tree = {
 		)
 	},
 
+	loans: {
+		toggle: tr('Interest or monthly payments', 'Zinsen oder monatliche Raten'),
+		toggleHint: tr(
+			'For a loan, e.g. for a house. Its monthly payment shows up among the bills.',
+			'Für einen Kredit, z. B. fürs Haus. Die Monatsrate erscheint bei den Fixkosten.'
+		),
+		hasPayments: tr(
+			'Payments were already booked, so this stays a loan.',
+			'Es wurden schon Raten gebucht, deshalb bleibt es ein Kredit.'
+		),
+		amountOwed: tr('Still owed (€)', 'Noch offen (€)'),
+		rateInput: tr('Interest per year (%)', 'Zinsen pro Jahr (%)'),
+		installment: tr('Monthly payment (€)', 'Monatsrate (€)'),
+		installmentHint: tr(
+			(interest: string) => `${interest} of the next one is interest`,
+			(interest) => `davon sind zunächst ${interest} Zinsen`
+		),
+		installmentTooLow: tr(
+			(interest: string) => `The monthly payment must cover at least the interest of ${interest}.`,
+			(interest) => `Die Monatsrate muss mindestens die Zinsen von ${interest} decken.`
+		),
+		nextPaymentDate: tr('Next payment', 'Nächste Rate'),
+		budget: tr('Budget for the interest', 'Budget für die Zinsen'),
+		runsUntil: tr('Runs until', 'Läuft bis'),
+		runsUntilHint: tr('E.g. the end of the fixed interest rate', 'Z. B. das Ende der Zinsbindung'),
+		paidFromHint: tr(
+			'The payments are taken from this account.',
+			'Die Raten gehen von diesem Konto ab.'
+		),
+		outside: tr(
+			'The borrowed money did not come into this account',
+			'Das geliehene Geld kam nicht auf dieses Konto'
+		),
+		outsideHint: tr(
+			'E.g. because the bank paid the seller, or because the balance of the account already counts it.',
+			'Z. B. weil die Bank den Verkäufer bezahlt hat oder das Geld im Kontostand schon enthalten ist.'
+		),
+		stillOwed: tr('Still owed', 'Noch offen'),
+		rate: tr('Interest', 'Zinssatz'),
+		perYear: tr(
+			(percent: string) => `${percent} per year`,
+			(percent) => `${percent} pro Jahr`
+		),
+		nextPayment: tr(
+			(date: string) => `Next payment on ${date}`,
+			(date) => `Nächste Rate am ${date}`
+		),
+		split: tr(
+			(interest: string, repayment: string) => `${interest} interest, ${repayment} repayment`,
+			(interest, repayment) => `${interest} Zinsen, ${repayment} Tilgung`
+		),
+		interestUntilThen: tr('Interest until then', 'Zinsen bis dahin'),
+		paidOffIn: tr(
+			(month: string) => `Expected to be paid off in ${month}`,
+			(month) => `Voraussichtlich abbezahlt im ${month}`
+		),
+		leftOn: tr(
+			(amount: string, date: string) => `${amount} still to pay on ${date}`,
+			(amount, date) => `Am ${date} sind noch ${amount} offen`
+		),
+		neverPaidOff: tr(
+			'The monthly payment only covers the interest, so the loan is never paid off.',
+			'Die Monatsrate deckt nur die Zinsen, der Kredit wird so nie abbezahlt.'
+		),
+		noCourse: tr(
+			'Add a monthly payment, or interest and an end date, to see how it continues.',
+			'Ergänze eine Monatsrate oder Zinsen und ein Enddatum, um den Verlauf zu sehen.'
+		),
+		paidOff: tr('Paid off', 'Abbezahlt'),
+		chartLabel: tr(
+			(name: string) => `Expected balance of ${name}`,
+			(name) => `Erwarteter Verlauf von ${name}`
+		),
+		chartDate: tr('Date in the chart', 'Datum im Diagramm'),
+		repaidSoFar: tr(
+			(amount: string) => `${amount} repaid from today`,
+			(amount) => `${amount} ab heute getilgt`
+		),
+		interestSoFar: tr(
+			(amount: string) => `${amount} interest from today`,
+			(amount) => `${amount} Zinsen ab heute`
+		),
+		extraRepayment: tr('Extra repayment', 'Sondertilgung'),
+		extraRepaymentFor: tr(
+			(name: string) => `Extra repayment for "${name}"`,
+			(name) => `Sondertilgung für „${name}“`
+		),
+		extraRepaymentTooHigh: tr(
+			(amount: string) => `Only ${amount} is still owed.`,
+			(amount) => `Es sind nur noch ${amount} offen.`
+		),
+		deleteConfirm: tr(
+			(name: string) => `Delete "${name}"? The balance of your account stays as it is.`,
+			(name) => `„${name}“ löschen? Dein Kontostand bleibt unverändert.`
+		),
+		deleted: tr(
+			(name: string) => `Deleted "${name}".`,
+			(name) => `„${name}“ gelöscht.`
+		),
+		paid: tr(
+			(name: string, split: string, left: string) => `Paid "${name}": ${split}. ${left} left.`,
+			(name, split, left) => `„${name}“ bezahlt: ${split}. Noch ${left} offen.`
+		),
+		payTitle: tr(
+			'Book the interest as an expense and lower the debt by the rest',
+			'Zinsen als Ausgabe buchen und die Schuld um den Rest senken'
+		),
+		interestOf: tr(
+			(amount: string) => `interest part of ${amount}`,
+			(amount) => `Zinsanteil von ${amount}`
+		),
+		repaymentOf: tr(
+			(amount: string) => `${amount} repaid`,
+			(amount) => `${amount} getilgt`
+		),
+		interestPart: tr('Of which interest (€)', 'Davon Zinsen (€)'),
+		interestTooHigh: tr(
+			'The interest must be lower than the payment.',
+			'Die Zinsen müssen niedriger als die Rate sein.'
+		),
+		repayment: tr(
+			(amount: string) => `Repayment: ${amount}`,
+			(amount) => `Tilgung: ${amount}`
+		)
+	},
+
 	bills: {
 		add: tr('Add bill', 'Fixkosten hinzufügen'),
 		edit: tr('Edit bill', 'Fixkosten bearbeiten'),

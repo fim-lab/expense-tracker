@@ -439,8 +439,10 @@ func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.Transac
 		}
 	}
 	var debtName string
+	isLoanPayment := false
 	if t.DebtID != nil {
-		debtName = r.repo.debts[*t.DebtID].Description
+		debt := r.repo.debts[*t.DebtID]
+		debtName, isLoanPayment = debt.Description, debt.IsLoan()
 	}
 	wallet := r.repo.wallets[t.WalletID]
 	return domain.TransactionDTO{
@@ -458,6 +460,7 @@ func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.Transac
 		DebtShareInCents: t.DebtShareInCents,
 		FullPriceInCents: t.FullPriceInCents,
 		DebtName:         debtName,
+		IsLoanPayment:    isLoanPayment,
 	}
 }
 

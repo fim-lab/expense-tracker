@@ -89,7 +89,7 @@ func (r *WalletRepository) RecalculateWalletBalances(userID int) ([]domain.Walle
 			       ), 0)
 			       + COALESCE((
 			           SELECT SUM(CASE WHEN d.direction = 'OWED_TO_ME' THEN -d.amount_in_cents ELSE d.amount_in_cents END)
-			           FROM debts d WHERE d.wallet_id = w2.id
+			           FROM debts d WHERE d.wallet_id = w2.id AND NOT d.outside_wallet
 			       ), 0) AS total
 			FROM wallets w2
 			WHERE w2.user_id = $1
