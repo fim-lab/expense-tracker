@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import TagChip from '$lib/components/TagChip.svelte';
 	import { budgetKey, goalKey, parseTargetKey, targetKey, type TargetKey } from '$lib/goals';
-	import { debtNet, isCentFlipped, splitShared } from '$lib/debts';
+	import { debtNet, ownPart, splitChoice, type SplitChoice } from '$lib/debts';
 	import { formatCurrency } from '$lib/utils';
 	import type { Budget, Debt, Goal, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
 
@@ -45,12 +45,11 @@
 	let date = $state('');
 	let type = $state<TransactionType>('EXPENSE');
 	let description = $state('');
-	/** The full price: of a shared expense, only a half is the user's. */
+	/** The full price: of a shared expense, only a part is the user's. */
 	let amount: number | null = $state(null);
 	let shared = $state(false);
 	let paidBy = $state<'ME' | 'PARTNER'>('ME');
-	/** The odd cent of an uneven amount goes to the payer, not to the other person. */
-	let flipCent = $state(false);
+	let split: SplitChoice = $state({ kind: 'HALF', flipCent: false });
 	/** The budget or goal, "b:<id>" / "g:<id>", or "" before one is chosen. */
 	let target: TargetKey = $state('');
 	let walletId = $state(0);
@@ -73,12 +72,30 @@
 	const isShared = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
 	const partnerPaid = $derived(isShared && paidBy === 'PARTNER');
 	const fullPrice = $derived(Math.round((amount ?? 0) * 100));
-	const split = $derived(splitShared(fullPrice, paidBy === 'ME', flipCent));
-	const centIsMine = $derived(split.amountInCents * 2 > fullPrice);
+	const paidByMe = $derived(paidBy === 'ME');
+	/** The user's own part; null while it or the amount is missing. */
+	const mine = $derived(fullPrice > 0 ? ownPart(fullPrice, paidByMe, split) : null);
+	const centIsMine = $derived((mine ?? 0) * 2 > fullPrice);
+	/** What the expense adds to the debt. */
+	const debtShare = $derived(paidByMe ? fullPrice - (mine ?? 0) : -(mine ?? 0));
+	/** Paid by the user, but entirely the partner's: it belongs in no budget. */
+	const allPartners = $derived(isShared && paidByMe && mine === 0);
+	/** Why the parts cannot be saved like this, or "". */
+	const splitError = $derived.by(() => {
+		if (mine === null) return '';
+		if (mine < 0 || mine > fullPrice) return t().transactions.partOutOfRange;
+		if (debtShare !== 0) return '';
+		return paidByMe ? t().transactions.partAllMine : t().transactions.partNoneMine;
+	});
 	/** The debt's balance without this expense, and with it as entered. */
 	const debtBefore = $derived.by(() =>
 		sharedDebt ? debtNet(sharedDebt) - (existing?.debtShareInCents ?? 0) : 0
 	);
+
+	function setMine(euros: number | null | undefined) {
+		const cents = euros === null || euros === undefined ? null : Math.round(euros * 100);
+		split = splitChoice(cents, fullPrice, paidByMe);
+	}
 
 	function balanceLabel(net: number): string {
 		if (net === 0) return t().transactions.even;
@@ -100,7 +117,9 @@
 		amount = tx ? (tx.fullPriceInCents || tx.amountInCents) / 100 : null;
 		shared = tx !== null && tx.debtId !== null;
 		paidBy = tx && tx.debtShareInCents < 0 ? 'PARTNER' : 'ME';
-		flipCent = tx !== null && tx.debtId !== null && isCentFlipped(tx);
+		split = tx?.debtId
+			? splitChoice(tx.amountInCents, tx.fullPriceInCents, tx.debtShareInCents > 0)
+			: { kind: 'HALF', flipCent: false };
 		target = targetKey(tx?.budgetId, tx?.goalId);
 		walletId = tx?.walletId ?? (wallets.length === 1 ? wallets[0].id : 0);
 		tagIds = [...(tx?.tagIds ?? [])];
@@ -155,26 +174,26 @@
 			errorMessage = t().common.amountPositive;
 			return;
 		}
-		if (isShared && fullPrice < 2) {
-			errorMessage = t().transactions.sharedTooSmall;
+		if (isShared && splitError) {
+			errorMessage = splitError;
 			return;
 		}
 		if (!walletId && !partnerPaid) {
 			errorMessage = t().common.selectAccountError;
 			return;
 		}
-		if (!target) {
+		if (!target && !allPartners) {
 			errorMessage = t().transactions.selectBudgetError;
 			return;
 		}
-		const { budgetId, goalId } = parseTargetKey(target);
+		const { budgetId, goalId } = parseTargetKey(allPartners ? '' : target);
 
 		const common = {
 			date: new Date(date).toISOString(),
 			description: description.trim(),
-			amountInCents: isShared ? split.amountInCents : amountInCents,
+			amountInCents: isShared ? mine! : amountInCents,
 			debtId: isShared ? sharedDebt!.id : null,
-			debtShareInCents: isShared ? split.debtShareInCents : 0,
+			debtShareInCents: isShared ? debtShare : 0,
 			fullPriceInCents: isShared ? fullPrice : 0,
 			// Every transaction has an account; one the partner paid moves nothing on it.
 			walletId: partnerPaid ? sharedDebt!.walletId : walletId,
@@ -264,54 +283,89 @@
 								</div>
 							{/if}
 						</div>
-						{#if shared && fullPrice >= 2}
-							<small>
-								{t().transactions.yourShare(formatCurrency(split.amountInCents))}
-								{#if fullPrice % 2 === 1}
+						{#if shared}
+							<!-- No role="group": Pico styles that as a joined button group. -->
+							<div class="split">
+								<span id="own-part-label">{t().transactions.myPart}</span>
+								<button
+									type="button"
+									aria-pressed={split.kind === 'HALF'}
+									title={t().transactions.splitHalf}
+									onclick={() => (split = { kind: 'HALF', flipCent: false })}
+									>{t().transactions.percent(50)}</button
+								>
+								<button
+									type="button"
+									aria-pressed={split.kind === 'ALL'}
+									title={paidByMe ? t().transactions.splitAllPartner : t().transactions.splitAllMe}
+									onclick={() => (split = { kind: 'ALL' })}
+									>{t().transactions.percent(paidByMe ? 0 : 100)}</button
+								>
+								<span class="part">
+									<input
+										type="number"
+										step="0.01"
+										min="0"
+										required
+										disabled={fullPrice <= 0}
+										aria-labelledby="own-part-label"
+										bind:value={() => (mine === null ? null : mine / 100), setMine}
+									/>
+									<span aria-hidden="true">€</span>
+								</span>
+								{#if split.kind === 'HALF' && fullPrice > 2 && fullPrice % 2 === 1}
+									{@const flipCent = !split.flipCent}
+									{@const label = centIsMine
+										? t().transactions.centToPartner
+										: t().transactions.centToMe}
 									<button
 										type="button"
 										class="flip-cent"
-										title={centIsMine ? t().transactions.centToPartner : t().transactions.centToMe}
-										aria-label={centIsMine
-											? t().transactions.centToPartner
-											: t().transactions.centToMe}
-										onclick={() => (flipCent = !flipCent)}>⇄</button
+										title={label}
+										aria-label={label}
+										onclick={() => (split = { kind: 'HALF', flipCent })}>⇄</button
 									>
 								{/if}
-								·
-								{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
-									debtBefore + split.debtShareInCents
-								)}
-							</small>
+							</div>
+							{#if mine !== null && !splitError}
+								<small>
+									{t().transactions.partnerPart(formatCurrency(fullPrice - mine))} ·
+									{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
+										debtBefore + debtShare
+									)}
+								</small>
+							{/if}
 						{/if}
 					</div>
 				{/if}
 
 				<div class="grid">
-					<label>
-						{goals.length > 0 ? t().transactions.budgetOrGoal : t().common.budget}
-						<select bind:value={target} required>
-							<option value="" disabled>
-								{goals.length > 0 ? t().transactions.selectBudgetOrGoal : t().common.selectBudget}
-							</option>
-							{#if goals.length > 0}
-								<optgroup label={t().transfer.budgetsGroup}>
+					{#if !allPartners}
+						<label>
+							{goals.length > 0 ? t().transactions.budgetOrGoal : t().common.budget}
+							<select bind:value={target} required>
+								<option value="" disabled>
+									{goals.length > 0 ? t().transactions.selectBudgetOrGoal : t().common.selectBudget}
+								</option>
+								{#if goals.length > 0}
+									<optgroup label={t().transfer.budgetsGroup}>
+										{#each budgetOptions as budget (budget.id)}
+											<option value={budgetKey(budget.id)}>{budget.name}</option>
+										{/each}
+									</optgroup>
+									<optgroup label={t().transfer.goalsGroup}>
+										{#each goals as goal (goal.id)}
+											<option value={goalKey(goal.id)}>{goal.name}</option>
+										{/each}
+									</optgroup>
+								{:else}
 									{#each budgetOptions as budget (budget.id)}
 										<option value={budgetKey(budget.id)}>{budget.name}</option>
 									{/each}
-								</optgroup>
-								<optgroup label={t().transfer.goalsGroup}>
-									{#each goals as goal (goal.id)}
-										<option value={goalKey(goal.id)}>{goal.name}</option>
-									{/each}
-								</optgroup>
-							{:else}
-								{#each budgetOptions as budget (budget.id)}
-									<option value={budgetKey(budget.id)}>{budget.name}</option>
-								{/each}
-							{/if}
-						</select>
-					</label>
+								{/if}
+							</select>
+						</label>
+					{/if}
 					{#if !partnerPaid}
 						<label>
 							{t().common.account}
@@ -400,16 +454,72 @@
 		color: var(--pico-muted-color);
 	}
 
-	.flip-cent {
-		display: inline;
+	.split {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+	}
+
+	.split > :first-child {
+		margin-right: 0.5rem;
+	}
+
+	.split button {
 		width: auto;
+		min-width: 3.5rem;
+		height: 2.25rem;
 		margin: 0;
-		padding: 0 0.4rem;
-		border: none;
-		background: var(--pico-secondary-background);
-		color: var(--pico-secondary-inverse);
-		font-size: inherit;
-		line-height: 1.4;
+		padding: 0 0.6rem;
+		border: 1px solid var(--pico-form-element-border-color);
+		background: transparent;
+		color: inherit;
+		font-size: 0.875rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.split button:hover {
+		border-color: var(--pico-primary);
+	}
+
+	.split button[aria-pressed='true'] {
+		border-color: var(--pico-primary-background);
+		background: var(--pico-primary-background);
+		color: var(--pico-primary-inverse);
+	}
+
+	.split .flip-cent {
+		min-width: 2.25rem;
+	}
+
+	.split .part {
+		position: relative;
+	}
+
+	.split .part input {
+		width: 8rem;
+		height: 2.25rem;
+		margin: 0;
+		padding: 0 1.75rem 0 0.6rem;
+		font-size: 0.875rem;
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+		appearance: textfield;
+	}
+
+	.split .part input::-webkit-inner-spin-button {
+		display: none;
+	}
+
+	.split .part span {
+		position: absolute;
+		top: 50%;
+		right: 0.7rem;
+		color: var(--pico-muted-color);
+		font-size: 0.875rem;
+		transform: translateY(-50%);
+		pointer-events: none;
 	}
 
 	.tags {

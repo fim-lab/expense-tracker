@@ -9,6 +9,7 @@
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
+	import { sharedNote } from '$lib/sharedNote';
 	import { tagsFor } from '$lib/tags';
 	import { lineAmount, lineTagIds, lineTargets, toLines } from '$lib/transactionLines';
 	import type { Tag, TransactionDTO, Wallet } from '$lib/types';
@@ -140,13 +141,11 @@
 			</td>
 		{/if}
 		<td class="col-amount" class:expense={tx.type === 'EXPENSE'}>
-			{tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(tx.amountInCents)}
+			{tx.amountInCents === 0 ? '' : tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(
+				tx.amountInCents
+			)}
 			{#if tx.debtName}
-				<small class="shared" title={tx.debtName}
-					>{tx.debtShareInCents < 0
-						? t().transactions.partnerPaid
-						: t().transactions.ofTotal(formatCurrency(tx.fullPriceInCents))}</small
-				>
+				<small class="shared" title={tx.debtName}>{sharedNote(tx)}</small>
 			{/if}
 		</td>
 		<td class="col-action">

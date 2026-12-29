@@ -8,6 +8,7 @@
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import TagChip from '$lib/components/TagChip.svelte';
+	import { sharedNote } from '$lib/sharedNote';
 	import { tagsFor } from '$lib/tags';
 	import type { Tag, TransactionDTO } from '$lib/types';
 
@@ -29,7 +30,9 @@
 
 	const isExpense = $derived(transaction.type === 'EXPENSE');
 	const txTags = $derived(tagsFor(transaction.tagIds, tags));
-	const amount = $derived(`${isExpense ? '−' : '+'}${formatCurrency(transaction.amountInCents)}`);
+	const amount = $derived(
+		`${transaction.amountInCents === 0 ? '' : isExpense ? '−' : '+'}${formatCurrency(transaction.amountInCents)}`
+	);
 </script>
 
 <li class="row" class:expense={isExpense}>
@@ -49,14 +52,12 @@
 				</span>
 			{/if}
 			{#if transaction.debtShareInCents < 0}
-				<span title={transaction.debtName}>{t().transactions.partnerPaid}</span>
+				<span title={transaction.debtName}>{sharedNote(transaction)}</span>
 			{:else if transaction.walletName}
 				<span>{transaction.walletName}</span>
 			{/if}
 			{#if transaction.debtShareInCents > 0}
-				<span title={transaction.debtName}
-					>{t().transactions.ofTotal(formatCurrency(transaction.fullPriceInCents))}</span
-				>
+				<span title={transaction.debtName}>{sharedNote(transaction)}</span>
 			{/if}
 		</span>
 		{#if txTags.length > 0}

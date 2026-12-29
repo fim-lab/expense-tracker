@@ -106,6 +106,38 @@ func TestSharedExpenses(t *testing.T) {
 		}
 	})
 
+	t.Run("paid by me entirely for the other person is only a debt", func(t *testing.T) {
+		f := newSharedFixture(t)
+		tx := f.expense(0, 4000)
+		tx.BudgetID = nil
+		tx = f.mustBook(t, tx)
+		f.check(t, -4000, -4500, 0, 8500)
+		if err := f.txSvc.DeleteTransaction(f.userID, tx.ID); err != nil {
+			t.Fatalf("DeleteTransaction failed: %v", err)
+		}
+		f.check(t, 0, -4500, 0, 4500)
+	})
+
+	t.Run("paid by the other person entirely for me is owed in full", func(t *testing.T) {
+		f := newSharedFixture(t)
+		tx := f.expense(4000, -4000)
+		tx.FullPriceInCents = 4000
+		f.mustBook(t, tx)
+		f.check(t, 0, -4500, -4000, 500)
+	})
+
+	t.Run("uneven parts are booked as entered", func(t *testing.T) {
+		f := newSharedFixture(t)
+		tx := f.mustBook(t, f.expense(1234, 2766))
+		f.check(t, -4000, -4500, -1234, 7266)
+
+		tx.DebtShareInCents = -1234
+		if err := f.txSvc.UpdateTransaction(f.userID, tx); err != nil {
+			t.Fatalf("UpdateTransaction failed: %v", err)
+		}
+		f.check(t, 0, -4500, -1234, 3266)
+	})
+
 	t.Run("the debt changes direction when the balance crosses zero", func(t *testing.T) {
 		f := newSharedFixture(t)
 		f.mustBook(t, f.expense(6000, -6000))
@@ -236,6 +268,11 @@ func TestSharedExpenses(t *testing.T) {
 		wrongPrice.FullPriceInCents = 4001
 		noPrice := f.expense(2000, -2000)
 		noPrice.FullPriceInCents = 0
+		tooCheap := f.expense(2000, -2000)
+		tooCheap.FullPriceInCents = 1999
+		negative := f.expense(-100, 2100)
+		plainZero := f.expense(0, 0)
+		plainZero.DebtID, plainZero.FullPriceInCents = nil, 0
 		missing := f.expense(2000, 2000)
 		missingID := 9999
 		missing.DebtID = &missingID
@@ -249,6 +286,10 @@ func TestSharedExpenses(t *testing.T) {
 			"no full price":               {noPrice, domain.ErrInvalidDebtShare},
 			"no share":                    {f.expense(2000, 0), domain.ErrInvalidDebtShare},
 			"owes more than the own part": {f.expense(2000, -2001), domain.ErrInvalidDebtShare},
+			"own part above the price":    {tooCheap, domain.ErrInvalidDebtShare},
+			"negative own part":           {negative, domain.ErrInvalidAmount},
+			"zero without a debt":         {plainZero, domain.ErrInvalidAmount},
+			"nothing of it is the user's": {f.expense(0, 0), domain.ErrInvalidDebtShare},
 			"unknown debt":                {missing, domain.ErrDebtNotFound},
 		} {
 			if _, err := f.txSvc.CreateTransaction(f.userID, c.tx); err != c.want {
