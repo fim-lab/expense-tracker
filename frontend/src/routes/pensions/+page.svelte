@@ -71,6 +71,7 @@
 	goal: GoalEstimate,
 	label: string,
 	icon: Snippet,
+	color: 'water' | 'fire',
 	reachedNote: string,
 	explanation: string,
 	byYear: number
@@ -81,6 +82,7 @@
 		value={reached ? t().coast.reached : `${goal.percent} %`}
 		{icon}
 		tone={reached ? 'green' : 'secondary'}
+		fill={{ percent: goal.percent, color }}
 		note={reached
 			? reachedNote
 			: goal.year !== null
@@ -104,6 +106,7 @@
 				overview.coast,
 				t().coast.title,
 				coastIcon,
+				'water',
 				t().coast.reachedNote,
 				t().coast.explanation(withdrawalRate),
 				retirementYear
@@ -114,6 +117,7 @@
 				overview.fire,
 				t().fire.title,
 				fireIcon,
+				'fire',
 				t().fire.reachedNote,
 				t().fire.explanation(withdrawalRate),
 				retirementYear
