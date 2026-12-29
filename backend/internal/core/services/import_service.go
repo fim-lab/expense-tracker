@@ -291,10 +291,11 @@ func (s *importService) ImportData(userID int, data domain.FullImportData) error
 			}
 			if !depotMap[importWallet.Name] {
 				d := domain.Depot{
-					UserID:   userID,
-					Name:     importWallet.Name,
-					WalletID: firstWalletID,
-					BudgetID: firstBudgetID,
+					UserID:             userID,
+					Name:               importWallet.Name,
+					WalletID:           firstWalletID,
+					BudgetID:           firstBudgetID,
+					TaxRateBasisPoints: domain.DefaultTaxRateBasisPoints,
 				}
 				if err := s.depotRepo.SaveDepot(d); err != nil {
 					return fmt.Errorf("failed to save depot %s: %w", importWallet.Name, err)

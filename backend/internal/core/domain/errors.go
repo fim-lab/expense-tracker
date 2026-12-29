@@ -67,6 +67,7 @@ var (
 	ErrMissingAssetValuationDate  = errors.New("the date of the valuation is required")
 	ErrInvalidMonthlyContribution = errors.New("monthly contribution cannot be negative")
 	ErrInvalidExpectedGrowth      = errors.New("expected growth must be between -50% and 50%")
+	ErrInvalidTaxRate             = errors.New("tax rate must be between 0% and 100%")
 	ErrInvalidBudgetOrder         = errors.New("only budgets with the same parent can be ordered together")
 	ErrInvalidAccountColor        = errors.New("color must be empty or a hex value like #1a2b3c")
 	ErrTagNotFound                = errors.New("tag not found or unauthorized")

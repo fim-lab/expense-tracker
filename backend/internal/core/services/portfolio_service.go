@@ -40,7 +40,11 @@ func (s *portfolioService) stocksByID() (map[int]domain.Stock, error) {
 }
 
 func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfolio, error) {
-	trades, err := s.tradesOfDepot(userID, depotID)
+	depot, err := s.depotService.GetDepotByID(userID, depotID)
+	if err != nil {
+		return domain.Portfolio{}, err
+	}
+	trades, err := s.tradeRepo.FindTradesByDepot(depotID)
 	if err != nil {
 		return domain.Portfolio{}, err
 	}
@@ -79,7 +83,7 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 		position.CurrentValueInCents = int(math.Round(position.Quantity * float64(stock.PriceInCents)))
 		position.UnrealizedGainInCents = position.CurrentValueInCents - position.InvestedInCents
 		position.PaidTaxInCents = paidTax[position.StockID]
-		position.EstimatedTaxInCents = domain.EstimatedTaxInCents(position.UnrealizedGainInCents, position.PaidTaxInCents)
+		position.EstimatedTaxInCents = depot.EstimatedTaxInCents(position.CurrentValueInCents, position.UnrealizedGainInCents, position.PaidTaxInCents)
 	}
 	sort.Slice(positions, func(i, j int) bool { return positions[i].WKN < positions[j].WKN })
 
@@ -96,7 +100,7 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 	}
 	portfolio.UnrealizedGainInCents = portfolio.CurrentValueInCents - portfolio.InvestedInCents
 
-	retirement, err := s.retirementEstimate(userID, depotID, portfolio.CurrentValueInCents)
+	retirement, err := s.retirementEstimate(userID, depot, portfolio.CurrentValueInCents)
 	if err != nil {
 		return domain.Portfolio{}, err
 	}
@@ -107,7 +111,7 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 // retirementEstimate projects the depot's current value from today with its
 // monthly contribution and expected growth. It is nil without a retirement
 // year; demo mode has no user row and so no retirement year either.
-func (s *portfolioService) retirementEstimate(userID, depotID, currentValueInCents int) (*domain.RetirementEstimate, error) {
+func (s *portfolioService) retirementEstimate(userID int, depot domain.Depot, currentValueInCents int) (*domain.RetirementEstimate, error) {
 	user, err := s.userRepo.GetUserByID(userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrUserNotFound) {
@@ -117,10 +121,6 @@ func (s *portfolioService) retirementEstimate(userID, depotID, currentValueInCen
 	}
 	if user.RetirementYear == nil {
 		return nil, nil
-	}
-	depot, err := s.depotService.GetDepotByID(userID, depotID)
-	if err != nil {
-		return nil, err
 	}
 	today := s.now()
 	estimate := domain.EstimateAtRetirement(
