@@ -4,6 +4,13 @@
 	import { resolve } from '$app/paths';
 	import type { User } from '$lib/types';
 	import { LANGUAGES, type LanguageCode } from '$lib/language';
+	import {
+		INFLATION_BASIS_POINTS,
+		readRetirementGoals,
+		saveRetirementGoals,
+		todaysValueInCents
+	} from '$lib/retirement';
+	import { formatEuros, formatPercent } from '$lib/utils';
 	import { language as currentLanguage, setLanguage, t } from '$lib/i18n.svelte';
 
 	interface Props {
@@ -54,6 +61,17 @@
 
 	let retirementYear: number | null = $state(null);
 	let savedRetirementYear: number | null = $state(null);
+	/** In euros. */
+	let targetIncome: number | null = $state(null);
+	let savedTargetInCents: number | null = $state(null);
+	/** What the typed target buys today; null while it or the year is missing. */
+	const targetToday = $derived(
+		Number(targetIncome) > 0 && Number(retirementYear) >= MIN_YEAR
+			? todaysValueInCents(Number(targetIncome) * 100, Number(retirementYear))
+			: null
+	);
+	let showCoast = $state(false);
+	let showFire = $state(false);
 	let language = $state<LanguageCode>('en');
 	let loading = $state(false);
 	let saving = $state(false);
@@ -66,6 +84,11 @@
 	async function reset() {
 		retirementYear = null;
 		savedRetirementYear = null;
+		targetIncome = null;
+		savedTargetInCents = null;
+		const goals = readRetirementGoals();
+		showCoast = goals.includes('coast');
+		showFire = goals.includes('fire');
 		language = currentLanguage();
 		errorMessage = '';
 		saving = false;
@@ -85,6 +108,8 @@
 			}
 			const user: User = await res.json();
 			retirementYear = savedRetirementYear = user.retirementYear ?? null;
+			savedTargetInCents = user.targetMonthlyIncomeInCents ?? null;
+			targetIncome = savedTargetInCents === null ? null : savedTargetInCents / 100;
 		} finally {
 			loading = false;
 		}
@@ -115,20 +140,35 @@
 			errorMessage = t().settings.retirementYearInvalid(MIN_YEAR, MAX_YEAR);
 			return;
 		}
+		const targetInCents =
+			targetIncome === null || String(targetIncome) === ''
+				? null
+				: Math.round(Number(targetIncome) * 100);
+		if (targetInCents !== null && targetInCents <= 0) {
+			errorMessage = t().settings.targetIncomeInvalid;
+			return;
+		}
 
 		saving = true;
 		try {
-			if (year !== savedRetirementYear) {
+			if (year !== savedRetirementYear || targetInCents !== savedTargetInCents) {
 				const res = await fetch('/api/users/me', {
 					method: 'PATCH',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ retirementYear: year })
+					body: JSON.stringify({
+						retirementYear: year,
+						targetMonthlyIncomeInCents: targetInCents
+					})
 				});
 				if (!res.ok) {
 					errorMessage = t().settings.saveFailed(await res.text());
 					return;
 				}
 			}
+			saveRetirementGoals([
+				...(showCoast ? (['coast'] as const) : []),
+				...(showFire ? (['fire'] as const) : [])
+			]);
 			setLanguage(language);
 			await invalidateAll();
 			close();
@@ -184,6 +224,40 @@
 					/>
 					<small>{t().settings.retirementYearHint}</small>
 				</label>
+				<label>
+					{t().settings.targetIncome}
+					<input
+						type="number"
+						bind:value={targetIncome}
+						min="0.01"
+						step="0.01"
+						placeholder={t().pensions.optionalPlaceholder}
+						disabled={loading}
+					/>
+					<small
+						>{t().settings.targetIncomeHint}
+						{#if targetToday !== null}
+							{t().settings.targetIncomeToday(
+								formatPercent(INFLATION_BASIS_POINTS),
+								formatEuros(targetToday)
+							)}
+						{/if}</small
+					>
+				</label>
+			</div>
+			<fieldset class="goals">
+				<legend>{t().settings.goals}</legend>
+				<label>
+					<input type="checkbox" bind:checked={showCoast} />
+					{t().coast.title} <small>{t().settings.coastHint}</small>
+				</label>
+				<label>
+					<input type="checkbox" bind:checked={showFire} />
+					{t().fire.title} <small>{t().settings.fireHint}</small>
+				</label>
+				<small>{t().settings.goalsHint}</small>
+			</fieldset>
+			<div class="grid">
 				<label>
 					{t().settings.language}
 					<select bind:value={language}>
@@ -280,6 +354,12 @@
 
 	small {
 		color: var(--pico-muted-color);
+	}
+
+	/* Pico pulls a small after a checkbox up, as if it were under a field. */
+	.goals small {
+		display: inline;
+		margin: 0;
 	}
 
 	.import {

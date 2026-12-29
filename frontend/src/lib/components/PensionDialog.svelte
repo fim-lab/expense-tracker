@@ -2,7 +2,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import { untrack } from 'svelte';
 	import { localToday } from '$lib/recurrence';
-	import type { Pension } from '$lib/types';
+	import type { Pension, PensionType } from '$lib/types';
 
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
@@ -20,6 +20,9 @@
 	let dialog: HTMLDialogElement | undefined = $state();
 
 	let name = $state('');
+	let type = $state<PensionType>('SAVINGS');
+	let guaranteed: number | null = $state(null);
+	let projected: number | null = $state(null);
 	let balance: number | null = $state(null);
 	let balanceDate = $state('');
 	let contribution: number | null = $state(null);
@@ -31,13 +34,17 @@
 
 	function reset() {
 		name = pension?.name ?? '';
-		balance = pension ? pension.balanceInCents / 100 : null;
+		type = pension?.type ?? 'SAVINGS';
+		const isState = pension?.type === 'STATE';
+		guaranteed = isState ? pension!.guaranteedMonthlyInCents / 100 : null;
+		projected = isState ? pension!.projectedMonthlyInCents / 100 : null;
+		balance = pension && !isState ? pension.balanceInCents / 100 : null;
 		balanceDate = pension ? pension.balanceDate.slice(0, 10) : localToday();
 		contribution =
 			pension && pension.monthlyContributionInCents > 0
 				? pension.monthlyContributionInCents / 100
 				: null;
-		growth = pension ? pension.expectedGrowthBasisPoints / 100 : null;
+		growth = pension && !isState ? pension.expectedGrowthBasisPoints / 100 : null;
 		errorMessage = '';
 		saving = false;
 	}
@@ -65,7 +72,18 @@
 		e.preventDefault();
 		errorMessage = '';
 
-		const balanceValue = numberOrNull(balance);
+		// The backend clears the fields the type does not use.
+		const isState = type === 'STATE';
+		const guaranteedInCents = Math.round((numberOrNull(guaranteed) ?? 0) * 100);
+		const projectedInCents = Math.round((numberOrNull(projected) ?? 0) * 100);
+		if (
+			isState &&
+			(guaranteedInCents < 0 || projectedInCents <= 0 || projectedInCents < guaranteedInCents)
+		) {
+			errorMessage = t().pensions.stateInvalid;
+			return;
+		}
+		const balanceValue = isState ? 0 : numberOrNull(balance);
 		if (balanceValue === null || balanceValue < 0) {
 			errorMessage = t().pensions.balanceNegative;
 			return;
@@ -87,6 +105,9 @@
 
 		const payload = {
 			name: name.trim(),
+			type,
+			guaranteedMonthlyInCents: guaranteedInCents,
+			projectedMonthlyInCents: projectedInCents,
 			balanceInCents: Math.round(balanceValue * 100),
 			balanceDate: `${balanceDate}T12:00:00Z`,
 			monthlyContributionInCents: contributionInCents,
@@ -138,39 +159,79 @@
 		</header>
 
 		<form id="pension-form" onsubmit={handleSubmit}>
-			<label>
-				{t().common.name}
-				<input type="text" bind:value={name} placeholder={t().pensions.namePlaceholder} required />
-			</label>
-
 			<div class="grid">
 				<label>
-					{t().pensions.balance}
-					<input type="number" bind:value={balance} step="0.01" min="0" required />
-					<small>{t().pensions.balanceHint}</small>
-				</label>
-				<label>
-					{t().pensions.balanceDate}
-					<input type="date" bind:value={balanceDate} required />
-				</label>
-			</div>
-
-			<div class="grid">
-				<label>
-					{t().pensions.contribution}
+					{t().common.name}
 					<input
-						type="number"
-						bind:value={contribution}
-						step="0.01"
-						min="0"
-						placeholder={t().pensions.optionalPlaceholder}
+						type="text"
+						bind:value={name}
+						placeholder={type === 'STATE' ? t().pensions.types.STATE : t().pensions.namePlaceholder}
+						required
 					/>
 				</label>
 				<label>
-					{t().pensions.growth}
-					<input type="number" bind:value={growth} step="0.01" min="-50" max="50" placeholder="0" />
+					{t().pensions.type}
+					<select bind:value={type}>
+						<option value="SAVINGS">{t().pensions.types.SAVINGS}</option>
+						<option value="STATE">{t().pensions.types.STATE}</option>
+					</select>
 				</label>
 			</div>
+
+			{#if type === 'STATE'}
+				<div class="grid">
+					<label>
+						{t().pensions.guaranteed}
+						<input type="number" bind:value={guaranteed} step="0.01" min="0" required />
+						<small>{t().pensions.guaranteedHint}</small>
+					</label>
+					<label>
+						{t().pensions.projected}
+						<input type="number" bind:value={projected} step="0.01" min="0.01" required />
+						<small>{t().pensions.projectedHint}</small>
+					</label>
+				</div>
+				<label>
+					{t().pensions.statementDate}
+					<input type="date" bind:value={balanceDate} required />
+				</label>
+			{:else}
+				<div class="grid">
+					<label>
+						{t().pensions.balance}
+						<input type="number" bind:value={balance} step="0.01" min="0" required />
+						<small>{t().pensions.balanceHint}</small>
+					</label>
+					<label>
+						{t().pensions.balanceDate}
+						<input type="date" bind:value={balanceDate} required />
+					</label>
+				</div>
+
+				<div class="grid">
+					<label>
+						{t().pensions.contribution}
+						<input
+							type="number"
+							bind:value={contribution}
+							step="0.01"
+							min="0"
+							placeholder={t().pensions.optionalPlaceholder}
+						/>
+					</label>
+					<label>
+						{t().pensions.growth}
+						<input
+							type="number"
+							bind:value={growth}
+							step="0.01"
+							min="-50"
+							max="50"
+							placeholder="0"
+						/>
+					</label>
+				</div>
+			{/if}
 
 			{#if errorMessage}
 				<p class="error-message" role="alert">{errorMessage}</p>

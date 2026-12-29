@@ -1,17 +1,25 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
+	import FlameIcon from '$lib/components/icons/FlameIcon.svelte';
 	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
-	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
+	import TargetIcon from '$lib/components/icons/TargetIcon.svelte';
 	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
 	import { formatCurrency, formatPercent as percent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
-	import type { Pension, PensionDTO, PensionOverview, RetirementDepotDTO } from '$lib/types';
+	import type {
+		GoalEstimate,
+		Pension,
+		PensionDTO,
+		PensionOverview,
+		RetirementDepotDTO
+	} from '$lib/types';
 
 	let { data } = $props();
 
@@ -20,14 +28,14 @@
 	// Depots marked "Count towards retirement" on the Accounts page.
 	const depots: RetirementDepotDTO[] = $derived(overview.depots ?? []);
 	const hasEntries = $derived(pensions.length > 0 || depots.length > 0);
-	const currentInCents = $derived(
-		overview.totalBalanceInCents + (overview.totalDepotValueInCents ?? 0)
-	);
 	const retirementYear = $derived(overview.retirementYear);
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
-	const incomeExplanation = $derived(t().pensions.incomeExplanation(withdrawalRate));
-	const projectionExplanation = $derived(t().pensions.projectionExplanation(retirementYear));
+	const hasStatePension = $derived(pensions.some((p) => p.type === 'STATE'));
+	const incomeExplanation = $derived(
+		t().pensions.incomeExplanation(withdrawalRate) +
+			(hasStatePension ? ' ' + t().pensions.stateIncluded : '')
+	);
 
 	let message = $state('');
 
@@ -54,35 +62,77 @@
 
 <h2>{t().nav.pensions}</h2>
 
-{#snippet currentIcon()}<LandmarkIcon />{/snippet}
-{#snippet projectedIcon()}<HourglassIcon />{/snippet}
-{#snippet incomeIcon()}<CalendarIcon />{/snippet}
+{#snippet currentIcon()}<CalendarIcon />{/snippet}
+{#snippet coastIcon()}<TargetIcon />{/snippet}
+{#snippet fireIcon()}<FlameIcon />{/snippet}
+{#snippet incomeIcon()}<HourglassIcon />{/snippet}
+
+{#snippet goalTile(
+	goal: GoalEstimate,
+	label: string,
+	icon: Snippet,
+	reachedNote: string,
+	explanation: string,
+	byYear: number
+)}
+	{@const reached = goal.percent >= 100}
+	<StatTile
+		{label}
+		value={reached ? t().coast.reached : `${goal.percent} %`}
+		{icon}
+		tone={reached ? 'green' : 'secondary'}
+		note={reached
+			? reachedNote
+			: goal.year !== null
+				? t().coast.reachedIn(goal.year)
+				: t().coast.never(goal.planPercent, byYear)}
+		title={explanation}
+	/>
+{/snippet}
 
 <StatRow>
 	<StatTile
 		label={t().pensions.current}
-		amountInCents={currentInCents}
+		amountInCents={overview.currentMonthlyIncomeInCents}
 		icon={currentIcon}
-		title={t().pensions.currentTitle}
+		note={t().pensions.currentNote}
+		title={t().pensions.currentExplanation(withdrawalRate)}
 	/>
-	{#if retirementYear !== null && overview.totalProjectedValueInCents !== null}
-		<StatTile
-			label={t().pensions.atRetirement}
-			amountInCents={overview.totalProjectedValueInCents}
-			icon={projectedIcon}
-			note={t().pensions.estimatedFor(retirementYear)}
-			title={projectionExplanation}
-		/>
+	{#if retirementYear !== null}
+		{#if data.goals.includes('coast') && overview.coast}
+			{@render goalTile(
+				overview.coast,
+				t().coast.title,
+				coastIcon,
+				t().coast.reachedNote,
+				t().coast.explanation(withdrawalRate),
+				retirementYear
+			)}
+		{/if}
+		{#if data.goals.includes('fire') && overview.fire}
+			{@render goalTile(
+				overview.fire,
+				t().fire.title,
+				fireIcon,
+				t().fire.reachedNote,
+				t().fire.explanation(withdrawalRate),
+				retirementYear
+			)}
+		{/if}
 		<StatTile
 			label={t().pensions.monthlyIncome}
 			amountInCents={overview.totalMonthlyIncomeInCents ?? 0}
 			icon={incomeIcon}
 			tone="green"
-			note={t().pensions.expected}
+			note={t().pensions.fromYear(retirementYear)}
 			title={incomeExplanation}
 		/>
 	{/if}
 </StatRow>
+
+{#if data.goals.length > 0 && hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
+	<p class="hint">{t().coast.setTarget}</p>
+{/if}
 
 <article>
 	<header class="toolbar">
@@ -96,7 +146,7 @@
 	{/if}
 
 	{#if hasEntries}
-		{#if retirementYear === null || overview.totalProjectedValueInCents === null}
+		{#if retirementYear === null}
 			<p class="hint">
 				{t().pensions.setYearHint}
 			</p>
@@ -104,7 +154,7 @@
 
 		<ul class="tiles">
 			{#each pensions as pension (pension.id)}
-				<li class="tile">
+				<li class="tile" class:state={pension.type === 'STATE'}>
 					<div class="tile-main">
 						<div class="tile-head">
 							<span class="tile-name" title={pension.name}>{pension.name}</span>
@@ -121,14 +171,22 @@
 						<span class="tile-sub">
 							{t().stocks.asOf(formatDay(pension.balanceDate.slice(0, 10), 'numeric'))}
 						</span>
-						<span class="tile-balance">{formatCurrency(pension.balanceInCents)}</span>
-						<span class="tile-sub">
-							{#if pension.monthlyContributionInCents > 0}
-								+{formatCurrency(pension.monthlyContributionInCents)} / {t().pensions.month} ·
-							{/if}
-							{percent(pension.expectedGrowthBasisPoints)}
-							{t().pensions.perYear}
-						</span>
+						{#if pension.type === 'STATE'}
+							<span class="tile-balance">{formatCurrency(pension.projectedMonthlyInCents)}</span>
+							<span class="tile-sub">
+								{t().pensions.projectedPerMonth} ·
+								{t().pensions.earnedSoFar(formatCurrency(pension.guaranteedMonthlyInCents))}
+							</span>
+						{:else}
+							<span class="tile-balance">{formatCurrency(pension.balanceInCents)}</span>
+							<span class="tile-sub">
+								{#if pension.monthlyContributionInCents > 0}
+									+{formatCurrency(pension.monthlyContributionInCents)} / {t().pensions.month} ·
+								{/if}
+								{percent(pension.expectedGrowthBasisPoints)}
+								{t().pensions.perYear}
+							</span>
+						{/if}
 					</div>
 					{#if pension.projectedValueInCents !== null}
 						<dl class="tile-projection">
@@ -261,6 +319,10 @@
 		border: 1px solid var(--pico-muted-border-color);
 		border-left: 4px solid var(--pico-primary);
 		border-radius: var(--pico-border-radius);
+	}
+
+	.tile.state {
+		border-left-color: var(--pico-color-green-500);
 	}
 
 	.tile.depot {

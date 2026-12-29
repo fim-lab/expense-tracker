@@ -1,7 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { Asset, Bill, Goal, Income, Tag } from '$lib/types';
+import type { Asset, Bill, Goal, Income, Pension, Tag } from '$lib/types';
 import { assetTotalInCents } from '$lib/assets';
+import { WEALTH_COOKIE, parseWealthExcluded } from '$lib/wealth';
 
 // How many lines of the newest transactions the dashboard shows (a salary split
 // across budgets is one line); the full list,
@@ -55,6 +56,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	const wallets = (walletsRes.ok ? await walletsRes.json() : null) ?? [];
 
 	return {
+		wealthExcluded: parseWealthExcluded(cookies.get(WEALTH_COOKIE)),
 		transactions: recent?.transactions ?? [],
 		total: recent?.total ?? 0,
 		wallets,
@@ -66,7 +68,8 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		bills: (bills ?? []) as Bill[],
 		tags: (tags ?? []) as Tag[],
 		pensionTotalInCents: (pensions?.totalBalanceInCents ?? 0) as number,
-		hasPensions: (pensions?.pensions?.length ?? 0) > 0,
+		// A state pension has no balance, so it is no part of the wealth shown.
+		hasPensions: (pensions?.pensions ?? []).some((p: Pension) => p.type !== 'STATE'),
 		// Assets only count towards total wealth; they get no row of their own.
 		assetTotalInCents: assetTotalInCents((assets ?? []) as Asset[])
 	};

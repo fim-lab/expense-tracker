@@ -44,8 +44,8 @@ func (r *UserRepository) GetUserByID(userID int) (domain.User, error) {
 	return u, nil
 }
 
-func (r *UserRepository) UpdateRetirementYear(userID int, year *int) error {
-	res, err := r.db.Exec(`UPDATE users SET retirement_year = $2 WHERE id = $1`, userID, nullableInt(year))
+func (r *UserRepository) UpdateRetirementPlan(userID int, year, targetMonthlyIncomeInCents *int) error {
+	res, err := r.db.Exec(`UPDATE users SET retirement_year = $2, target_monthly_income_in_cents = $3 WHERE id = $1`, userID, nullableInt(year), nullableInt(targetMonthlyIncomeInCents))
 	if err != nil {
 		return err
 	}
@@ -55,14 +55,15 @@ func (r *UserRepository) UpdateRetirementYear(userID int, year *int) error {
 	return nil
 }
 
-const userColumns = "id, username, password_hash, retirement_year"
+const userColumns = "id, username, password_hash, retirement_year, target_monthly_income_in_cents"
 
 func scanUser(row rowScanner) (domain.User, error) {
 	var u domain.User
-	var retirementYear sql.NullInt64
-	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &retirementYear); err != nil {
+	var retirementYear, targetIncome sql.NullInt64
+	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &retirementYear, &targetIncome); err != nil {
 		return domain.User{}, err
 	}
 	u.RetirementYear = intFromNullable(retirementYear)
+	u.TargetMonthlyIncomeInCents = intFromNullable(targetIncome)
 	return u, nil
 }

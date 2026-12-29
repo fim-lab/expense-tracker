@@ -134,6 +134,24 @@ const tree = {
 			(min, max) =>
 				`Das Jahr des Renteneintritts muss eine ganze Zahl zwischen ${min} und ${max} sein.`
 		),
+		targetIncome: tr('Target monthly income (EUR)', 'Gewünschtes Monatseinkommen (EUR)'),
+		targetIncomeHint: tr(
+			'What you want to live on per month in retirement, state pension included.',
+			'Wovon du in der Rente im Monat leben möchtest, inklusive gesetzlicher Rente.'
+		),
+		targetIncomeToday: tr(
+			(inflation: string, today: string) =>
+				`At ${inflation} inflation, this equals ${today} today.`,
+			(inflation, today) => `Bei ${inflation} Inflation entspricht das heute ${today}.`
+		),
+		targetIncomeInvalid: tr(
+			'The target income must be greater than zero.',
+			'Das gewünschte Einkommen muss größer als null sein.'
+		),
+		goals: tr('Goals on the pensions page', 'Ziele auf der Seite Altersvorsorge'),
+		coastHint: tr('stop paying in', 'nichts mehr einzahlen'),
+		fireHint: tr('live off your depots', 'von den Depots leben'),
+		goalsHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
 		language: tr('Language', 'Sprache'),
 		languageHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
 		loadFailed: tr(
@@ -451,24 +469,20 @@ const tree = {
 			(rate) =>
 				`Faustregel: ${rate} des Werts bei Renteneintritt können pro Jahr entnommen werden, ohne dass das Geld in etwa 30 Jahren aufgebraucht ist. Hier geteilt durch 12 Monate.`
 		),
-		projectionExplanation: tr(
-			(year: number | null) =>
-				`Estimated from each pension's last known balance and each depot's value today until 1 January ${year ?? ''}: each year the monthly contributions are added and then the value grows once by the expected rate. The months of an incomplete last year only add their contributions.`,
-			(year) =>
-				`Geschätzt aus dem letzten bekannten Stand jeder Altersvorsorge und dem heutigen Wert jedes Depots bis zum 1. Januar ${year ?? ''}: Jedes Jahr werden die monatlichen Beiträge addiert, dann wächst der Wert einmal um die erwartete Rate. Die Monate eines unvollständigen letzten Jahres fügen nur ihre Beiträge hinzu.`
-		),
 		current: tr('Current', 'Aktuell'),
-		currentTitle: tr(
-			"Last known pension balances plus the depots' value today",
-			'Letzte bekannte Stände der Altersvorsorge plus der heutige Wert der Depots'
+		currentNote: tr('per month if you stop now', 'im Monat, wenn du jetzt aufhörst'),
+		currentExplanation: tr(
+			(rate: string) =>
+				`What your savings and depots would pay with their value today, at ${rate} a year divided by 12 months, plus the state pension earned so far. Without further contributions or growth.`,
+			(rate) =>
+				`Was deine Vorsorge und Depots mit ihrem heutigen Wert bringen würden, bei ${rate} Entnahme pro Jahr geteilt durch 12 Monate, plus die bisher erreichte gesetzliche Rente. Ohne weitere Beiträge und ohne weiteres Wachstum.`
 		),
 		atRetirement: tr('At retirement', 'Zur Rente'),
-		estimatedFor: tr(
-			(year: number | null) => `estimated for ${year}`,
-			(year) => `geschätzt für ${year}`
-		),
 		monthlyIncome: tr('Monthly income', 'Monatsrente'),
-		expected: tr('expected', 'erwartet'),
+		fromYear: tr(
+			(year: number) => `from ${year}, as planned`,
+			(year) => `ab ${year}, wie geplant`
+		),
 		setYearHint: tr(
 			'Set your retirement year in the settings (gear icon) to see what your savings are estimated to be worth at retirement and what monthly income they could pay.',
 			'Lege in den Einstellungen (Zahnrad) dein Jahr des Renteneintritts fest, um zu sehen, wie viel deine Ersparnisse dann voraussichtlich wert sind und welches monatliche Einkommen sie bringen könnten.'
@@ -489,6 +503,70 @@ const tree = {
 		depotHint: tr(
 			'A depot meant for retirement can be added here too: tick "Count towards retirement" when editing it on the Accounts page.',
 			'Ein Depot für die Rente kann hier ebenfalls erscheinen: Setze beim Bearbeiten auf der Seite Konten das Häkchen „Zur Altersvorsorge zählen“.'
+		),
+		type: tr('Type', 'Art'),
+		types: {
+			SAVINGS: tr('Savings with a balance', 'Vorsorge mit Guthaben'),
+			STATE: tr('State pension', 'Gesetzliche Rente')
+		},
+		guaranteed: tr('Current pension per month (EUR)', 'Bisher erreichte Rente im Monat (EUR)'),
+		guaranteedHint: tr(
+			'What you would get from the payments made so far.',
+			'Was dir aus den bisherigen Beiträgen zusteht.'
+		),
+		projected: tr('Projected pension per month (EUR)', 'Voraussichtliche Rente im Monat (EUR)'),
+		projectedHint: tr(
+			'What you would get with contributions until retirement.',
+			'Was du mit weiteren Beiträgen bis zur Rente bekommst.'
+		),
+		statementDate: tr('Statement of', 'Bescheid vom'),
+		stateInvalid: tr(
+			'The projected pension must be greater than zero and not below the current one.',
+			'Die voraussichtliche Rente muss größer als null und darf nicht kleiner als die bisher erreichte sein.'
+		),
+		projectedPerMonth: tr('projected per month', 'voraussichtlich pro Monat'),
+		earnedSoFar: tr(
+			(amount: string) => `${amount} earned so far`,
+			(amount) => `${amount} bisher erreicht`
+		),
+		stateIncluded: tr(
+			'Plus the projected state pension.',
+			'Dazu kommt die voraussichtliche gesetzliche Rente.'
+		)
+	},
+
+	coast: {
+		title: tr('Coast FIRE', 'Coast FIRE'),
+		explanation: tr(
+			(withdrawal: string) =>
+				`The share of your target income you would reach at retirement without paying in any more. Assumes you stop paying in, both into your savings and into the state pension. Savings keep growing at their expected rates and then pay out ${withdrawal} a year. The state pension is estimated between the current and the projected amount, depending on when you stop. Not included: inflation, taxes, health insurance and deductions for retiring early.`,
+			(withdrawal) =>
+				`Der Anteil deines Wunscheinkommens, den du zur Rente ohne weitere Einzahlungen erreichen würdest. Annahme: Du zahlst nichts mehr ein, weder in deine Ersparnisse noch in die gesetzliche Rente. Die Ersparnisse wachsen weiter mit der erwarteten Rate, danach werden ${withdrawal} pro Jahr entnommen. Die gesetzliche Rente wird zwischen bisher erreichtem und voraussichtlichem Betrag geschätzt, je nachdem, wann du aufhörst. Nicht enthalten: Inflation, Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
+		),
+		reached: tr('Reached', 'Erreicht'),
+		reachedNote: tr('you could stop paying in', 'du könntest aufhören einzuzahlen'),
+		reachedIn: tr(
+			(year: number) => `goal reached in ${year}`,
+			(year) => `Ziel ${year} erreicht`
+		),
+		never: tr(
+			(percent: number, year: number) => `goal not reached, ${percent} % by ${year}`,
+			(percent, year) => `Ziel nicht erreicht, ${percent} % bis ${year}`
+		),
+		setTarget: tr(
+			'Set a target monthly income in the settings (gear icon) to see when you reach your goal.',
+			'Lege in den Einstellungen (Zahnrad) ein gewünschtes Monatseinkommen fest, um zu sehen, wann du dein Ziel erreichst.'
+		)
+	},
+
+	fire: {
+		title: tr('FIRE', 'FIRE'),
+		reachedNote: tr('you could live off your depots', 'du könntest von deinen Depots leben'),
+		explanation: tr(
+			(withdrawal: string) =>
+				`The share of your target income your depots would pay right away, at ${withdrawal} a year and without waiting for retirement. Only depots marked "Count towards retirement" count: the state pension and other pensions do not pay out before retirement. The year assumes you keep paying in as planned. Not included: inflation, taxes and health insurance.`,
+			(withdrawal) =>
+				`Der Anteil deines Wunscheinkommens, den deine Depots sofort bringen würden, bei ${withdrawal} Entnahme pro Jahr und ohne bis zur Rente zu warten. Es zählen nur Depots mit dem Häkchen „Zur Altersvorsorge zählen“: Die gesetzliche Rente und andere Vorsorge zahlen vor der Rente nichts aus. Das Jahr setzt voraus, dass du wie geplant weiter einzahlst. Nicht enthalten: Inflation, Steuern und Krankenversicherung.`
 		)
 	},
 
@@ -1240,11 +1318,7 @@ const tree = {
 		importFailed: tr('Failed to import test data', 'Die Testdaten konnten nicht importiert werden'),
 		wealth: tr('Wealth', 'Vermögen'),
 		debtsNet: tr('Debts (net)', 'Schulden (Saldo)'),
-		wealthTitle: tr(
-			'Accounts, open debts, pensions and assets',
-			'Konten, offene Schulden, Altersvorsorge und Sachwerte'
-		),
-		accountsTitle: tr('Wallets and depots', 'Konten und Depots'),
+		wealthParts: tr('What counts as wealth', 'Was zum Vermögen zählt'),
 		cash: tr('Cash', 'Guthaben'),
 		cashTitle: tr('All wallets', 'Alle Konten'),
 		incoming: tr('Incoming', 'Eingänge'),

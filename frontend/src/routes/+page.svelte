@@ -13,6 +13,7 @@
 	import TransactionRow from '$lib/components/TransactionRow.svelte';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
+	import WealthMenu from '$lib/components/WealthMenu.svelte';
 	import BanknoteIcon from '$lib/components/icons/BanknoteIcon.svelte';
 	import BarChartIcon from '$lib/components/icons/BarChartIcon.svelte';
 	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
@@ -24,6 +25,7 @@
 	import { debtTotals } from '$lib/debts';
 	import { buildBudgetTree } from '$lib/budgets';
 	import { formatCurrency } from '$lib/utils';
+	import { WEALTH_PARTS, saveWealthExcluded, type WealthPart } from '$lib/wealth';
 	import { addMonths, dueBeforeInCents, dueDayOf, formatDay, localToday } from '$lib/recurrence';
 	import type {
 		Bill,
@@ -65,26 +67,42 @@
 	const depotsInCents = $derived(
 		depots.reduce((sum, d) => sum + (d.currentValueInCents ?? d.investedInCents ?? 0), 0)
 	);
-	const accountsInCents = $derived(cashInCents + depotsInCents);
 	// Assets (a flat, a car) count with their last valuation, without a row.
 	const assetTotalInCents: number = $derived(page.data?.assetTotalInCents ?? 0);
-	const totalWealth = $derived(
-		accountsInCents + debtNetInCents + pensionTotalInCents + assetTotalInCents
-	);
-	// The tooltip of the wealth tile: one line per part that is not 0.
-	const wealthBreakdown = $derived.by(() => {
-		const parts: [string, number][] = [
-			[t().accounts.wallets, cashInCents],
-			[t().accounts.depots, depotsInCents],
-			[t().dashboard.debtsNet, debtNetInCents],
-			[t().nav.pensions, pensionTotalInCents],
-			[t().nav.assets, assetTotalInCents]
-		];
-		const lines = parts
-			.filter(([, cents]) => cents !== 0)
-			.map(([label, cents]) => `${label}: ${formatCurrency(cents)}`);
-		return lines.length > 0 ? lines.join('\n') : t().dashboard.wealthTitle;
+
+	// What the user left out in the wealth tile's menu, kept in a cookie.
+	let wealthExcluded: WealthPart[] = $derived(page.data?.wealthExcluded ?? []);
+	const wealthParts = $derived.by(() => {
+		const all: Record<WealthPart, [label: string, amountInCents: number]> = {
+			wallets: [t().accounts.wallets, cashInCents],
+			depots: [t().accounts.depots, depotsInCents],
+			debts: [t().dashboard.debtsNet, debtNetInCents],
+			pensions: [t().nav.pensions, pensionTotalInCents],
+			assets: [t().nav.assets, assetTotalInCents]
+		};
+		return WEALTH_PARTS.map((part) => ({
+			part,
+			label: all[part][0],
+			amountInCents: all[part][1],
+			counted: !wealthExcluded.includes(part)
+		}));
 	});
+	const countedParts = $derived(wealthParts.filter((p) => p.counted));
+	const wealthInCents = $derived(countedParts.reduce((sum, p) => sum + p.amountInCents, 0));
+	// The tooltip of the wealth tile: one line per part that is not 0.
+	const wealthBreakdown = $derived(
+		countedParts
+			.filter((p) => p.amountInCents !== 0)
+			.map((p) => `${p.label}: ${formatCurrency(p.amountInCents)}`)
+			.join('\n')
+	);
+
+	function toggleWealthPart(part: WealthPart, counted: boolean) {
+		wealthExcluded = WEALTH_PARTS.filter((p) =>
+			p === part ? !counted : wealthExcluded.includes(p)
+		);
+		saveWealthExcluded(wealthExcluded);
+	}
 
 	// Rolling month, overdue items included: the same figures as on the
 	// Income and Bills pages.
@@ -159,6 +177,7 @@
 </script>
 
 {#snippet wealthIcon()}<LandmarkIcon />{/snippet}
+{#snippet wealthMenu()}<WealthMenu parts={wealthParts} ontoggle={toggleWealthPart} />{/snippet}
 {#snippet accountsIcon()}<WalletIcon />{/snippet}
 {#snippet cashIcon()}<BanknoteIcon />{/snippet}
 {#snippet incomingIcon()}<TrendUpIcon />{/snippet}
@@ -170,17 +189,10 @@
 <StatRow>
 	<StatTile
 		label={t().dashboard.wealth}
-		amountInCents={totalWealth}
+		amountInCents={wealthInCents}
 		icon={wealthIcon}
 		title={wealthBreakdown}
-	/>
-	<StatTile
-		label={t().nav.accounts}
-		amountInCents={accountsInCents}
-		icon={accountsIcon}
-		tone="secondary"
-		href={resolve('/accounts')}
-		title={t().dashboard.accountsTitle}
+		menu={wealthMenu}
 	/>
 	<StatTile
 		label={t().dashboard.cash}

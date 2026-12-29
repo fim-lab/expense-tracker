@@ -54,13 +54,29 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 	sortPensionsByName(pensions)
 
 	overview := domain.PensionOverview{
-		Pensions:                  make([]domain.PensionDTO, 0, len(pensions)),
-		RetirementYear:            user.RetirementYear,
-		WithdrawalRateBasisPoints: domain.WithdrawalRateBasisPoints,
+		Pensions:                   make([]domain.PensionDTO, 0, len(pensions)),
+		RetirementYear:             user.RetirementYear,
+		TargetMonthlyIncomeInCents: user.TargetMonthlyIncomeInCents,
+		WithdrawalRateBasisPoints:  domain.WithdrawalRateBasisPoints,
 	}
-	totalProjected := 0
+	totalProjected, stateIncome, stateEarned := 0, 0, 0
+	var savings, depotPlans []domain.GrowthPlan
+	var statePensions []domain.Pension
 	for _, p := range pensions {
 		dto := domain.PensionDTO{Pension: p}
+		if p.Type == domain.PensionState {
+			statePensions = append(statePensions, p)
+			stateEarned += p.GuaranteedMonthlyInCents
+			if user.RetirementYear != nil {
+				retirement := domain.RetirementDate(*user.RetirementYear)
+				income := p.StateIncomeInCents(retirement, retirement)
+				dto.MonthlyIncomeInCents = &income
+				stateIncome += income
+			}
+			overview.Pensions = append(overview.Pensions, dto)
+			continue
+		}
+		savings = append(savings, domain.GrowthPlan{ValueInCents: p.BalanceInCents, From: p.BalanceDate, MonthlyContributionInCents: p.MonthlyContributionInCents, GrowthBasisPoints: p.ExpectedGrowthBasisPoints})
 		overview.TotalBalanceInCents += p.BalanceInCents
 		if user.RetirementYear != nil {
 			projected := p.ProjectedValueInCents(domain.RetirementDate(*user.RetirementYear))
@@ -91,6 +107,7 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 			MonthlyContributionInCents: d.MonthlyContributionInCents,
 			ExpectedGrowthBasisPoints:  d.ExpectedGrowthBasisPoints,
 		}
+		depotPlans = append(depotPlans, domain.GrowthPlan{ValueInCents: d.CurrentValueInCents, From: today, MonthlyContributionInCents: d.MonthlyContributionInCents, GrowthBasisPoints: d.ExpectedGrowthBasisPoints})
 		overview.TotalDepotValueInCents += d.CurrentValueInCents
 		if user.RetirementYear != nil {
 			estimate := domain.EstimateAtRetirement(*user.RetirementYear, d.CurrentValueInCents, today, d.MonthlyContributionInCents, d.ExpectedGrowthBasisPoints)
@@ -101,10 +118,18 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		overview.Depots = append(overview.Depots, dto)
 	}
 
+	overview.CurrentMonthlyIncomeInCents = domain.MonthlyWithdrawalInCents(overview.TotalBalanceInCents+overview.TotalDepotValueInCents) + stateEarned
+
 	if user.RetirementYear != nil {
-		totalIncome := domain.MonthlyWithdrawalInCents(totalProjected)
+		totalIncome := domain.MonthlyWithdrawalInCents(totalProjected) + stateIncome
 		overview.TotalProjectedValueInCents = &totalProjected
 		overview.TotalMonthlyIncomeInCents = &totalIncome
+		savings = append(savings, depotPlans...)
+		if user.TargetMonthlyIncomeInCents != nil && len(savings)+len(statePensions) > 0 {
+			target, retirement := *user.TargetMonthlyIncomeInCents, domain.RetirementDate(*user.RetirementYear)
+			overview.Coast = domain.EstimateCoast(savings, statePensions, target, today, retirement)
+			overview.Fire = domain.EstimateFire(depotPlans, target, today, retirement)
+		}
 	}
 	return overview, nil
 }

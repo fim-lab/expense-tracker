@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     retirement_year INT,
+    -- all income together per month once retired, as an amount of that time
+    target_monthly_income_in_cents BIGINT CHECK (target_monthly_income_in_cents > 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -226,7 +228,8 @@ CREATE TABLE IF NOT EXISTS income_shares (
 
 -- A retirement account whose value the user only learns from time to time:
 -- balance_in_cents is the last known balance, as of balance_date. It moves no
--- money and is not tied to a wallet.
+-- money and is not tied to a wallet. A state pension (type STATE) has no
+-- balance, only the monthly payments of its statement of balance_date.
 CREATE TABLE IF NOT EXISTS pensions (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -236,6 +239,9 @@ CREATE TABLE IF NOT EXISTS pensions (
     monthly_contribution_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (monthly_contribution_in_cents >= 0),
     -- expected annual growth, 500 = 5%
     expected_growth_basis_points INT NOT NULL DEFAULT 0 CHECK (expected_growth_basis_points BETWEEN -5000 AND 5000),
+    type TEXT NOT NULL DEFAULT 'SAVINGS' CHECK (type IN ('SAVINGS', 'STATE')),
+    guaranteed_monthly_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (guaranteed_monthly_in_cents >= 0),
+    projected_monthly_in_cents BIGINT NOT NULL DEFAULT 0 CHECK (projected_monthly_in_cents >= 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 

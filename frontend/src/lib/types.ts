@@ -123,6 +123,8 @@ export interface User {
 	username: string;
 	/** Year the user plans to retire, null when not set. */
 	retirementYear: number | null;
+	/** All income together once retired, as an amount of that time; null when not set. */
+	targetMonthlyIncomeInCents: number | null;
 }
 
 export interface Budget {
@@ -379,10 +381,18 @@ export interface Asset {
 }
 
 /** A retirement account known only by its last reported balance. */
+/** A STATE pension has no balance, only the two monthly amounts of its statement. */
+export type PensionType = 'SAVINGS' | 'STATE';
+
 export interface Pension {
 	id: number;
 	userId: number;
 	name: string;
+	type: PensionType;
+	/** State pension: what is earned so far, per month. 0 for savings. */
+	guaranteedMonthlyInCents: number;
+	/** State pension: what is expected with contributions until retirement. */
+	projectedMonthlyInCents: number;
 	/** Last known balance, as of balanceDate. */
 	balanceInCents: number;
 	/** ISO timestamp pinned to 12:00 UTC. */
@@ -393,7 +403,10 @@ export interface Pension {
 	expectedGrowthBasisPoints: number;
 }
 
-/** A pension with its estimate at retirement; null without a retirement year. */
+/**
+ * A pension with its estimate at retirement; null without a retirement year. A
+ * state pension only has the income.
+ */
 export interface PensionDTO extends Pension {
 	projectedValueInCents: number | null;
 	monthlyIncomeInCents: number | null;
@@ -410,7 +423,22 @@ export interface RetirementDepotDTO {
 	monthlyIncomeInCents: number | null;
 }
 
+/** How close the user is to the target income, and when it is reached. */
+export interface GoalEstimate {
+	/** Share of the target reached today. */
+	percent: number;
+	/** The same at retirement, when paying in until then. */
+	planPercent: number;
+	/** Null when the goal is not reached until retirement. */
+	year: number | null;
+}
+
 export interface PensionOverview {
+	targetMonthlyIncomeInCents: number | null;
+	/** Null without a target income, a future retirement year or any entry. */
+	coast: GoalEstimate | null;
+	/** The depots alone, without waiting for retirement; null like coast. */
+	fire: GoalEstimate | null;
 	pensions: PensionDTO[];
 	depots: RetirementDepotDTO[];
 	retirementYear: number | null;
@@ -419,6 +447,8 @@ export interface PensionOverview {
 	/** The pensions alone; total wealth already counts the depots. */
 	totalBalanceInCents: number;
 	totalDepotValueInCents: number;
+	/** What everything would pay per month as it stands today. */
+	currentMonthlyIncomeInCents: number;
 	totalProjectedValueInCents: number | null;
 	totalMonthlyIncomeInCents: number | null;
 }
