@@ -32,12 +32,13 @@ type Transaction struct {
 	// is then only the user's own part, and DebtShareInCents what the expense
 	// adds to the debt: positive, the other person's part, when the user paid
 	// everything; -AmountInCents when the other person did. It is 0 exactly
-	// when there is no DebtID.
+	// when there is no DebtID. Any split is possible: AmountInCents is 0 when
+	// the user paid something that is entirely the other person's.
 	DebtID           *int `json:"debtId"`
 	DebtShareInCents int  `json:"debtShareInCents"`
 	// FullPriceInCents is what a shared expense cost both together, 0 when
 	// not shared. When the other person paid, it cannot be derived from the
-	// user's part: the halves of an odd amount differ by a cent.
+	// user's part.
 	FullPriceInCents int `json:"fullPriceInCents"`
 }
 
@@ -59,13 +60,13 @@ func (t Transaction) ValidateDebtShare() error {
 		}
 		return nil
 	}
-	if t.Type != Expense || t.DebtShareInCents == 0 {
+	if t.Type != Expense || t.DebtShareInCents == 0 || t.AmountInCents < 0 {
 		return ErrInvalidDebtShare
 	}
 	if t.DebtShareInCents > 0 && t.FullPriceInCents != t.AmountInCents+t.DebtShareInCents {
 		return ErrInvalidDebtShare
 	}
-	if t.DebtShareInCents < 0 && (t.DebtShareInCents != -t.AmountInCents || t.FullPriceInCents <= t.AmountInCents) {
+	if t.DebtShareInCents < 0 && (t.DebtShareInCents != -t.AmountInCents || t.FullPriceInCents < t.AmountInCents) {
 		return ErrInvalidDebtShare
 	}
 	return nil

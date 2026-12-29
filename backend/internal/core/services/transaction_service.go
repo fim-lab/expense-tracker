@@ -42,7 +42,8 @@ func (s *transactionService) CreateTransactions(userID int, ts []domain.Transact
 }
 
 // prepareNew applies the rules every new transaction goes through: it belongs
-// to the user, the wallet and budget are the user's and the amount is positive.
+// to the user, the wallet and budget are the user's and the amount is positive,
+// or 0 for a shared expense that is entirely the other person's.
 func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domain.Transaction, error) {
 	t.UserID = userID
 
@@ -50,7 +51,7 @@ func (s *transactionService) prepareNew(userID int, t domain.Transaction) (domai
 		return domain.Transaction{}, err
 	}
 
-	if t.AmountInCents <= 0 {
+	if t.AmountInCents < 0 || (t.AmountInCents == 0 && t.DebtID == nil) {
 		return domain.Transaction{}, domain.ErrInvalidAmount
 	}
 

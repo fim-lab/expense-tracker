@@ -21,30 +21,46 @@ export function debtTotals(debts: Debt[]): DebtTotals {
 
 /** Signed balance: positive when owed to the user. */
 export function debtNet(debt: Debt): number {
-	return debt.direction === 'OWED_TO_ME' ? debt.amountInCents : -debt.amountInCents;
+	// Not -amountInCents: an even debt would be -0, shown as "-0,00".
+	return debt.direction === 'OWED_TO_ME' ? debt.amountInCents : 0 - debt.amountInCents;
 }
 
-/**
- * Splits a shared expense in half. The odd cent goes to whoever did not pay,
- * or with flipCent to the one who did.
- */
-export function splitShared(
+/** How a shared expense is divided between the user and the other person. */
+export type SplitChoice =
+	/** The odd cent goes to whoever did not pay, or with flipCent to the one who did. */
+	| { kind: 'HALF'; flipCent: boolean }
+	/** Whoever did not pay owes everything. */
+	| { kind: 'ALL' }
+	/** The user's part as typed, null while the field is empty. */
+	| { kind: 'CUSTOM'; ownPartInCents: number | null };
+
+/** The user's own part of a shared expense, null while it is not entered. */
+export function ownPart(
 	fullPriceInCents: number,
 	paidByMe: boolean,
-	flipCent: boolean
-): { amountInCents: number; debtShareInCents: number } {
+	split: SplitChoice
+): number | null {
+	if (split.kind === 'CUSTOM') return split.ownPartInCents;
+	if (split.kind === 'ALL') return paidByMe ? 0 : fullPriceInCents;
 	const half = Math.floor(fullPriceInCents / 2);
-	const centIsMine = paidByMe === flipCent;
-	const mine = centIsMine ? fullPriceInCents - half : half;
-	return { amountInCents: mine, debtShareInCents: paidByMe ? fullPriceInCents - mine : -mine };
+	return paidByMe === split.flipCent ? fullPriceInCents - half : half;
 }
 
-/** Whether a saved shared expense was split with flipCent. */
-export function isCentFlipped(tx: {
-	amountInCents: number;
-	debtShareInCents: number;
-	fullPriceInCents: number;
-}): boolean {
-	const other = tx.fullPriceInCents - tx.amountInCents;
-	return tx.debtShareInCents < 0 ? tx.amountInCents < other : tx.amountInCents > other;
+/** The choice that gives the user this part, so a typed or saved half counts as one. */
+export function splitChoice(
+	ownPartInCents: number | null,
+	fullPriceInCents: number,
+	paidByMe: boolean
+): SplitChoice {
+	const choices: SplitChoice[] = [
+		{ kind: 'HALF', flipCent: false },
+		{ kind: 'HALF', flipCent: true },
+		{ kind: 'ALL' }
+	];
+	return (
+		choices.find((c) => ownPart(fullPriceInCents, paidByMe, c) === ownPartInCents) ?? {
+			kind: 'CUSTOM',
+			ownPartInCents
+		}
+	);
 }

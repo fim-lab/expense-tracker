@@ -340,17 +340,32 @@ const tree = {
 		none: tr('No open debts.', 'Keine offenen Schulden.'),
 		shared: tr('Use for shared expenses', 'Für gemeinsame Ausgaben'),
 		sharedHint: tr(
-			'Adds a checkbox to new expenses that splits them in half and books the other half here.',
-			'Ergänzt neue Ausgaben um ein Kästchen, das sie halbiert und die andere Hälfte hier verbucht.'
+			'Adds a checkbox to new expenses that splits them, in half or as you like, and books what one of you owes the other here.',
+			'Ergänzt neue Ausgaben um ein Kästchen, das sie aufteilt, je zur Hälfte oder nach Wunsch, und hier verbucht, was einer dem anderen schuldet.'
 		),
 		sharedAccountHint: tr(
 			'Settling up and changes made here move money on this account. Shared expenses use the account they were paid from.',
 			'Ausgleich und Änderungen hier bewegen Geld auf diesem Konto. Gemeinsame Ausgaben nutzen das Konto, von dem sie bezahlt wurden.'
 		),
 		settleUpTitle: tr('Settle up', 'Ausgleichen'),
-		settleUpConfirm: tr(
-			(name: string) => `Settle up "${name}"? The balance goes to 0.`,
-			(name) => `„${name}“ ausgleichen? Der Saldo wird auf 0 gesetzt.`
+		settleUpName: tr(
+			(name: string) => `Settle up "${name}"`,
+			(name) => `„${name}“ ausgleichen`
+		),
+		whoPaid: tr('Who paid', 'Wer hat gezahlt'),
+		iPaid: tr('I paid', 'Ich habe gezahlt'),
+		iReceived: tr('I received', 'Ich habe bekommen'),
+		goesInto: tr(
+			(amount: string, wallet: string) => `${amount} goes into ${wallet}.`,
+			(amount, wallet) => `${amount} gehen auf ${wallet} ein.`
+		),
+		addedAmount: tr(
+			(amount: string, name: string) => `Added ${amount} to "${name}".`,
+			(amount, name) => `${amount} zu „${name}“ hinzugefügt.`
+		),
+		settledAmount: tr(
+			(amount: string, name: string) => `Settled ${amount} of "${name}".`,
+			(amount, name) => `${amount} von „${name}“ beglichen.`
 		),
 		settledUp: tr('Already settled up', 'Bereits ausgeglichen'),
 		paidFrom: tr('Paid from account', 'Bezahlt von Konto'),
@@ -693,9 +708,23 @@ const tree = {
 		paidBy: tr('Paid by', 'Bezahlt von'),
 		paidByMe: tr('me', 'mir'),
 		paidByPartner: tr('partner', 'Partner'),
-		yourShare: tr(
-			(amount: string) => `Your share ${amount}`,
-			(amount) => `Dein Anteil ${amount}`
+		myPart: tr('My part', 'Mein Anteil'),
+		partnerPart: tr(
+			(amount: string) => `Partner's part ${amount}`,
+			(amount) => `Anteil Partner ${amount}`
+		),
+		percent: tr(
+			(n: number) => `${n}%`,
+			(n) => `${n} %`
+		),
+		splitHalf: tr('Split in half', 'Je zur Hälfte'),
+		splitAllPartner: tr(
+			'All for my partner, who owes me the full amount',
+			'Alles für den Partner, der mir den vollen Betrag schuldet'
+		),
+		splitAllMe: tr(
+			'All for me, I owe my partner the full amount',
+			'Alles für mich, ich schulde dem Partner den vollen Betrag'
 		),
 		owedToYou: tr(
 			(amount: string) => `you're owed ${amount}`,
@@ -708,9 +737,21 @@ const tree = {
 		even: tr('even', 'ausgeglichen'),
 		centToMe: tr('Move the extra cent to me', 'Den übrigen Cent mir zuteilen'),
 		centToPartner: tr('Move the extra cent to my partner', 'Den übrigen Cent dem Partner zuteilen'),
-		sharedTooSmall: tr(
-			'This amount is too small to split.',
-			'Dieser Betrag ist zu klein zum Teilen.'
+		partOutOfRange: tr(
+			'Your part has to be between 0 and the full amount.',
+			'Dein Anteil muss zwischen 0 und dem vollen Betrag liegen.'
+		),
+		partAllMine: tr(
+			'You paid and it is all yours, so nothing is shared. Untick "Shared" to save it.',
+			'Du hast bezahlt und alles ist für dich, also gibt es nichts zu teilen. Entferne das Häkchen bei „Gemeinsam“, um zu speichern.'
+		),
+		partNoneMine: tr(
+			'Your partner paid and none of it is yours, so there is nothing to record.',
+			'Dein Partner hat bezahlt und nichts davon ist für dich, also gibt es nichts zu buchen.'
+		),
+		forPartner: tr(
+			(amount: string) => `${amount} for partner`,
+			(amount) => `${amount} für Partner`
 		),
 		ofTotal: tr(
 			(amount: string) => `of ${amount}`,

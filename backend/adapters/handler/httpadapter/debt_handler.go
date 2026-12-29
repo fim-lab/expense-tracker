@@ -132,7 +132,7 @@ func (h *DebtHandler) DeleteDebt(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// SettleDebt brings the shared debt to 0 and keeps it.
+// SettleDebt books an amount the user paid or received on the shared debt.
 func (h *DebtHandler) SettleDebt(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(w, r)
 	if !ok {
@@ -142,7 +142,15 @@ func (h *DebtHandler) SettleDebt(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	settled, err := h.service.SettleDebt(userID, id)
+	var body struct {
+		AmountInCents int  `json:"amountInCents"`
+		PaidByMe      bool `json:"paidByMe"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	settled, err := h.service.SettleDebt(userID, id, body.AmountInCents, body.PaidByMe)
 	if err != nil {
 		log.Printf("Error settling debt %d for user %d: %v", id, userID, err)
 		writeDebtError(w, err, "Could not settle debt")

@@ -77,6 +77,24 @@ func (d Debt) withNet(net int) Debt {
 	return d
 }
 
+// WithPayment returns the debt after money changed hands between the user and
+// the other person: what the user paid counts in the user's favor, what the
+// user received against it. This settles the balance, or raises it when paid in
+// the other direction; paying more than the balance leaves the difference owed
+// the other way. The due date was for the old balance and goes once nothing of
+// it is left.
+func (d Debt) WithPayment(amountInCents int, paidByMe bool) Debt {
+	if !paidByMe {
+		amountInCents = -amountInCents
+	}
+	before := d.NetInCents()
+	after := before + amountInCents
+	if after == 0 || (before > 0) != (after > 0) {
+		d.DueDate = nil
+	}
+	return d.withNet(after)
+}
+
 // OwnPart is what a repository stores: the debt without its linked shares.
 func (d Debt) OwnPart() Debt {
 	own := d.withNet(d.NetInCents() - d.LinkedInCents)
