@@ -5,6 +5,7 @@
 	import TagChip from '$lib/components/TagChip.svelte';
 	import { budgetKey, goalKey, parseTargetKey, targetKey, type TargetKey } from '$lib/goals';
 	import { debtNet, ownPart, splitChoice, type SplitChoice } from '$lib/debts';
+	import { balanceLabel } from '$lib/balanceLabel';
 	import { formatCurrency } from '$lib/utils';
 	import type { Budget, Debt, Goal, Tag, Transaction, TransactionType, Wallet } from '$lib/types';
 
@@ -95,12 +96,6 @@
 	function setMine(euros: number | null | undefined) {
 		const cents = euros === null || euros === undefined ? null : Math.round(euros * 100);
 		split = splitChoice(cents, fullPrice, paidByMe);
-	}
-
-	function balanceLabel(net: number): string {
-		if (net === 0) return t().transactions.even;
-		const text = formatCurrency(Math.abs(net));
-		return net > 0 ? t().transactions.owedToYou(text) : t().transactions.youOwe(text);
 	}
 
 	function localToday(): string {

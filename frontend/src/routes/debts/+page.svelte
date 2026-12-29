@@ -11,6 +11,7 @@
 	import CheckIcon from '$lib/components/icons/CheckIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import DebtDialog from '$lib/components/DebtDialog.svelte';
+	import SettleDialog from '$lib/components/SettleDialog.svelte';
 	import { debtNet, debtTotals } from '$lib/debts';
 	import { formatCurrency } from '$lib/utils';
 	import { formatDay as formatDate, localToday } from '$lib/recurrence';
@@ -31,6 +32,9 @@
 	// One dialog for adding and editing: editedDebt is null when adding.
 	let dialogOpen = $state(false);
 	let editedDebt: Debt | null = $state(null);
+
+	let settleOpen = $state(false);
+	let settlingDebt: Debt | null = $state(null);
 
 	const today = localToday();
 
@@ -55,24 +59,31 @@
 		return debt.linkedCount > 0 || (debt.isShared && debt.amountInCents > 0);
 	}
 
-	async function settleDebt(debt: Debt) {
+	function openSettle(debt: Debt) {
+		message = '';
+		errorMessage = '';
+		settlingDebt = debt;
+		settleOpen = true;
+	}
+
+	async function handleSettled(debt: Debt, amountInCents: number) {
+		await invalidateAll();
+		message = t().debts.settledAmount(formatCurrency(amountInCents), debt.description);
+	}
+
+	async function settleAndRemove(debt: Debt) {
 		const amount = formatCurrency(debt.amountInCents);
 		const effect =
 			debt.direction === 'OWED_TO_ME'
 				? t().debts.goesBack(amount, walletName(debt))
 				: t().debts.takenOut(amount, walletName(debt));
-		const stays = staysOpen(debt);
-		const question = stays
-			? t().debts.settleUpConfirm(debt.description)
-			: t().debts.settleConfirm(debt.description);
+		const question = t().debts.settleConfirm(debt.description);
 		if (!confirm(debt.amountInCents > 0 ? `${question} ${effect}` : question)) return;
 		busy.add(debt.id);
 		message = '';
 		errorMessage = '';
 		try {
-			const res = stays
-				? await fetch(`/api/debts/${debt.id}/settle`, { method: 'POST' })
-				: await fetch(`/api/debts/${debt.id}`, { method: 'DELETE' });
+			const res = await fetch(`/api/debts/${debt.id}`, { method: 'DELETE' });
 			if (!res.ok) {
 				errorMessage = t().debts.settleFailed(debt.description, await res.text());
 				return;
@@ -213,7 +224,7 @@
 											title={debt.amountInCents === 0
 												? t().debts.settledUp
 												: t().debts.settleUpTitle}
-											onclick={() => settleDebt(debt)}
+											onclick={() => openSettle(debt)}
 										>
 											<CheckIcon />
 										</button>
@@ -224,7 +235,7 @@
 											disabled={busy.has(debt.id)}
 											aria-label={t().debts.settleItem(debt.description)}
 											title={t().debts.settleTitle}
-											onclick={() => settleDebt(debt)}
+											onclick={() => settleAndRemove(debt)}
 										>
 											<DeleteIcon />
 										</button>
@@ -242,6 +253,12 @@
 </article>
 
 <DebtDialog bind:open={dialogOpen} debt={editedDebt} wallets={data.wallets} onsaved={handleSaved} />
+<SettleDialog
+	bind:open={settleOpen}
+	debt={settlingDebt}
+	walletName={settlingDebt ? walletName(settlingDebt) : ''}
+	onsettled={handleSettled}
+/>
 
 <style>
 	.positive {

@@ -21,7 +21,8 @@ export function debtTotals(debts: Debt[]): DebtTotals {
 
 /** Signed balance: positive when owed to the user. */
 export function debtNet(debt: Debt): number {
-	return debt.direction === 'OWED_TO_ME' ? debt.amountInCents : -debt.amountInCents;
+	// Not -amountInCents: an even debt would be -0, shown as "-0,00".
+	return debt.direction === 'OWED_TO_ME' ? debt.amountInCents : 0 - debt.amountInCents;
 }
 
 /** How a shared expense is divided between the user and the other person. */

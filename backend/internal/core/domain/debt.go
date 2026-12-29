@@ -77,6 +77,19 @@ func (d Debt) withNet(net int) Debt {
 	return d
 }
 
+// Settled returns the debt after the amount was paid towards its balance. Paying
+// more than the balance leaves the difference owed the other way. The due date
+// was for the old balance and goes once nothing of it is left.
+func (d Debt) Settled(amountInCents int) Debt {
+	if amountInCents >= d.AmountInCents {
+		d.DueDate = nil
+	}
+	if d.Direction == DebtOwedByMe {
+		return d.withNet(d.NetInCents() + amountInCents)
+	}
+	return d.withNet(d.NetInCents() - amountInCents)
+}
+
 // OwnPart is what a repository stores: the debt without its linked shares.
 func (d Debt) OwnPart() Debt {
 	own := d.withNet(d.NetInCents() - d.LinkedInCents)

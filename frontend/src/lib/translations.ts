@@ -348,9 +348,15 @@ const tree = {
 			'Ausgleich und Änderungen hier bewegen Geld auf diesem Konto. Gemeinsame Ausgaben nutzen das Konto, von dem sie bezahlt wurden.'
 		),
 		settleUpTitle: tr('Settle up', 'Ausgleichen'),
-		settleUpConfirm: tr(
-			(name: string) => `Settle up "${name}"? The balance goes to 0.`,
-			(name) => `„${name}“ ausgleichen? Der Saldo wird auf 0 gesetzt.`
+		settleUpName: tr(
+			(name: string) => `Settle up "${name}"`,
+			(name) => `„${name}“ ausgleichen`
+		),
+		amountReceived: tr('How much did you get back? (€)', 'Wie viel hast du zurückbekommen? (€)'),
+		amountPaidBack: tr('How much did you pay back? (€)', 'Wie viel hast du zurückgezahlt? (€)'),
+		settledAmount: tr(
+			(amount: string, name: string) => `Settled ${amount} of "${name}".`,
+			(amount, name) => `${amount} von „${name}“ beglichen.`
 		),
 		settledUp: tr('Already settled up', 'Bereits ausgeglichen'),
 		paidFrom: tr('Paid from account', 'Bezahlt von Konto'),

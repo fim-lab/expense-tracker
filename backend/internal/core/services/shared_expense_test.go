@@ -183,7 +183,7 @@ func TestSharedExpenses(t *testing.T) {
 	t.Run("settling up pays the balance and keeps debt and expenses", func(t *testing.T) {
 		f := newSharedFixture(t)
 		tx := f.mustBook(t, f.expense(2000, 2000))
-		settled, err := f.svc.SettleDebt(f.userID, f.debt.ID)
+		settled, err := f.svc.SettleDebt(f.userID, f.debt.ID, 6500)
 		if err != nil || settled.AmountInCents != 0 {
 			t.Fatalf("expected a settled debt, got %+v (%v)", settled, err)
 		}
@@ -226,18 +226,67 @@ func TestSharedExpenses(t *testing.T) {
 		}
 	})
 
+	t.Run("settling a part leaves the rest open, and more than all turns the debt around", func(t *testing.T) {
+		f := newSharedFixture(t)
+		due := time.Date(2027, 1, 31, 12, 0, 0, 0, time.UTC)
+		d, _ := f.svc.GetDebt(f.userID, f.debt.ID)
+		d.DueDate = &due
+		if _, err := f.svc.UpdateDebt(f.userID, d); err != nil {
+			t.Fatalf("UpdateDebt failed: %v", err)
+		}
+		f.mustBook(t, f.expense(2000, 2000))
+
+		settle := func(amount int) domain.Debt {
+			t.Helper()
+			settled, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount)
+			if err != nil {
+				t.Fatalf("SettleDebt(%d) failed: %v", amount, err)
+			}
+			return settled
+		}
+		if got := settle(5000); got.DueDate == nil {
+			t.Error("expected the due date to stay while something is open")
+		}
+		f.check(t, -4000, 500, -2000, 1500)
+		if got := settle(2000); got.DueDate != nil {
+			t.Error("expected the due date to be gone")
+		}
+		f.check(t, -4000, 2500, -2000, -500)
+		// Now the user owes, so paying takes money out.
+		settle(200)
+		f.check(t, -4000, 2300, -2000, -300)
+		settle(300)
+		f.check(t, -4000, 2000, -2000, 0)
+
+		for _, amount := range []int{100, 0, -100} {
+			if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount); err != domain.ErrInvalidAmount {
+				t.Errorf("settling %d of an even debt: expected ErrInvalidAmount, got %v", amount, err)
+			}
+		}
+	})
+
+	t.Run("zero or less cannot be settled", func(t *testing.T) {
+		f := newSharedFixture(t)
+		for _, amount := range []int{0, -100} {
+			if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount); err != domain.ErrInvalidAmount {
+				t.Errorf("settling %d: expected ErrInvalidAmount, got %v", amount, err)
+			}
+		}
+		f.check(t, 0, -4500, 0, 4500)
+	})
+
 	t.Run("only one shared debt, and only it can be settled up", func(t *testing.T) {
 		f := newSharedFixture(t)
 		other := domain.Debt{Description: "Tom", WalletID: f.walletA, AmountInCents: 100, Direction: domain.DebtOwedToMe}
 		plain := f.mustCreate(t, other)
-		if _, err := f.svc.SettleDebt(f.userID, plain.ID); err != domain.ErrDebtNotShared {
+		if _, err := f.svc.SettleDebt(f.userID, plain.ID, 100); err != domain.ErrDebtNotShared {
 			t.Errorf("expected ErrDebtNotShared, got %v", err)
 		}
 		plain.IsShared = true
 		if _, err := f.svc.UpdateDebt(f.userID, plain); err != domain.ErrSharedDebtExists {
 			t.Errorf("expected ErrSharedDebtExists, got %v", err)
 		}
-		if _, err := f.svc.SettleDebt(2, f.debt.ID); err != domain.ErrDebtNotFound {
+		if _, err := f.svc.SettleDebt(2, f.debt.ID, 100); err != domain.ErrDebtNotFound {
 			t.Errorf("expected another user's settle to fail, got %v", err)
 		}
 	})
