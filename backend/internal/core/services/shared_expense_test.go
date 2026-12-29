@@ -183,7 +183,7 @@ func TestSharedExpenses(t *testing.T) {
 	t.Run("settling up pays the balance and keeps debt and expenses", func(t *testing.T) {
 		f := newSharedFixture(t)
 		tx := f.mustBook(t, f.expense(2000, 2000))
-		settled, err := f.svc.SettleDebt(f.userID, f.debt.ID, 6500)
+		settled, err := f.svc.SettleDebt(f.userID, f.debt.ID, 6500, false)
 		if err != nil || settled.AmountInCents != 0 {
 			t.Fatalf("expected a settled debt, got %+v (%v)", settled, err)
 		}
@@ -236,39 +236,64 @@ func TestSharedExpenses(t *testing.T) {
 		}
 		f.mustBook(t, f.expense(2000, 2000))
 
-		settle := func(amount int) domain.Debt {
+		settle := func(amount int, paidByMe bool) domain.Debt {
 			t.Helper()
-			settled, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount)
+			settled, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount, paidByMe)
 			if err != nil {
 				t.Fatalf("SettleDebt(%d) failed: %v", amount, err)
 			}
 			return settled
 		}
-		if got := settle(5000); got.DueDate == nil {
+		if got := settle(5000, false); got.DueDate == nil {
 			t.Error("expected the due date to stay while something is open")
 		}
 		f.check(t, -4000, 500, -2000, 1500)
-		if got := settle(2000); got.DueDate != nil {
+		if got := settle(2000, false); got.DueDate != nil {
 			t.Error("expected the due date to be gone")
 		}
 		f.check(t, -4000, 2500, -2000, -500)
 		// Now the user owes, so paying takes money out.
-		settle(200)
+		settle(200, true)
 		f.check(t, -4000, 2300, -2000, -300)
-		settle(300)
+		settle(300, true)
 		f.check(t, -4000, 2000, -2000, 0)
+	})
 
-		for _, amount := range []int{100, 0, -100} {
-			if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount); err != domain.ErrInvalidAmount {
-				t.Errorf("settling %d of an even debt: expected ErrInvalidAmount, got %v", amount, err)
-			}
+	t.Run("money paid in the other direction raises the balance", func(t *testing.T) {
+		f := newSharedFixture(t)
+		due := time.Date(2027, 1, 31, 12, 0, 0, 0, time.UTC)
+		d, _ := f.svc.GetDebt(f.userID, f.debt.ID)
+		d.DueDate = &due
+		if _, err := f.svc.UpdateDebt(f.userID, d); err != nil {
+			t.Fatalf("UpdateDebt failed: %v", err)
 		}
+		pay := func(amount int, paidByMe bool) domain.Debt {
+			t.Helper()
+			got, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount, paidByMe)
+			if err != nil {
+				t.Fatalf("SettleDebt(%d, %v) failed: %v", amount, paidByMe, err)
+			}
+			return got
+		}
+		// Owed 45.00 and lending 10.00 more.
+		if got := pay(1000, true); got.DueDate == nil {
+			t.Error("expected the due date to stay when the balance grows")
+		}
+		f.check(t, 0, -5500, 0, 5500)
+		// Owing 5.00 after this, and borrowing 30.00 more.
+		pay(6000, false)
+		f.check(t, 0, 500, 0, -500)
+		pay(3000, false)
+		f.check(t, 0, 3500, 0, -3500)
+		// Paying back more than is owed.
+		pay(5000, true)
+		f.check(t, 0, -1500, 0, 1500)
 	})
 
 	t.Run("zero or less cannot be settled", func(t *testing.T) {
 		f := newSharedFixture(t)
 		for _, amount := range []int{0, -100} {
-			if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount); err != domain.ErrInvalidAmount {
+			if _, err := f.svc.SettleDebt(f.userID, f.debt.ID, amount, false); err != domain.ErrInvalidAmount {
 				t.Errorf("settling %d: expected ErrInvalidAmount, got %v", amount, err)
 			}
 		}
@@ -279,14 +304,14 @@ func TestSharedExpenses(t *testing.T) {
 		f := newSharedFixture(t)
 		other := domain.Debt{Description: "Tom", WalletID: f.walletA, AmountInCents: 100, Direction: domain.DebtOwedToMe}
 		plain := f.mustCreate(t, other)
-		if _, err := f.svc.SettleDebt(f.userID, plain.ID, 100); err != domain.ErrDebtNotShared {
+		if _, err := f.svc.SettleDebt(f.userID, plain.ID, 100, false); err != domain.ErrDebtNotShared {
 			t.Errorf("expected ErrDebtNotShared, got %v", err)
 		}
 		plain.IsShared = true
 		if _, err := f.svc.UpdateDebt(f.userID, plain); err != domain.ErrSharedDebtExists {
 			t.Errorf("expected ErrSharedDebtExists, got %v", err)
 		}
-		if _, err := f.svc.SettleDebt(2, f.debt.ID, 100); err != domain.ErrDebtNotFound {
+		if _, err := f.svc.SettleDebt(2, f.debt.ID, 100, false); err != domain.ErrDebtNotFound {
 			t.Errorf("expected another user's settle to fail, got %v", err)
 		}
 	})

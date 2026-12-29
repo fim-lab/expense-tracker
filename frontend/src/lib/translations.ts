@@ -352,8 +352,17 @@ const tree = {
 			(name: string) => `Settle up "${name}"`,
 			(name) => `„${name}“ ausgleichen`
 		),
-		amountReceived: tr('How much did you get back? (€)', 'Wie viel hast du zurückbekommen? (€)'),
-		amountPaidBack: tr('How much did you pay back? (€)', 'Wie viel hast du zurückgezahlt? (€)'),
+		whoPaid: tr('Who paid', 'Wer hat gezahlt'),
+		iPaid: tr('I paid', 'Ich habe gezahlt'),
+		iReceived: tr('I received', 'Ich habe bekommen'),
+		goesInto: tr(
+			(amount: string, wallet: string) => `${amount} goes into ${wallet}.`,
+			(amount, wallet) => `${amount} gehen auf ${wallet} ein.`
+		),
+		addedAmount: tr(
+			(amount: string, name: string) => `Added ${amount} to "${name}".`,
+			(amount, name) => `${amount} zu „${name}“ hinzugefügt.`
+		),
 		settledAmount: tr(
 			(amount: string, name: string) => `Settled ${amount} of "${name}".`,
 			(amount, name) => `${amount} von „${name}“ beglichen.`

@@ -74,7 +74,7 @@ func (s *debtService) DeleteDebt(userID int, id int) error {
 	return s.debtRepo.DeleteDebt(id)
 }
 
-func (s *debtService) SettleDebt(userID int, id int, amountInCents int) (domain.Debt, error) {
+func (s *debtService) SettleDebt(userID int, id int, amountInCents int, paidByMe bool) (domain.Debt, error) {
 	d, err := s.findOwned(userID, id)
 	if err != nil {
 		return domain.Debt{}, err
@@ -82,11 +82,10 @@ func (s *debtService) SettleDebt(userID int, id int, amountInCents int) (domain.
 	if !d.IsShared && d.LinkedCount == 0 {
 		return domain.Debt{}, domain.ErrDebtNotShared
 	}
-	// An even balance has no direction in which something could be paid.
-	if amountInCents <= 0 || d.AmountInCents == 0 {
+	if amountInCents <= 0 {
 		return domain.Debt{}, domain.ErrInvalidAmount
 	}
-	d = d.Settled(amountInCents)
+	d = d.WithPayment(amountInCents, paidByMe)
 	if err := s.debtRepo.UpdateDebt(d); err != nil {
 		return domain.Debt{}, err
 	}

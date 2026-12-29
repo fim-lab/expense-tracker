@@ -13,8 +13,9 @@
 		debt: Debt | null;
 		/** The account the money moves on. */
 		walletName: string;
-		/** Called after the amount was settled, before the dialog closes. */
-		onsettled: (debt: Debt, amountInCents: number) => Promise<void> | void;
+		/** Called after the amount was booked, before the dialog closes; raised
+		 * tells that it was added to the balance instead of settling it. */
+		onsettled: (debt: Debt, amountInCents: number, raised: boolean) => Promise<void> | void;
 	}
 
 	let { open = $bindable(), debt, walletName, onsettled }: Props = $props();
@@ -22,29 +23,38 @@
 	let dialog: HTMLDialogElement | undefined = $state();
 	let amountInput: HTMLInputElement | undefined = $state();
 
+	let paidBy = $state<'ME' | 'PARTNER'>('PARTNER');
 	let amount: number | null = $state(null);
 	let errorMessage = $state('');
 	let saving = $state(false);
 
 	const amountInCents = $derived(Math.round((amount ?? 0) * 100));
-	const owedToMe = $derived(debt?.direction === 'OWED_TO_ME');
+	const paidByMe = $derived(paidBy === 'ME');
+	/** Whoever is owed the balance pays: more is lent instead of settled. */
+	const raises = $derived(paidByMe === (debt?.direction === 'OWED_TO_ME'));
 	const before = $derived(debt ? debtNet(debt) : 0);
-	const after = $derived(owedToMe ? before - amountInCents : before + amountInCents);
+	const after = $derived(paidByMe ? before + amountInCents : before - amountInCents);
+
+	/** The whole balance when settling; new money has no default. */
+	function presetAmount() {
+		amount = debt && !raises ? debt.amountInCents / 100 : null;
+		// Selected, so another amount can be typed right away.
+		tick().then(() => {
+			amountInput?.focus();
+			amountInput?.select();
+		});
+	}
 
 	$effect(() => {
 		if (!dialog) return;
 		if (open && !dialog.open) {
 			untrack(() => {
-				amount = debt ? debt.amountInCents / 100 : null;
+				paidBy = debt?.direction === 'OWED_BY_ME' ? 'ME' : 'PARTNER';
+				presetAmount();
 				errorMessage = '';
 				saving = false;
 			});
 			dialog.showModal();
-			// Selected, so another amount can be typed right away.
-			tick().then(() => {
-				amountInput?.focus();
-				amountInput?.select();
-			});
 		} else if (!open && dialog.open) {
 			dialog.close();
 		}
@@ -68,13 +78,13 @@
 			const res = await fetch(`/api/debts/${debt.id}/settle`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ amountInCents })
+				body: JSON.stringify({ amountInCents, paidByMe })
 			});
 			if (!res.ok) {
 				errorMessage = t().debts.settleFailed(debt.description, await res.text());
 				return;
 			}
-			await onsettled(debt, amountInCents);
+			await onsettled(debt, amountInCents, raises);
 			close();
 		} finally {
 			saving = false;
@@ -90,8 +100,31 @@
 		</header>
 
 		<form id="settle-form" onsubmit={handleSubmit}>
+			<fieldset class="paid-by">
+				<legend class="visually-hidden">{t().debts.whoPaid}</legend>
+				<label>
+					<input
+						type="radio"
+						name="settle-paid-by"
+						bind:group={paidBy}
+						value="ME"
+						onchange={presetAmount}
+					/>
+					{t().debts.iPaid}
+				</label>
+				<label>
+					<input
+						type="radio"
+						name="settle-paid-by"
+						bind:group={paidBy}
+						value="PARTNER"
+						onchange={presetAmount}
+					/>
+					{t().debts.iReceived}
+				</label>
+			</fieldset>
 			<label>
-				{owedToMe ? t().debts.amountReceived : t().debts.amountPaidBack}
+				{t().common.amountEur}
 				<input
 					type="number"
 					bind:this={amountInput}
@@ -103,9 +136,9 @@
 			</label>
 			{#if amountInCents > 0}
 				<p class="preview">
-					{owedToMe
-						? t().debts.goesBack(formatCurrency(amountInCents), walletName)
-						: t().debts.takenOut(formatCurrency(amountInCents), walletName)}
+					{paidByMe
+						? t().debts.takenOut(formatCurrency(amountInCents), walletName)
+						: t().debts.goesInto(formatCurrency(amountInCents), walletName)}
 					<br />
 					{balanceLabel(before)} → {balanceLabel(after)}
 				</p>
@@ -121,13 +154,32 @@
 				>{t().common.cancel}</button
 			>
 			<button type="submit" form="settle-form" disabled={saving} aria-busy={saving}
-				>{t().debts.settleUpTitle}</button
+				>{raises ? t().common.save : t().debts.settleUpTitle}</button
 			>
 		</footer>
 	</article>
 </dialog>
 
 <style>
+	.paid-by {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.5rem;
+	}
+
+	.paid-by label {
+		margin: 0;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+
 	.preview {
 		margin-bottom: 0;
 		color: var(--pico-muted-color);

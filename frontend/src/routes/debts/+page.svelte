@@ -66,9 +66,12 @@
 		settleOpen = true;
 	}
 
-	async function handleSettled(debt: Debt, amountInCents: number) {
+	async function handleSettled(debt: Debt, amountInCents: number, raised: boolean) {
 		await invalidateAll();
-		message = t().debts.settledAmount(formatCurrency(amountInCents), debt.description);
+		const amount = formatCurrency(amountInCents);
+		message = raised
+			? t().debts.addedAmount(amount, debt.description)
+			: t().debts.settledAmount(amount, debt.description);
 	}
 
 	async function settleAndRemove(debt: Debt) {

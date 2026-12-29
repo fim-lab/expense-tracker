@@ -153,9 +153,10 @@ type DebtService interface {
 	// DeleteDebt settles the debt: its amount goes back to, or out of, its
 	// wallet. A debt with linked shared expenses cannot be deleted.
 	DeleteDebt(userID int, id int) error
-	// SettleDebt pays an amount towards the shared debt, which goes back to,
-	// or out of, its wallet. The debt stays, with what is left of its balance.
-	SettleDebt(userID int, id int, amountInCents int) (domain.Debt, error)
+	// SettleDebt books money that changed hands on the shared debt: out of its
+	// wallet when the user paid it, into it when the user received it. The
+	// debt stays, with its new balance.
+	SettleDebt(userID int, id int, amountInCents int, paidByMe bool) (domain.Debt, error)
 }
 
 type PensionService interface {
