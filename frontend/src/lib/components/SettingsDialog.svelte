@@ -4,7 +4,12 @@
 	import { resolve } from '$app/paths';
 	import type { User } from '$lib/types';
 	import { LANGUAGES, type LanguageCode } from '$lib/language';
-	import { INFLATION_BASIS_POINTS, todaysValueInCents } from '$lib/retirement';
+	import {
+		INFLATION_BASIS_POINTS,
+		readRetirementGoals,
+		saveRetirementGoals,
+		todaysValueInCents
+	} from '$lib/retirement';
 	import { formatEuros, formatPercent } from '$lib/utils';
 	import { language as currentLanguage, setLanguage, t } from '$lib/i18n.svelte';
 
@@ -65,6 +70,8 @@
 			? todaysValueInCents(Number(targetIncome) * 100, Number(retirementYear))
 			: null
 	);
+	let showCoast = $state(false);
+	let showFire = $state(false);
 	let language = $state<LanguageCode>('en');
 	let loading = $state(false);
 	let saving = $state(false);
@@ -79,6 +86,9 @@
 		savedRetirementYear = null;
 		targetIncome = null;
 		savedTargetInCents = null;
+		const goals = readRetirementGoals();
+		showCoast = goals.includes('coast');
+		showFire = goals.includes('fire');
 		language = currentLanguage();
 		errorMessage = '';
 		saving = false;
@@ -155,6 +165,10 @@
 					return;
 				}
 			}
+			saveRetirementGoals([
+				...(showCoast ? (['coast'] as const) : []),
+				...(showFire ? (['fire'] as const) : [])
+			]);
 			setLanguage(language);
 			await invalidateAll();
 			close();
@@ -231,6 +245,18 @@
 					>
 				</label>
 			</div>
+			<fieldset class="goals">
+				<legend>{t().settings.goals}</legend>
+				<label>
+					<input type="checkbox" bind:checked={showCoast} />
+					{t().coast.title} <small>{t().settings.coastHint}</small>
+				</label>
+				<label>
+					<input type="checkbox" bind:checked={showFire} />
+					{t().fire.title} <small>{t().settings.fireHint}</small>
+				</label>
+				<small>{t().settings.goalsHint}</small>
+			</fieldset>
 			<div class="grid">
 				<label>
 					{t().settings.language}
@@ -328,6 +354,12 @@
 
 	small {
 		color: var(--pico-muted-color);
+	}
+
+	/* Pico pulls a small after a checkbox up, as if it were under a field. */
+	.goals small {
+		display: inline;
+		margin: 0;
 	}
 
 	.import {

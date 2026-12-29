@@ -148,6 +148,10 @@ const tree = {
 			'The target income must be greater than zero.',
 			'Das gewünschte Einkommen muss größer als null sein.'
 		),
+		goals: tr('Goals on the pensions page', 'Ziele auf der Seite Altersvorsorge'),
+		coastHint: tr('stop paying in', 'nichts mehr einzahlen'),
+		fireHint: tr('live off your depots', 'von den Depots leben'),
+		goalsHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
 		language: tr('Language', 'Sprache'),
 		languageHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
 		loadFailed: tr(
@@ -550,8 +554,19 @@ const tree = {
 			(percent, year) => `Ziel nicht erreicht, ${percent} % bis ${year}`
 		),
 		setTarget: tr(
-			'Set a target monthly income in the settings (gear icon) to see when you could stop paying in.',
-			'Lege in den Einstellungen (Zahnrad) ein gewünschtes Monatseinkommen fest, um zu sehen, ab wann du nichts mehr einzahlen müsstest.'
+			'Set a target monthly income in the settings (gear icon) to see when you reach your goal.',
+			'Lege in den Einstellungen (Zahnrad) ein gewünschtes Monatseinkommen fest, um zu sehen, wann du dein Ziel erreichst.'
+		)
+	},
+
+	fire: {
+		title: tr('FIRE', 'FIRE'),
+		reachedNote: tr('you could live off your depots', 'du könntest von deinen Depots leben'),
+		explanation: tr(
+			(withdrawal: string) =>
+				`The share of your target income your depots would pay right away, at ${withdrawal} a year and without waiting for retirement. Only depots marked "Count towards retirement" count: the state pension and other pensions do not pay out before retirement. The year assumes you keep paying in as planned. Not included: inflation, taxes and health insurance.`,
+			(withdrawal) =>
+				`Der Anteil deines Wunscheinkommens, den deine Depots sofort bringen würden, bei ${withdrawal} Entnahme pro Jahr und ohne bis zur Rente zu warten. Es zählen nur Depots mit dem Häkchen „Zur Altersvorsorge zählen“: Die gesetzliche Rente und andere Vorsorge zahlen vor der Rente nichts aus. Das Jahr setzt voraus, dass du wie geplant weiter einzahlst. Nicht enthalten: Inflation, Steuern und Krankenversicherung.`
 		)
 	},
 

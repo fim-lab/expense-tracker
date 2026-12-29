@@ -11,28 +11,25 @@ type GrowthPlan struct {
 	GrowthBasisPoints          int
 }
 
-// CoastEstimate answers from when on the user could stop paying in and still
-// reach the target income at retirement ("coast FIRE").
-type CoastEstimate struct {
-	// CoastPercent is the share of the target reached when nothing is paid in
-	// from today on, PlanPercent when everything is paid in until retirement.
-	// Both are rounded down, so 100 means reached.
-	CoastPercent int `json:"coastPercent"`
-	PlanPercent  int `json:"planPercent"`
-	// CoastYear is the first year in which paying in can stop; nil when the
-	// target is not even reached by paying in until retirement.
-	CoastYear *int `json:"coastYear"`
+// GoalEstimate tells how close the user is to a target income, and when it is
+// reached.
+type GoalEstimate struct {
+	// Percent is the share of the target reached today, PlanPercent the share
+	// reached at retirement when everything is paid in until then. Both are
+	// rounded down, so 100 means reached.
+	Percent     int `json:"percent"`
+	PlanPercent int `json:"planPercent"`
+	// Year is the first year in which the goal is reached; nil when it is not
+	// reached until retirement.
+	Year *int `json:"year"`
 }
 
-// EstimateCoast works out the coast estimate for a target income. All
-// amounts are taken as they are, without inflation. It is nil when the
-// retirement is not in the future.
-func EstimateCoast(savings []GrowthPlan, statePensions []Pension, target int, today, retirement time.Time) *CoastEstimate {
-	if target <= 0 || !retirement.After(today) {
-		return nil
-	}
-
-	incomeWhenStopping := func(stop time.Time) int {
+// EstimateCoast answers from when on the user could stop paying in and still
+// reach the target income at retirement ("coast FIRE"). All amounts are taken
+// as they are, without inflation. It is nil when the retirement is not in the
+// future.
+func EstimateCoast(savings []GrowthPlan, statePensions []Pension, target int, today, retirement time.Time) *GoalEstimate {
+	return estimateGoal(target, today, retirement, func(stop time.Time) int {
 		value, income := 0, 0
 		for _, s := range savings {
 			value += projectUntilStopInCents(s.ValueInCents, s.From, stop, retirement, s.MonthlyContributionInCents, s.GrowthBasisPoints)
@@ -41,23 +38,44 @@ func EstimateCoast(savings []GrowthPlan, statePensions []Pension, target int, to
 			income += p.StateIncomeInCents(stop, retirement)
 		}
 		return income + MonthlyWithdrawalInCents(value)
-	}
+	})
+}
 
-	estimate := CoastEstimate{
-		CoastPercent: incomeWhenStopping(today) * 100 / target,
-		PlanPercent:  incomeWhenStopping(retirement) * 100 / target,
+// EstimateFire answers from when on the depots alone would pay the target
+// income right away, without waiting for retirement ("FIRE"). Pensions are left
+// out by the caller: they do not pay out before. Like EstimateCoast, it is nil
+// when the retirement is not in the future.
+func EstimateFire(depots []GrowthPlan, target int, today, retirement time.Time) *GoalEstimate {
+	return estimateGoal(target, today, retirement, func(on time.Time) int {
+		value := 0
+		for _, d := range depots {
+			value += ProjectValueInCents(d.ValueInCents, d.From, on, d.MonthlyContributionInCents, d.GrowthBasisPoints)
+		}
+		return MonthlyWithdrawalInCents(value)
+	})
+}
+
+// estimateGoal compares the target with the income that goes with each month
+// from today until retirement.
+func estimateGoal(target int, today, retirement time.Time, incomeWhen func(time.Time) int) *GoalEstimate {
+	if target <= 0 || !retirement.After(today) {
+		return nil
 	}
-	if estimate.PlanPercent < 100 {
-		return &estimate
+	estimate := GoalEstimate{
+		Percent:     incomeWhen(today) * 100 / target,
+		PlanPercent: incomeWhen(retirement) * 100 / target,
 	}
-	year := retirement.Year()
 	for month := range wholeMonthsBetween(today, retirement) + 1 {
-		stop := today.AddDate(0, month, 0)
-		if incomeWhenStopping(stop) >= target {
-			year = stop.Year()
-			break
+		day := today.AddDate(0, month, 0)
+		if incomeWhen(day) >= target {
+			year := day.Year()
+			estimate.Year = &year
+			return &estimate
 		}
 	}
-	estimate.CoastYear = &year
+	if estimate.PlanPercent >= 100 {
+		year := retirement.Year()
+		estimate.Year = &year
+	}
 	return &estimate
 }

@@ -1,9 +1,11 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
+	import FlameIcon from '$lib/components/icons/FlameIcon.svelte';
 	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
 	import TargetIcon from '$lib/components/icons/TargetIcon.svelte';
 	import { resolve } from '$app/paths';
@@ -11,7 +13,13 @@
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
 	import { formatCurrency, formatPercent as percent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
-	import type { Pension, PensionDTO, PensionOverview, RetirementDepotDTO } from '$lib/types';
+	import type {
+		GoalEstimate,
+		Pension,
+		PensionDTO,
+		PensionOverview,
+		RetirementDepotDTO
+	} from '$lib/types';
 
 	let { data } = $props();
 
@@ -28,7 +36,6 @@
 		t().pensions.incomeExplanation(withdrawalRate) +
 			(hasStatePension ? ' ' + t().pensions.stateIncluded : '')
 	);
-	const coast = $derived(overview.coast);
 
 	let message = $state('');
 
@@ -57,7 +64,31 @@
 
 {#snippet currentIcon()}<CalendarIcon />{/snippet}
 {#snippet coastIcon()}<TargetIcon />{/snippet}
+{#snippet fireIcon()}<FlameIcon />{/snippet}
 {#snippet incomeIcon()}<HourglassIcon />{/snippet}
+
+{#snippet goalTile(
+	goal: GoalEstimate,
+	label: string,
+	icon: Snippet,
+	reachedNote: string,
+	explanation: string,
+	byYear: number
+)}
+	{@const reached = goal.percent >= 100}
+	<StatTile
+		{label}
+		value={reached ? t().coast.reached : `${goal.percent} %`}
+		{icon}
+		tone={reached ? 'green' : 'secondary'}
+		note={reached
+			? reachedNote
+			: goal.year !== null
+				? t().coast.reachedIn(goal.year)
+				: t().coast.never(goal.planPercent, byYear)}
+		title={explanation}
+	/>
+{/snippet}
 
 <StatRow>
 	<StatTile
@@ -68,20 +99,25 @@
 		title={t().pensions.currentExplanation(withdrawalRate)}
 	/>
 	{#if retirementYear !== null}
-		{#if coast}
-			{@const reached = coast.coastPercent >= 100}
-			<StatTile
-				label={t().coast.title}
-				value={reached ? t().coast.reached : `${coast.coastPercent} %`}
-				icon={coastIcon}
-				tone={reached ? 'green' : 'secondary'}
-				note={reached
-					? t().coast.reachedNote
-					: coast.coastYear !== null
-						? t().coast.reachedIn(coast.coastYear)
-						: t().coast.never(coast.planPercent, retirementYear)}
-				title={t().coast.explanation(withdrawalRate)}
-			/>
+		{#if data.goals.includes('coast') && overview.coast}
+			{@render goalTile(
+				overview.coast,
+				t().coast.title,
+				coastIcon,
+				t().coast.reachedNote,
+				t().coast.explanation(withdrawalRate),
+				retirementYear
+			)}
+		{/if}
+		{#if data.goals.includes('fire') && overview.fire}
+			{@render goalTile(
+				overview.fire,
+				t().fire.title,
+				fireIcon,
+				t().fire.reachedNote,
+				t().fire.explanation(withdrawalRate),
+				retirementYear
+			)}
 		{/if}
 		<StatTile
 			label={t().pensions.monthlyIncome}
@@ -94,7 +130,7 @@
 	{/if}
 </StatRow>
 
-{#if hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
+{#if data.goals.length > 0 && hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
 	<p class="hint">{t().coast.setTarget}</p>
 {/if}
 

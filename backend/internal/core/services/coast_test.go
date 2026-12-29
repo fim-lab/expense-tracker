@@ -20,14 +20,14 @@ func TestEstimateCoast(t *testing.T) {
 	t.Run("the target is taken as it is, without inflation", func(t *testing.T) {
 		// 300000.00 pay exactly 1000.00 a month.
 		got := domain.EstimateCoast(savings(30_000_000, 0), nil, target, today, retirement)
-		if got == nil || got.CoastPercent != 100 || got.PlanPercent != 100 {
+		if got == nil || got.Percent != 100 || got.PlanPercent != 100 {
 			t.Errorf("estimate = %+v, want exactly 100 %%", got)
 		}
 	})
 
 	t.Run("nothing saved reaches nothing", func(t *testing.T) {
 		got := domain.EstimateCoast(savings(0, 0), nil, target, today, retirement)
-		if got == nil || got.CoastPercent != 0 || got.PlanPercent != 0 || got.CoastYear != nil {
+		if got == nil || got.Percent != 0 || got.PlanPercent != 0 || got.Year != nil {
 			t.Errorf("estimate = %+v, want nothing reached", got)
 		}
 	})
@@ -35,14 +35,14 @@ func TestEstimateCoast(t *testing.T) {
 	t.Run("finds the first year in which paying in can stop", func(t *testing.T) {
 		// 300000.00 are needed; 5000.00 a month reach that after 60 months.
 		got := domain.EstimateCoast(savings(0, 500_000), nil, target, today, retirement)
-		if got.CoastPercent != 0 || got.PlanPercent < 100 || got.CoastYear == nil || *got.CoastYear != 2031 {
+		if got.Percent != 0 || got.PlanPercent < 100 || got.Year == nil || *got.Year != 2031 {
 			t.Errorf("estimate = %+v, want the year 2031", got)
 		}
 	})
 
 	t.Run("already reached means this year", func(t *testing.T) {
 		got := domain.EstimateCoast(savings(40_000_000, 0), nil, target, today, retirement)
-		if got.CoastPercent < 100 || got.CoastYear == nil || *got.CoastYear != 2026 {
+		if got.Percent < 100 || got.Year == nil || *got.Year != 2026 {
 			t.Errorf("estimate = %+v, want it reached in 2026", got)
 		}
 	})
@@ -51,8 +51,8 @@ func TestEstimateCoast(t *testing.T) {
 		grow := []domain.GrowthPlan{{ValueInCents: 1_000_000, From: today, MonthlyContributionInCents: 100, GrowthBasisPoints: 700}}
 		got := domain.EstimateCoast(grow, nil, 1_000, today, retirement)
 		// 10000 * 1.07^10 = 19671.51 pays 65.57 a month; the target is 10.00.
-		if got.CoastPercent != 655 {
-			t.Errorf("coast percent = %d, want 655", got.CoastPercent)
+		if got.Percent != 655 {
+			t.Errorf("coast percent = %d, want 655", got.Percent)
 		}
 	})
 
@@ -71,7 +71,7 @@ func TestEstimateCoast(t *testing.T) {
 		}
 		got := domain.EstimateCoast(nil, []domain.Pension{p}, target, today, retirement)
 		// 1000 lies three quarters of the way: 7.5 years.
-		if got.CoastPercent != 40 || got.PlanPercent != 120 || got.CoastYear == nil || *got.CoastYear != 2033 {
+		if got.Percent != 40 || got.PlanPercent != 120 || got.Year == nil || *got.Year != 2033 {
 			t.Errorf("estimate = %+v, want 40 %%, 120 %% and 2033", got)
 		}
 	})
@@ -79,6 +79,41 @@ func TestEstimateCoast(t *testing.T) {
 	t.Run("no estimate once retired", func(t *testing.T) {
 		if got := domain.EstimateCoast(savings(1, 0), nil, target, today, today); got != nil {
 			t.Errorf("estimate = %+v, want none", got)
+		}
+	})
+}
+
+func TestEstimateFire(t *testing.T) {
+	today := day(2026, time.January, 1)
+	retirement := domain.RetirementDate(2036)
+	const target = 100_000 // needs 300000.00
+	depot := func(value, contribution, growth int) []domain.GrowthPlan {
+		return []domain.GrowthPlan{{ValueInCents: value, From: today, MonthlyContributionInCents: contribution, GrowthBasisPoints: growth}}
+	}
+
+	t.Run("growth until retirement does not count today", func(t *testing.T) {
+		// 200000.00 grow to 300000.00 and more, but pay 666.67 today.
+		plans := depot(20_000_000, 0, 700)
+		fire := domain.EstimateFire(plans, target, today, retirement)
+		// 200000 * 1.07^6 = 300146.07.
+		if fire.Percent != 66 || fire.Year == nil || *fire.Year != 2032 {
+			t.Errorf("fire = %+v, want 66 %% and 2032", fire)
+		}
+		if coast := domain.EstimateCoast(plans, nil, target, today, retirement); coast.Percent < 100 || *coast.Year != 2026 {
+			t.Errorf("coast = %+v, want it reached already", coast)
+		}
+	})
+
+	t.Run("contributions count", func(t *testing.T) {
+		// 5000.00 a month reach 300000.00 after 60 months.
+		if got := domain.EstimateFire(depot(0, 500_000, 0), target, today, retirement); got.Percent != 0 || got.Year == nil || *got.Year != 2031 {
+			t.Errorf("fire = %+v, want 2031", got)
+		}
+	})
+
+	t.Run("not reached until retirement", func(t *testing.T) {
+		if got := domain.EstimateFire(depot(15_000_000, 0, 0), target, today, retirement); got.Percent != 50 || got.PlanPercent != 50 || got.Year != nil {
+			t.Errorf("fire = %+v, want 50 %% and no year", got)
 		}
 	})
 }
@@ -131,8 +166,12 @@ func TestStatePension(t *testing.T) {
 		}
 		f.mustCreate(t, state)
 		overview, err := svc.GetPensionOverview(f.userID)
-		if err != nil || overview.Coast == nil || overview.Coast.CoastPercent != 40 {
+		if err != nil || overview.Coast == nil || overview.Coast.Percent != 40 {
 			t.Errorf("coast = %+v (%v), want 40 %%", overview.Coast, err)
+		}
+		// Pensions do not pay out before retirement.
+		if overview.Fire == nil || overview.Fire.Percent != 0 || overview.Fire.PlanPercent != 0 {
+			t.Errorf("fire = %+v, want nothing reached without a depot", overview.Fire)
 		}
 	})
 

@@ -60,7 +60,7 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		WithdrawalRateBasisPoints:  domain.WithdrawalRateBasisPoints,
 	}
 	totalProjected, stateIncome, stateEarned := 0, 0, 0
-	var savings []domain.GrowthPlan
+	var savings, depotPlans []domain.GrowthPlan
 	var statePensions []domain.Pension
 	for _, p := range pensions {
 		dto := domain.PensionDTO{Pension: p}
@@ -107,7 +107,7 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 			MonthlyContributionInCents: d.MonthlyContributionInCents,
 			ExpectedGrowthBasisPoints:  d.ExpectedGrowthBasisPoints,
 		}
-		savings = append(savings, domain.GrowthPlan{ValueInCents: d.CurrentValueInCents, From: today, MonthlyContributionInCents: d.MonthlyContributionInCents, GrowthBasisPoints: d.ExpectedGrowthBasisPoints})
+		depotPlans = append(depotPlans, domain.GrowthPlan{ValueInCents: d.CurrentValueInCents, From: today, MonthlyContributionInCents: d.MonthlyContributionInCents, GrowthBasisPoints: d.ExpectedGrowthBasisPoints})
 		overview.TotalDepotValueInCents += d.CurrentValueInCents
 		if user.RetirementYear != nil {
 			estimate := domain.EstimateAtRetirement(*user.RetirementYear, d.CurrentValueInCents, today, d.MonthlyContributionInCents, d.ExpectedGrowthBasisPoints)
@@ -124,8 +124,11 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		totalIncome := domain.MonthlyWithdrawalInCents(totalProjected) + stateIncome
 		overview.TotalProjectedValueInCents = &totalProjected
 		overview.TotalMonthlyIncomeInCents = &totalIncome
+		savings = append(savings, depotPlans...)
 		if user.TargetMonthlyIncomeInCents != nil && len(savings)+len(statePensions) > 0 {
-			overview.Coast = domain.EstimateCoast(savings, statePensions, *user.TargetMonthlyIncomeInCents, today, domain.RetirementDate(*user.RetirementYear))
+			target, retirement := *user.TargetMonthlyIncomeInCents, domain.RetirementDate(*user.RetirementYear)
+			overview.Coast = domain.EstimateCoast(savings, statePensions, target, today, retirement)
+			overview.Fire = domain.EstimateFire(depotPlans, target, today, retirement)
 		}
 	}
 	return overview, nil

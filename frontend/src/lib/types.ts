@@ -423,20 +423,22 @@ export interface RetirementDepotDTO {
 	monthlyIncomeInCents: number | null;
 }
 
-/** From when on paying in can stop and the target income is still reached. */
-export interface CoastEstimate {
-	/** Share of the target reached without paying in from today on. */
-	coastPercent: number;
-	/** The same when paying in until retirement. */
+/** How close the user is to the target income, and when it is reached. */
+export interface GoalEstimate {
+	/** Share of the target reached today. */
+	percent: number;
+	/** The same at retirement, when paying in until then. */
 	planPercent: number;
-	/** Null when paying in until retirement is not enough either. */
-	coastYear: number | null;
+	/** Null when the goal is not reached until retirement. */
+	year: number | null;
 }
 
 export interface PensionOverview {
 	targetMonthlyIncomeInCents: number | null;
 	/** Null without a target income, a future retirement year or any entry. */
-	coast: CoastEstimate | null;
+	coast: GoalEstimate | null;
+	/** The depots alone, without waiting for retirement; null like coast. */
+	fire: GoalEstimate | null;
 	pensions: PensionDTO[];
 	depots: RetirementDepotDTO[];
 	retirementYear: number | null;

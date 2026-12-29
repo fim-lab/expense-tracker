@@ -17,3 +17,33 @@ export function todaysValueInCents(
 	if (months <= 0) return null;
 	return Math.round(amountInCents / (1 + INFLATION_BASIS_POINTS / 10000) ** (months / 12));
 }
+
+/** The goals the pensions page can show a tile for, in page order. */
+export const RETIREMENT_GOALS = ['coast', 'fire'] as const;
+
+export type RetirementGoal = (typeof RETIREMENT_GOALS)[number];
+
+/**
+ * The cookie holding the goals to show, like "coast.fire", or "none". It is
+ * set in the browser only (settings dialog); the API never reads it.
+ */
+export const RETIREMENT_GOALS_COOKIE = 'retirement_goals';
+
+/** The goals to show; coast FIRE alone without a cookie. */
+export function parseRetirementGoals(value: string | undefined): RetirementGoal[] {
+	if (!value) return ['coast'];
+	const names = value.split('.');
+	return RETIREMENT_GOALS.filter((goal) => names.includes(goal));
+}
+
+/** The goals picked in this browser. */
+export function readRetirementGoals(): RetirementGoal[] {
+	const match = document.cookie.match(new RegExp(`(?:^|; )${RETIREMENT_GOALS_COOKIE}=([^;]*)`));
+	return parseRetirementGoals(match?.[1]);
+}
+
+/** Remembers the goals to show in this browser for a year. */
+export function saveRetirementGoals(goals: RetirementGoal[]) {
+	const value = goals.join('.') || 'none';
+	document.cookie = `${RETIREMENT_GOALS_COOKIE}=${value}; path=/; max-age=31536000; SameSite=Lax`;
+}
