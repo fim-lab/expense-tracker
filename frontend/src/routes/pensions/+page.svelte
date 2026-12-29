@@ -5,10 +5,9 @@
 	import StatTile from '$lib/components/StatTile.svelte';
 	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
 	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
-	import LandmarkIcon from '$lib/components/icons/LandmarkIcon.svelte';
+	import TargetIcon from '$lib/components/icons/TargetIcon.svelte';
 	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
-	import CoastCard from '$lib/components/CoastCard.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
 	import { formatCurrency, formatPercent as percent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
@@ -21,9 +20,6 @@
 	// Depots marked "Count towards retirement" on the Accounts page.
 	const depots: RetirementDepotDTO[] = $derived(overview.depots ?? []);
 	const hasEntries = $derived(pensions.length > 0 || depots.length > 0);
-	const currentInCents = $derived(
-		overview.totalBalanceInCents + (overview.totalDepotValueInCents ?? 0)
-	);
 	const retirementYear = $derived(overview.retirementYear);
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
@@ -32,7 +28,7 @@
 		t().pensions.incomeExplanation(withdrawalRate) +
 			(hasStatePension ? ' ' + t().pensions.stateIncluded : '')
 	);
-	const projectionExplanation = $derived(t().pensions.projectionExplanation(retirementYear));
+	const coast = $derived(overview.coast);
 
 	let message = $state('');
 
@@ -59,44 +55,46 @@
 
 <h2>{t().nav.pensions}</h2>
 
-{#snippet currentIcon()}<LandmarkIcon />{/snippet}
-{#snippet projectedIcon()}<HourglassIcon />{/snippet}
-{#snippet incomeIcon()}<CalendarIcon />{/snippet}
+{#snippet currentIcon()}<CalendarIcon />{/snippet}
+{#snippet coastIcon()}<TargetIcon />{/snippet}
+{#snippet incomeIcon()}<HourglassIcon />{/snippet}
 
 <StatRow>
 	<StatTile
 		label={t().pensions.current}
-		amountInCents={currentInCents}
+		amountInCents={overview.currentMonthlyIncomeInCents}
 		icon={currentIcon}
-		title={t().pensions.currentTitle}
+		note={t().pensions.currentNote}
+		title={t().pensions.currentExplanation(withdrawalRate)}
 	/>
-	{#if retirementYear !== null && overview.totalProjectedValueInCents !== null}
-		<StatTile
-			label={t().pensions.atRetirement}
-			amountInCents={overview.totalProjectedValueInCents}
-			icon={projectedIcon}
-			note={t().pensions.estimatedFor(retirementYear)}
-			title={projectionExplanation}
-		/>
+	{#if retirementYear !== null}
+		{#if coast}
+			{@const reached = coast.coastPercent >= 100}
+			<StatTile
+				label={t().coast.title}
+				value={reached ? t().coast.reached : `${coast.coastPercent} %`}
+				icon={coastIcon}
+				tone={reached ? 'green' : 'secondary'}
+				note={reached
+					? t().coast.reachedNote
+					: coast.coastYear !== null
+						? t().coast.reachedIn(coast.coastYear)
+						: t().coast.never(coast.planPercent, retirementYear)}
+				title={t().coast.explanation(withdrawalRate)}
+			/>
+		{/if}
 		<StatTile
 			label={t().pensions.monthlyIncome}
 			amountInCents={overview.totalMonthlyIncomeInCents ?? 0}
 			icon={incomeIcon}
 			tone="green"
-			note={t().pensions.expected}
+			note={t().pensions.fromYear(retirementYear)}
 			title={incomeExplanation}
 		/>
 	{/if}
 </StatRow>
 
-{#if overview.coast && retirementYear !== null && overview.targetMonthlyIncomeInCents !== null}
-	<CoastCard
-		coast={overview.coast}
-		targetInCents={overview.targetMonthlyIncomeInCents}
-		{retirementYear}
-		withdrawalRateBasisPoints={overview.withdrawalRateBasisPoints}
-	/>
-{:else if hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
+{#if hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
 	<p class="hint">{t().coast.setTarget}</p>
 {/if}
 
@@ -112,7 +110,7 @@
 	{/if}
 
 	{#if hasEntries}
-		{#if retirementYear === null || overview.totalProjectedValueInCents === null}
+		{#if retirementYear === null}
 			<p class="hint">
 				{t().pensions.setYearHint}
 			</p>

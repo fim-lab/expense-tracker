@@ -445,6 +445,8 @@ export interface PensionOverview {
 	/** The pensions alone; total wealth already counts the depots. */
 	totalBalanceInCents: number;
 	totalDepotValueInCents: number;
+	/** What everything would pay per month as it stands today. */
+	currentMonthlyIncomeInCents: number;
 	totalProjectedValueInCents: number | null;
 	totalMonthlyIncomeInCents: number | null;
 }

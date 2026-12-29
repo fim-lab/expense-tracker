@@ -135,6 +135,10 @@ type PensionOverview struct {
 	// the depots.
 	TotalBalanceInCents    int `json:"totalBalanceInCents"`
 	TotalDepotValueInCents int `json:"totalDepotValueInCents"`
+	// CurrentMonthlyIncomeInCents is what everything would pay as it stands
+	// today, without further growth or contributions: the withdrawal rate on
+	// the pensions and depots, plus the state pension earned so far.
+	CurrentMonthlyIncomeInCents int `json:"currentMonthlyIncomeInCents"`
 	// The totals cover pensions and depots. They are nil, like each estimate,
 	// without a retirement year.
 	TotalProjectedValueInCents *int `json:"totalProjectedValueInCents"`

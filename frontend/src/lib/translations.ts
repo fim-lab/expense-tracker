@@ -465,24 +465,20 @@ const tree = {
 			(rate) =>
 				`Faustregel: ${rate} des Werts bei Renteneintritt können pro Jahr entnommen werden, ohne dass das Geld in etwa 30 Jahren aufgebraucht ist. Hier geteilt durch 12 Monate.`
 		),
-		projectionExplanation: tr(
-			(year: number | null) =>
-				`Estimated from each pension's last known balance and each depot's value today until 1 January ${year ?? ''}: each year the monthly contributions are added and then the value grows once by the expected rate. The months of an incomplete last year only add their contributions.`,
-			(year) =>
-				`Geschätzt aus dem letzten bekannten Stand jeder Altersvorsorge und dem heutigen Wert jedes Depots bis zum 1. Januar ${year ?? ''}: Jedes Jahr werden die monatlichen Beiträge addiert, dann wächst der Wert einmal um die erwartete Rate. Die Monate eines unvollständigen letzten Jahres fügen nur ihre Beiträge hinzu.`
-		),
 		current: tr('Current', 'Aktuell'),
-		currentTitle: tr(
-			"Last known pension balances plus the depots' value today",
-			'Letzte bekannte Stände der Altersvorsorge plus der heutige Wert der Depots'
+		currentNote: tr('per month if you stop now', 'im Monat, wenn du jetzt aufhörst'),
+		currentExplanation: tr(
+			(rate: string) =>
+				`What your savings and depots would pay with their value today, at ${rate} a year divided by 12 months, plus the state pension earned so far. Without further contributions or growth.`,
+			(rate) =>
+				`Was deine Vorsorge und Depots mit ihrem heutigen Wert bringen würden, bei ${rate} Entnahme pro Jahr geteilt durch 12 Monate, plus die bisher erreichte gesetzliche Rente. Ohne weitere Beiträge und ohne weiteres Wachstum.`
 		),
 		atRetirement: tr('At retirement', 'Zur Rente'),
-		estimatedFor: tr(
-			(year: number | null) => `estimated for ${year}`,
-			(year) => `geschätzt für ${year}`
-		),
 		monthlyIncome: tr('Monthly income', 'Monatsrente'),
-		expected: tr('expected', 'erwartet'),
+		fromYear: tr(
+			(year: number) => `from ${year}, as planned`,
+			(year) => `ab ${year}, wie geplant`
+		),
 		setYearHint: tr(
 			'Set your retirement year in the settings (gear icon) to see what your savings are estimated to be worth at retirement and what monthly income they could pay.',
 			'Lege in den Einstellungen (Zahnrad) dein Jahr des Renteneintritts fest, um zu sehen, wie viel deine Ersparnisse dann voraussichtlich wert sind und welches monatliche Einkommen sie bringen könnten.'
@@ -537,36 +533,21 @@ const tree = {
 
 	coast: {
 		title: tr('Coast FIRE', 'Coast FIRE'),
-		explanationLabel: tr('How is this calculated?', 'Wie wird das berechnet?'),
 		explanation: tr(
-			(inflation: string, withdrawal: string) =>
-				`Assumes you stop paying in, both into your savings and into the state pension. Savings keep growing at their expected rates and then pay out ${withdrawal} a year. The state pension is estimated between the current and the projected amount, depending on when you stop. All amounts are used as you entered them; ${inflation} inflation a year only goes into what your target is worth today. Not included: taxes, health insurance and deductions for retiring early.`,
-			(inflation, withdrawal) =>
-				`Annahme: Du zahlst nichts mehr ein, weder in deine Ersparnisse noch in die gesetzliche Rente. Die Ersparnisse wachsen weiter mit der erwarteten Rate, danach werden ${withdrawal} pro Jahr entnommen. Die gesetzliche Rente wird zwischen bisher erreichtem und voraussichtlichem Betrag geschätzt, je nachdem, wann du aufhörst. Alle Beträge gelten so, wie du sie eingegeben hast; ${inflation} Inflation pro Jahr fließen nur in den heutigen Wert deines Ziels ein. Nicht enthalten: Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
+			(withdrawal: string) =>
+				`The share of your target income you would reach at retirement without paying in any more. Assumes you stop paying in, both into your savings and into the state pension. Savings keep growing at their expected rates and then pay out ${withdrawal} a year. The state pension is estimated between the current and the projected amount, depending on when you stop. Not included: inflation, taxes, health insurance and deductions for retiring early.`,
+			(withdrawal) =>
+				`Der Anteil deines Wunscheinkommens, den du zur Rente ohne weitere Einzahlungen erreichen würdest. Annahme: Du zahlst nichts mehr ein, weder in deine Ersparnisse noch in die gesetzliche Rente. Die Ersparnisse wachsen weiter mit der erwarteten Rate, danach werden ${withdrawal} pro Jahr entnommen. Die gesetzliche Rente wird zwischen bisher erreichtem und voraussichtlichem Betrag geschätzt, je nachdem, wann du aufhörst. Nicht enthalten: Inflation, Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
 		),
-		reached: tr(
-			'You could stop paying in today and still reach your target income.',
-			'Du könntest ab heute nichts mehr einzahlen und würdest dein Wunscheinkommen trotzdem erreichen.'
-		),
-		now: tr(
-			(percent: number) =>
-				`Without paying in any more, you would reach ${percent} % of your target income.`,
-			(percent) =>
-				`Ohne weitere Einzahlungen würdest du ${percent} % deines Wunscheinkommens erreichen.`
-		),
-		from: tr(
-			(year: number) => `If you keep paying in as planned, you can stop in ${year}.`,
-			(year) => `Wenn du wie geplant weiter einzahlst, kannst du ${year} damit aufhören.`
+		reached: tr('Reached', 'Erreicht'),
+		reachedNote: tr('you could stop paying in', 'du könntest aufhören einzuzahlen'),
+		reachedIn: tr(
+			(year: number) => `goal reached in ${year}`,
+			(year) => `Ziel ${year} erreicht`
 		),
 		never: tr(
-			(percent: number, year: number) =>
-				`Even paying in as planned until ${year}, you would reach ${percent} %.`,
-			(percent, year) =>
-				`Auch mit den geplanten Einzahlungen bis ${year} würdest du nur ${percent} % erreichen.`
-		),
-		target: tr(
-			(target: string, today: string) => `Target: ${target} a month (${today} today)`,
-			(target, today) => `Ziel: ${target} im Monat (heute ${today})`
+			(percent: number, year: number) => `goal not reached, ${percent} % by ${year}`,
+			(percent, year) => `Ziel nicht erreicht, ${percent} % bis ${year}`
 		),
 		setTarget: tr(
 			'Set a target monthly income in the settings (gear icon) to see when you could stop paying in.',

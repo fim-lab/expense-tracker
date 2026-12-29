@@ -107,6 +107,10 @@ func TestStatePension(t *testing.T) {
 		if got := *overview.TotalMonthlyIncomeInCents; got != 4_536+120_000 {
 			t.Errorf("total monthly income = %d, want %d", got, 4_536+120_000)
 		}
+		// 10000.00 * 4 % / 12 plus the 400.00 earned so far.
+		if got := overview.CurrentMonthlyIncomeInCents; got != 3_333+40_000 {
+			t.Errorf("current monthly income = %d, want %d", got, 3_333+40_000)
+		}
 		if p := overview.Pensions[1]; p.ProjectedValueInCents != nil || p.MonthlyIncomeInCents == nil {
 			t.Errorf("state pension = %+v, want an income without a value", p)
 		}

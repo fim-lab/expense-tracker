@@ -59,13 +59,14 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		TargetMonthlyIncomeInCents: user.TargetMonthlyIncomeInCents,
 		WithdrawalRateBasisPoints:  domain.WithdrawalRateBasisPoints,
 	}
-	totalProjected, stateIncome := 0, 0
+	totalProjected, stateIncome, stateEarned := 0, 0, 0
 	var savings []domain.GrowthPlan
 	var statePensions []domain.Pension
 	for _, p := range pensions {
 		dto := domain.PensionDTO{Pension: p}
 		if p.Type == domain.PensionState {
 			statePensions = append(statePensions, p)
+			stateEarned += p.GuaranteedMonthlyInCents
 			if user.RetirementYear != nil {
 				retirement := domain.RetirementDate(*user.RetirementYear)
 				income := p.StateIncomeInCents(retirement, retirement)
@@ -116,6 +117,8 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		}
 		overview.Depots = append(overview.Depots, dto)
 	}
+
+	overview.CurrentMonthlyIncomeInCents = domain.MonthlyWithdrawalInCents(overview.TotalBalanceInCents+overview.TotalDepotValueInCents) + stateEarned
 
 	if user.RetirementYear != nil {
 		totalIncome := domain.MonthlyWithdrawalInCents(totalProjected) + stateIncome
