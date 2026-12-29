@@ -31,6 +31,8 @@ type DebtDTO struct {
 	IsLoan bool `json:"isLoan"`
 	// NextPayment is nil when nothing is paid monthly (any more).
 	NextPayment *LoanPayment `json:"nextPayment"`
+	// Outcome is how a loan is expected to end, nil for a simple debt.
+	Outcome *LoanOutcome `json:"outcome"`
 }
 
 // LoanPoint is the balance of a loan after the payment of that day.
@@ -39,12 +41,11 @@ type LoanPoint struct {
 	BalanceInCents int       `json:"balanceInCents"`
 }
 
-// LoanProjection is how a loan is expected to continue: until it is paid off
-// or until its due date, whichever comes first.
-type LoanProjection struct {
-	// Points starts with the balance today. It has no other point when the
-	// loan has no end in sight.
-	Points []LoanPoint `json:"points"`
+// LoanOutcome is how a loan is expected to end: paid off, or at its due date,
+// whichever comes first.
+type LoanOutcome struct {
+	// EndDate is the day of the last point, nil when there is no end in sight.
+	EndDate *time.Time `json:"endDate"`
 	// PayoffDate is the date of the payment that brings the balance to 0, nil
 	// when that does not happen by the due date.
 	PayoffDate *time.Time `json:"payoffDate"`
@@ -52,6 +53,14 @@ type LoanProjection struct {
 	RemainingInCents int `json:"remainingInCents"`
 	// InterestInCents is all interest from today until the last point.
 	InterestInCents int `json:"interestInCents"`
+}
+
+// LoanProjection is how a loan is expected to continue until its outcome.
+type LoanProjection struct {
+	LoanOutcome
+	// Points starts with the balance today. It has no other point when the
+	// loan has no end in sight.
+	Points []LoanPoint `json:"points"`
 }
 
 // IsLoan reports whether payments on the debt are booked as transactions.
@@ -122,7 +131,7 @@ func (d Debt) NextPayment() *LoanPayment {
 func (d Debt) Projection(today time.Time) LoanProjection {
 	start := CalendarDate(today.Year(), today.Month(), today.Day())
 	balance := d.owedInCents()
-	p := LoanProjection{RemainingInCents: balance}
+	p := LoanProjection{LoanOutcome: LoanOutcome{RemainingInCents: balance}}
 	// An overdue payment is still to be made, before today.
 	if d.InstallmentInCents > 0 && d.NextPaymentDate != nil && d.NextPaymentDate.Before(start) {
 		start = *d.NextPaymentDate
@@ -134,6 +143,7 @@ func (d Debt) Projection(today time.Time) LoanProjection {
 
 	add := func(date time.Time, balance, interest int) {
 		p.Points = append(p.Points, LoanPoint{Date: date, BalanceInCents: balance})
+		p.EndDate = &date
 		p.RemainingInCents = balance
 		p.InterestInCents += interest
 	}

@@ -433,8 +433,8 @@ const tree = {
 		),
 		interestUntilThen: tr('Interest until then', 'Zinsen bis dahin'),
 		paidOffIn: tr(
-			(month: string) => `Expected to be paid off in ${month}`,
-			(month) => `Voraussichtlich abbezahlt im ${month}`
+			(month: string) => `Paid off in ${month}`,
+			(month) => `Abbezahlt im ${month}`
 		),
 		leftOn: tr(
 			(amount: string, date: string) => `${amount} still to pay on ${date}`,

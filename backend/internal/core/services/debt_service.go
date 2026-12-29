@@ -56,7 +56,12 @@ func (s *debtService) GetDebts(userID int) ([]domain.DebtDTO, error) {
 	sortDebts(debts)
 	dtos := make([]domain.DebtDTO, 0, len(debts))
 	for _, d := range debts {
-		dtos = append(dtos, domain.DebtDTO{Debt: d, IsLoan: d.IsLoan(), NextPayment: d.NextPayment()})
+		dto := domain.DebtDTO{Debt: d, IsLoan: d.IsLoan(), NextPayment: d.NextPayment()}
+		if dto.IsLoan {
+			outcome := d.Projection(s.now()).LoanOutcome
+			dto.Outcome = &outcome
+		}
+		dtos = append(dtos, dto)
 	}
 	return dtos, nil
 }

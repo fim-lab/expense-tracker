@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import ArrowDownLeftIcon from '$lib/components/icons/ArrowDownLeftIcon.svelte';
@@ -11,9 +12,9 @@
 	import CheckIcon from '$lib/components/icons/CheckIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import DebtDialog from '$lib/components/DebtDialog.svelte';
-	import LoanCard from '$lib/components/LoanCard.svelte';
 	import SettleDialog from '$lib/components/SettleDialog.svelte';
 	import { debtNet, debtTotals } from '$lib/debts';
+	import { outcomeLabel } from '$lib/loanOutcome';
 	import { formatCurrency } from '$lib/utils';
 	import { formatDay as formatDate, localToday } from '$lib/recurrence';
 	import type { Debt } from '$lib/types';
@@ -56,14 +57,9 @@
 		return walletNames.get(debt.walletId) ?? t().debts.itsAccount;
 	}
 
-	/** A loan can go while nothing was paid back on it, e.g. after a typo. */
-	function canDelete(debt: Debt): boolean {
-		return debt.linkedCount === 0 && (debt.isLoan || !staysOpen(debt));
-	}
-
-	/** The shared debt stays when it is settled, for the next shared expense. */
+	/** The shared debt stays when it is settled, for the next shared expense, and a loan once something was paid back. */
 	function staysOpen(debt: Debt): boolean {
-		return debt.isLoan || debt.linkedCount > 0 || (debt.isShared && debt.amountInCents > 0);
+		return debt.linkedCount > 0 || (debt.isShared && debt.amountInCents > 0);
 	}
 
 	function openSettle(debt: Debt) {
@@ -201,7 +197,12 @@
 								{/if}
 							</td>
 							<td class="col-description" title={debt.description}>
-								{debt.description}
+								{#if debt.isLoan}
+									<a href={resolve('/debts/[id]', { id: String(debt.id) })}>{debt.description}</a>
+									<small class="outcome">{outcomeLabel(debt)}</small>
+								{:else}
+									{debt.description}
+								{/if}
 							</td>
 							<td class="col-direction">
 								{#if debt.amountInCents === 0}
@@ -232,27 +233,22 @@
 									>
 										<EditIcon />
 									</button>
-									{#if staysOpen(debt)}
+									<!-- Extra repayments on a loan are made on its own page. -->
+									{#if !debt.isLoan && staysOpen(debt)}
 										<button
 											type="button"
 											class="icon-btn"
 											disabled={busy.has(debt.id) || debt.amountInCents === 0}
-											aria-label={debt.isLoan
-												? t().loans.extraRepaymentFor(debt.description)
-												: t().debts.settleItem(debt.description)}
-											title={debt.isLoan
-												? debt.amountInCents === 0
-													? t().loans.paidOff
-													: t().loans.extraRepayment
-												: debt.amountInCents === 0
-													? t().debts.settledUp
-													: t().debts.settleUpTitle}
+											aria-label={t().debts.settleItem(debt.description)}
+											title={debt.amountInCents === 0
+												? t().debts.settledUp
+												: t().debts.settleUpTitle}
 											onclick={() => openSettle(debt)}
 										>
 											<CheckIcon />
 										</button>
 									{/if}
-									{#if canDelete(debt)}
+									{#if !staysOpen(debt)}
 										<button
 											type="button"
 											class="icon-btn delete"
@@ -277,10 +273,6 @@
 		<p>{t().debts.none}</p>
 	{/if}
 </article>
-
-{#each data.loans as loan (loan.debt.id)}
-	<LoanCard debt={loan.debt} projection={loan.projection} />
-{/each}
 
 <DebtDialog
 	bind:open={dialogOpen}
@@ -358,6 +350,13 @@
 		text-overflow: ellipsis;
 	}
 
+	.outcome {
+		display: block;
+		color: var(--pico-muted-color);
+		line-height: 1.2;
+		white-space: normal;
+	}
+
 	.col-date {
 		width: 7rem;
 	}
@@ -377,7 +376,7 @@
 	}
 
 	.col-actions {
-		width: 7.5rem;
+		width: 5rem;
 	}
 
 	.actions {
@@ -461,7 +460,7 @@
 		}
 
 		.col-actions {
-			width: 6.25rem;
+			width: 4.25rem;
 		}
 
 		.icon-btn {

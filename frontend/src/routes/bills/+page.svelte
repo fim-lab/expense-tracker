@@ -226,8 +226,7 @@
 							</td>
 							<td class="col-description" title={item.description}>
 								{#if loan}
-									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-									<a href={`${resolve('/debts')}#loan-${loan.id}`}>{loan.description}</a>
+									<a href={resolve('/debts/[id]', { id: String(loan.id) })}>{loan.description}</a>
 									<small class="split" title={splitText(loan)}>{splitText(loan)}</small>
 								{:else}
 									{item.description}

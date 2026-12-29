@@ -232,6 +232,9 @@ func TestLoanProjection(t *testing.T) {
 		if next := debts[0].NextPayment; next == nil || !next.LastDate.Equal(*p.PayoffDate) {
 			t.Errorf("expected the payments to end with the payoff, got %+v", next)
 		}
+		if o := debts[0].Outcome; o == nil || !o.PayoffDate.Equal(*p.PayoffDate) || !o.EndDate.Equal(*p.PayoffDate) {
+			t.Errorf("expected the list to tell the payoff, got %+v", o)
+		}
 	})
 
 	t.Run("tells what is left at the due date", func(t *testing.T) {
@@ -252,7 +255,7 @@ func TestLoanProjection(t *testing.T) {
 
 	t.Run("an interest-only loan without a due date has no end", func(t *testing.T) {
 		f := newLoanFixture(t, func(d *domain.Debt) { d.InstallmentInCents = 90000 })
-		if p := project(t, f); len(p.Points) != 1 || p.PayoffDate != nil {
+		if p := project(t, f); len(p.Points) != 1 || p.PayoffDate != nil || p.EndDate != nil {
 			t.Errorf("expected no course, got %d points", len(p.Points))
 		}
 	})

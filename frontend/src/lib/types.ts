@@ -287,6 +287,8 @@ export interface Debt {
 	isLoan: boolean;
 	/** Null when nothing is paid monthly (any more). */
 	nextPayment: LoanPayment | null;
+	/** How a loan is expected to end; null for a simple debt. Only in the list. */
+	outcome: LoanOutcome | null;
 }
 
 export interface LoanPayment {
@@ -299,16 +301,22 @@ export interface LoanPayment {
 	lastDate: string | null;
 }
 
-/** GET /api/debts/{id}/projection: how a loan is expected to continue. */
-export interface LoanProjection {
-	/** Starts with the balance today; no other point when there is no end in sight. */
-	points: { date: string; balanceInCents: number }[];
+/** How a loan is expected to end: paid off, or at its due date. */
+export interface LoanOutcome {
+	/** Null when there is no end in sight. */
+	endDate: string | null;
 	/** Null when it is not paid off by the due date. */
 	payoffDate: string | null;
-	/** What is left at the last point. */
+	/** What is left at the end. */
 	remainingInCents: number;
-	/** All interest until the last point. */
+	/** All interest until the end. */
 	interestInCents: number;
+}
+
+/** GET /api/debts/{id}/projection: how a loan is expected to continue. */
+export interface LoanProjection extends LoanOutcome {
+	/** Starts with the balance today; no other point when there is no end in sight. */
+	points: { date: string; balanceInCents: number }[];
 }
 
 export type TradeType = 'BUY' | 'SELL';
