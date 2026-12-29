@@ -22,9 +22,10 @@ type debtFixture struct {
 func newDebtFixture(t *testing.T) debtFixture {
 	t.Helper()
 	repos := memory.NewCleanRepositories()
+	txSvc := NewTransactionService(repos.TransactionRepository(), repos.BudgetRepository(), repos.WalletRepository(), repos.TagRepository(), repos.GoalRepository(), repos.DebtRepository())
 	f := debtFixture{
 		repos:     repos,
-		svc:       NewDebtService(repos.DebtRepository(), repos.WalletRepository()),
+		svc:       NewDebtService(repos.DebtRepository(), repos.WalletRepository(), repos.BudgetRepository(), txSvc),
 		walletSvc: NewWalletService(repos.WalletRepository(), repos.TransactionRepository(), repos.IncomeRepository(), repos.DebtRepository()),
 		userID:    1,
 		walletA:   10,

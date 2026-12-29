@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
@@ -10,6 +11,7 @@
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import BillDialog from '$lib/components/BillDialog.svelte';
+	import { loanBills, type LoanBill } from '$lib/debts';
 	import { formatCurrency } from '$lib/utils';
 	import {
 		addMonths,
@@ -21,21 +23,32 @@
 		frequencyLabel,
 		localToday
 	} from '$lib/recurrence';
-	import type { Bill } from '$lib/types';
+	import type { Bill, Debt } from '$lib/types';
 
 	let { data } = $props();
 
 	// The API already sorts by due date; sorting here too keeps the order right
 	// for any later client-side change.
 	const bills: Bill[] = $derived(byDueDate(data.bills));
-	const averageInCents = $derived(averagePerMonthInCents(bills));
+	const loans: LoanBill[] = $derived(loanBills(data.debts));
+	const averageInCents = $derived(averagePerMonthInCents([...bills, ...loans]));
+
+	// Bills and the monthly payments of loans in one list. Ids are only unique
+	// within each kind.
+	type Row = { key: string; item: Bill | LoanBill; bill: Bill | null; loan: LoanBill | null };
+	const rows: Row[] = $derived(
+		[
+			...bills.map((b): Row => ({ key: `b${b.id}`, item: b, bill: b, loan: null })),
+			...loans.map((l): Row => ({ key: `l${l.id}`, item: l, bill: null, loan: l }))
+		].sort((a, b) => dueDay(a.item).localeCompare(dueDay(b.item)))
+	);
 
 	const budgetNames = $derived(new Map(data.budgets.map((b) => [b.id, b.name])));
 	const walletNames = $derived(new Map(data.wallets.map((w) => [w.id, w.name])));
 
-	// Bills with a request in flight: their buttons are disabled so a double
+	// Keys of the rows with a request in flight: their buttons are disabled so a double
 	// click cannot pay a bill twice.
-	const busy = new SvelteSet<number>();
+	const busy = new SvelteSet<string>();
 	let message = $state('');
 	let errorMessage = $state('');
 
@@ -63,11 +76,12 @@
 	// Rolling month: everything due before the same day next month, overdue
 	// bills included.
 	const monthFromToday = addMonths(today, 1);
-	const dueSoonInCents = $derived(dueBeforeInCents(bills, monthFromToday));
+	const dueSoonInCents = $derived(dueBeforeInCents([...bills, ...loans], monthFromToday));
 
 	async function advance(bill: Bill, action: 'pay' | 'skip') {
-		if (busy.has(bill.id)) return;
-		busy.add(bill.id);
+		const key = `b${bill.id}`;
+		if (busy.has(key)) return;
+		busy.add(key);
 		message = '';
 		errorMessage = '';
 		try {
@@ -87,13 +101,57 @@
 					: t().bills.skipped(bill.description, next);
 			await invalidateAll();
 		} finally {
-			busy.delete(bill.id);
+			busy.delete(key);
 		}
+	}
+
+	async function payLoan(loan: LoanBill) {
+		const key = `l${loan.id}`;
+		if (busy.has(key)) return;
+		busy.add(key);
+		message = '';
+		errorMessage = '';
+		try {
+			const res = await fetch(`/api/debts/${loan.id}/pay`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ description: t().loans.rateName(loan.description) })
+			});
+			if (!res.ok) {
+				errorMessage = t().bills.payFailed(loan.description, await res.text());
+				return;
+			}
+			const updated: Debt = await res.json();
+			message = t().loans.paid(
+				loan.description,
+				splitText(loan),
+				formatCurrency(updated.amountInCents)
+			);
+			await invalidateAll();
+		} finally {
+			busy.delete(key);
+		}
+	}
+
+	/** The budgets of the interest and the repayment: "Interest, House". */
+	function loanBudgets(loan: LoanBill): string | undefined {
+		const names = [loan.budgetId, loan.repaymentBudgetId]
+			.map((id) => budgetNames.get(id ?? 0))
+			.filter(Boolean);
+		return [...new Set(names)].join(', ') || undefined;
+	}
+
+	function splitText(loan: LoanBill): string {
+		return t().loans.split(
+			formatCurrency(loan.interestInCents),
+			formatCurrency(loan.repaymentInCents)
+		);
 	}
 
 	async function deleteBill(bill: Bill) {
 		if (!confirm(t().bills.deleteConfirm(bill.description))) return;
-		busy.add(bill.id);
+		const key = `b${bill.id}`;
+		busy.add(key);
 		message = '';
 		errorMessage = '';
 		try {
@@ -104,7 +162,7 @@
 			}
 			await invalidateAll();
 		} finally {
-			busy.delete(bill.id);
+			busy.delete(key);
 		}
 	}
 </script>
@@ -116,7 +174,7 @@
 {#snippet averageIcon()}<CalendarIcon />{/snippet}
 
 <StatRow>
-	<StatTile label={t().nav.bills} value={String(bills.length)} icon={countIcon} tone="secondary" />
+	<StatTile label={t().nav.bills} value={String(rows.length)} icon={countIcon} tone="secondary" />
 	<StatTile
 		label={t().common.nextMonth}
 		amountInCents={dueSoonInCents}
@@ -147,7 +205,7 @@
 		<p class="error-message" role="alert">{errorMessage}</p>
 	{/if}
 
-	{#if bills.length > 0}
+	{#if rows.length > 0}
 		<div class="table-wrap">
 			<table class="striped">
 				<thead>
@@ -161,8 +219,9 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each bills as bill (bill.id)}
-						{@const day = dueDay(bill)}
+					{#each rows as { key, item, bill, loan } (key)}
+						{@const day = dueDay(item)}
+						{@const budgetName = loan ? loanBudgets(loan) : budgetNames.get(item.budgetId ?? 0)}
 						<tr>
 							<td
 								class="col-date"
@@ -177,61 +236,79 @@
 								<span class="date-long">{formatDate(day, 'numeric')}</span>
 								<span class="date-short">{formatDate(day, '2-digit')}</span>
 							</td>
-							<td class="col-description" title={bill.description}>
-								{bill.description}
+							<td class="col-description" title={item.description}>
+								{#if loan}
+									<a href={resolve('/debts/[id]', { id: String(loan.id) })}>{loan.description}</a>
+									<small class="split" title={splitText(loan)}>{splitText(loan)}</small>
+								{:else}
+									{item.description}
+								{/if}
 							</td>
-							<td class="col-budget" title={budgetNames.get(bill.budgetId)}>
-								{budgetNames.get(bill.budgetId) ?? '–'}
+							<td class="col-budget" title={budgetName}>
+								{budgetName ?? '–'}
 							</td>
-							<td class="col-account" title={walletNames.get(bill.walletId)}>
-								{walletNames.get(bill.walletId) ?? '–'}
+							<td class="col-account" title={walletNames.get(item.walletId)}>
+								{walletNames.get(item.walletId) ?? '–'}
 							</td>
 							<td class="col-amount">
-								{formatCurrency(bill.amountInCents)}
-								<small class="frequency">{frequencyLabel(bill.frequency).toLowerCase()}</small>
+								{formatCurrency(item.amountInCents)}
+								<small class="frequency">{frequencyLabel(item.frequency).toLowerCase()}</small>
 							</td>
 							<td class="col-actions">
 								<div class="actions">
-									<button
-										type="button"
-										class="secondary outline small"
-										disabled={busy.has(bill.id)}
-										title={t().bills.skipTitle}
-										aria-label={t().bills.skipItem(bill.description)}
-										onclick={() => advance(bill, 'skip')}
-									>
-										{t().common.skip}
-									</button>
-									<button
-										type="button"
-										class="small"
-										disabled={busy.has(bill.id)}
-										title={t().bills.payTitle}
-										aria-label={t().bills.payItem(bill.description)}
-										onclick={() => advance(bill, 'pay')}
-									>
-										{t().bills.pay}
-									</button>
-									<button
-										type="button"
-										class="icon-btn"
-										disabled={busy.has(bill.id)}
-										aria-label={t().common.editItem(bill.description)}
-										title={t().common.edit}
-										onclick={() => openDialog(bill)}
-									>
-										<EditIcon />
-									</button>
-									<button
-										type="button"
-										class="icon-btn delete"
-										disabled={busy.has(bill.id)}
-										aria-label={t().common.deleteItem(bill.description)}
-										title={t().common.delete}
-										onclick={() => deleteBill(bill)}
-									>
-										<DeleteIcon />
-									</button>
+									{#if loan}
+										<button
+											type="button"
+											class="small"
+											disabled={busy.has(key)}
+											title={t().loans.payTitle}
+											aria-label={t().bills.payItem(loan.description)}
+											onclick={() => payLoan(loan)}
+										>
+											{t().bills.pay}
+										</button>
+									{:else if bill}
+										<button
+											type="button"
+											class="secondary outline small"
+											disabled={busy.has(key)}
+											title={t().bills.skipTitle}
+											aria-label={t().bills.skipItem(bill.description)}
+											onclick={() => advance(bill, 'skip')}
+										>
+											{t().common.skip}
+										</button>
+										<button
+											type="button"
+											class="small"
+											disabled={busy.has(key)}
+											title={t().bills.payTitle}
+											aria-label={t().bills.payItem(bill.description)}
+											onclick={() => advance(bill, 'pay')}
+										>
+											{t().bills.pay}
+										</button>
+										<button
+											type="button"
+											class="icon-btn"
+											disabled={busy.has(key)}
+											aria-label={t().common.editItem(bill.description)}
+											title={t().common.edit}
+											onclick={() => openDialog(bill)}
+										>
+											<EditIcon />
+										</button>
+										<button
+											type="button"
+											class="icon-btn delete"
+											disabled={busy.has(key)}
+											aria-label={t().common.deleteItem(bill.description)}
+											title={t().common.delete}
+											onclick={() => deleteBill(bill)}
+										>
+											<DeleteIcon />
+										</button>
+									{/if}
 								</div>
 							</td>
 						</tr>
@@ -316,6 +393,14 @@
 
 	td.col-amount {
 		color: var(--pico-del-color);
+	}
+
+	.split {
+		display: block;
+		overflow: hidden;
+		color: var(--pico-muted-color);
+		line-height: 1.2;
+		text-overflow: ellipsis;
 	}
 
 	.frequency {

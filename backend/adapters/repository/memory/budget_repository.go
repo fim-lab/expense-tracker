@@ -49,6 +49,16 @@ func (r *BudgetRepository) DeleteBudget(id int) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
 	delete(r.repo.budgets, id)
+	// Like ON DELETE SET NULL on the budgets of a debt.
+	for debtID, d := range r.repo.debts {
+		if d.BudgetID != nil && *d.BudgetID == id {
+			d.BudgetID = nil
+		}
+		if d.RepaymentBudgetID != nil && *d.RepaymentBudgetID == id {
+			d.RepaymentBudgetID = nil
+		}
+		r.repo.debts[debtID] = d
+	}
 	return nil
 }
 

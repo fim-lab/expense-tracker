@@ -28,7 +28,7 @@ export function toLines(transactions: readonly TransactionDTO[]): TransactionLin
 	return lines;
 }
 
-/** Only incomes are grouped, so the amounts of a group simply add up. */
+/** A group is all incomes or all expenses, so its amounts simply add up. */
 export const lineAmount = (transactions: readonly TransactionDTO[]) =>
 	transactions.reduce((sum, tx) => sum + tx.amountInCents, 0);
 

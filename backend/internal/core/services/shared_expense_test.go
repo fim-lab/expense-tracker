@@ -413,7 +413,7 @@ func TestSharedExpenses(t *testing.T) {
 		if err != nil || len(res.Transactions) != 1 {
 			t.Fatalf("expected one transaction, got %+v (%v)", res, err)
 		}
-		if got := res.Transactions[0]; got.DebtShareInCents != 2000 || got.FullPriceInCents != 4000 || got.DebtName != "Shared" || res.SumInCents != -2000 {
+		if got := res.Transactions[0]; got.DebtShareInCents != 2000 || got.FullPriceInCents != 4000 || res.SumInCents != -2000 {
 			t.Errorf("unexpected line %+v, sum %d", got, res.SumInCents)
 		}
 	})

@@ -70,7 +70,11 @@
 	const sharedDebt = $derived(
 		debts.find((d) => (existing?.debtId ? d.id === existing.debtId : d.isShared)) ?? null
 	);
-	const isShared = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
+	/** The interest or the repayment of a loan payment, which is all the user's. */
+	const isLoanPart = $derived(sharedDebt?.isLoan ?? false);
+	const isRepayment = $derived.by(() => isLoanPart && (existing?.debtShareInCents ?? 0) > 0);
+	const isLinked = $derived(shared && type === 'EXPENSE' && sharedDebt !== null);
+	const isShared = $derived(isLinked && !isLoanPart);
 	const partnerPaid = $derived(isShared && paidBy === 'PARTNER');
 	const fullPrice = $derived(Math.round((amount ?? 0) * 100));
 	const paidByMe = $derived(paidBy === 'ME');
@@ -187,9 +191,9 @@
 			date: new Date(date).toISOString(),
 			description: description.trim(),
 			amountInCents: isShared ? mine! : amountInCents,
-			debtId: isShared ? sharedDebt!.id : null,
-			debtShareInCents: isShared ? debtShare : 0,
-			fullPriceInCents: isShared ? fullPrice : 0,
+			debtId: isLinked ? sharedDebt!.id : null,
+			debtShareInCents: isShared ? debtShare : isLinked && isRepayment ? amountInCents : 0,
+			fullPriceInCents: isLinked ? fullPrice : 0,
 			// Every transaction has an account; one the partner paid moves nothing on it.
 			walletId: partnerPaid ? sharedDebt!.walletId : walletId,
 			budgetId,
@@ -257,7 +261,15 @@
 					</label>
 				</div>
 
-				{#if sharedDebt && type === 'EXPENSE'}
+				{#if sharedDebt && isLoanPart}
+					{#if isRepayment && fullPrice > 0 && type === 'EXPENSE'}
+						<p class="loan-balance">
+							{sharedDebt.description}: {balanceLabel(debtBefore)} → {balanceLabel(
+								debtBefore + fullPrice
+							)}
+						</p>
+					{/if}
+				{:else if sharedDebt && type === 'EXPENSE'}
 					<div class="shared">
 						<div class="shared-controls">
 							<label>
@@ -416,6 +428,11 @@
 </dialog>
 
 <style>
+	.loan-balance {
+		color: var(--pico-muted-color);
+		font-size: 0.875rem;
+	}
+
 	fieldset {
 		margin: 0;
 		padding: 0;

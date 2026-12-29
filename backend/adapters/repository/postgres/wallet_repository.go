@@ -84,12 +84,17 @@ func (r *WalletRepository) RecalculateWalletBalances(userID int) ([]domain.Walle
 		FROM (
 			SELECT w2.id AS wallet_id,
 			       COALESCE((
-			           SELECT SUM(CASE WHEN t.type = 'EXPENSE' THEN -(t.amount_in_cents + t.debt_share_cents) ELSE t.amount_in_cents END)
+			           SELECT SUM(CASE
+			               WHEN t.type <> 'EXPENSE' THEN t.amount_in_cents
+			               WHEN t.debt_share_cents < 0 THEN 0
+			               WHEN t.debt_share_cents > 0 THEN -t.full_price_cents
+			               ELSE -t.amount_in_cents
+			           END)
 			           FROM transactions t WHERE t.wallet_id = w2.id
 			       ), 0)
 			       + COALESCE((
 			           SELECT SUM(CASE WHEN d.direction = 'OWED_TO_ME' THEN -d.amount_in_cents ELSE d.amount_in_cents END)
-			           FROM debts d WHERE d.wallet_id = w2.id
+			           FROM debts d WHERE d.wallet_id = w2.id AND NOT d.outside_wallet
 			       ), 0) AS total
 			FROM wallets w2
 			WHERE w2.user_id = $1

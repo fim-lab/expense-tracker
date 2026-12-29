@@ -52,7 +52,7 @@ func main() {
 	portfolioService := services.NewPortfolioService(repos.TradeRepository(), depotService, stockService, repos.UserRepository())
 	billService := services.NewBillService(repos.BillRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
 	incomeService := services.NewIncomeService(repos.IncomeRepository(), repos.WalletRepository(), repos.BudgetRepository(), repos.GoalRepository(), transactionService)
-	debtService := services.NewDebtService(repos.DebtRepository(), repos.WalletRepository())
+	debtService := services.NewDebtService(repos.DebtRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
 	pensionService := services.NewPensionService(repos.PensionRepository(), repos.UserRepository(), depotService)
 	assetService := services.NewAssetService(repos.AssetRepository())
 	goalService := services.NewGoalService(repos.GoalRepository(), repos.BudgetRepository(), repos.IncomeRepository(), repos.TagRepository())
@@ -232,6 +232,9 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Put("/debts/{id}", debtHandler.UpdateDebt)
 	r.Delete("/debts/{id}", debtHandler.DeleteDebt)
 	r.Post("/debts/{id}/settle", debtHandler.SettleDebt)
+	r.Post("/debts/{id}/pay", debtHandler.PayInstallment)
+	r.Post("/debts/{id}/repay", debtHandler.RepayLoan)
+	r.Get("/debts/{id}/projection", debtHandler.GetProjection)
 
 	r.Get("/stocks", stockHandler.GetStocks)
 	r.Post("/stocks", stockHandler.CreateStock)

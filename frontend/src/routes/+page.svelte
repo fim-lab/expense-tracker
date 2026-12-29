@@ -22,7 +22,7 @@
 	import TrendDownIcon from '$lib/components/icons/TrendDownIcon.svelte';
 	import TrendUpIcon from '$lib/components/icons/TrendUpIcon.svelte';
 	import WalletIcon from '$lib/components/icons/WalletIcon.svelte';
-	import { debtTotals } from '$lib/debts';
+	import { debtTotals, loanBills } from '$lib/debts';
 	import { buildBudgetTree } from '$lib/budgets';
 	import { formatCurrency } from '$lib/utils';
 	import { WEALTH_PARTS, saveWealthExcluded, type WealthPart } from '$lib/wealth';
@@ -110,13 +110,16 @@
 	const monthFromToday = addMonths(today, 1);
 	const dueUntil = $derived(t().dashboard.dueUntil(formatDay(monthFromToday, 'numeric')));
 	const incomingInCents = $derived(dueBeforeInCents(incomes, monthFromToday));
-	const outgoingInCents = $derived(dueBeforeInCents(bills, monthFromToday));
+	// The monthly payments of loans are bills too.
+	const loans = $derived(loanBills(debts));
+	const outgoingInCents = $derived(dueBeforeInCents([...bills, ...loans], monthFromToday));
 
-	// The next due date of every bill and income in that month, soonest first.
+	// The next due date of every bill, loan and income in that month, soonest first.
 	const COMING_UP = 6;
 	const comingUp = $derived(
 		[
 			...bills.map((b) => ({ key: `b${b.id}`, kind: 'bill' as const, item: b })),
+			...loans.map((l) => ({ key: `l${l.id}`, kind: 'bill' as const, item: l })),
 			...incomes.map((i) => ({ key: `i${i.id}`, kind: 'income' as const, item: i }))
 		]
 			.map((e) => ({ ...e, day: dueDayOf(e.item) }))

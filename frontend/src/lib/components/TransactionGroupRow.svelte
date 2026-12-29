@@ -4,6 +4,7 @@
 	import { formatCurrency } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
 	import { lineAmount, lineTargets } from '$lib/transactionLines';
+	import TrendDownIcon from '$lib/components/icons/TrendDownIcon.svelte';
 	import TrendUpIcon from '$lib/components/icons/TrendUpIcon.svelte';
 	import type { TransactionDTO } from '$lib/types';
 
@@ -11,7 +12,7 @@
 		transactions,
 		children
 	}: {
-		/** The transactions of one group, at least two; always incomes. */
+		/** The transactions of one group, at least two; all incomes or all expenses. */
 		transactions: TransactionDTO[];
 		/** The rows of the single transactions, shown when expanded. */
 		children: Snippet;
@@ -20,10 +21,13 @@
 	let expanded = $state(false);
 
 	const first = $derived(transactions[0]);
+	const isExpense = $derived(first.type === 'EXPENSE');
 </script>
 
-<li class="row">
-	<span class="badge" aria-hidden="true"><TrendUpIcon /></span>
+<li class="row" class:expense={isExpense}>
+	<span class="badge" aria-hidden="true">
+		{#if isExpense}<TrendDownIcon />{:else}<TrendUpIcon />{/if}
+	</span>
 	<span class="text">
 		<span class="description">{first.description}</span>
 		<span class="meta">
@@ -33,7 +37,7 @@
 			{#if first.walletName}<span>{first.walletName}</span>{/if}
 		</span>
 	</span>
-	<span class="amount">+{formatCurrency(lineAmount(transactions))}</span>
+	<span class="amount">{isExpense ? '−' : '+'}{formatCurrency(lineAmount(transactions))}</span>
 	<span class="actions">
 		<button
 			type="button"
@@ -60,6 +64,7 @@
 <style>
 	/* Laid out like TransactionRow, which it is listed with. */
 	.row {
+		--tone: var(--pico-color-green-500);
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -67,6 +72,10 @@
 		margin: 0;
 		padding: 0.5rem 0;
 		list-style: none;
+	}
+
+	.row.expense {
+		--tone: var(--pico-del-color);
 	}
 
 	:global(.row) + .row,
@@ -82,8 +91,8 @@
 		width: 2rem;
 		height: 2rem;
 		border-radius: 50%;
-		background: color-mix(in srgb, var(--pico-color-green-500) 14%, transparent);
-		color: var(--pico-color-green-500);
+		background: color-mix(in srgb, var(--tone) 14%, transparent);
+		color: var(--tone);
 	}
 
 	.badge :global(svg) {
@@ -117,7 +126,7 @@
 
 	.amount {
 		flex-shrink: 0;
-		color: var(--pico-color-green-500);
+		color: var(--tone);
 		font-size: 0.875rem;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;

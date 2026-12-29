@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n.svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import ArrowDownLeftIcon from '$lib/components/icons/ArrowDownLeftIcon.svelte';
@@ -13,6 +14,7 @@
 	import DebtDialog from '$lib/components/DebtDialog.svelte';
 	import SettleDialog from '$lib/components/SettleDialog.svelte';
 	import { debtNet, debtTotals } from '$lib/debts';
+	import { outcomeLabel } from '$lib/loanOutcome';
 	import { formatCurrency } from '$lib/utils';
 	import { formatDay as formatDate, localToday } from '$lib/recurrence';
 	import type { Debt } from '$lib/types';
@@ -21,6 +23,7 @@
 
 	// The API sorts: due date first, soonest first, then the rest.
 	const debts: Debt[] = $derived(data.debts);
+	const openCount = $derived(debts.filter((d) => !d.isLoan || d.amountInCents > 0).length);
 	const totals = $derived(debtTotals(debts));
 
 	const walletNames = $derived(new Map(data.wallets.map((w) => [w.id, w.name])));
@@ -54,7 +57,7 @@
 		return walletNames.get(debt.walletId) ?? t().debts.itsAccount;
 	}
 
-	/** The shared debt stays when it is settled, for the next shared expense. */
+	/** The shared debt stays when it is settled, for the next shared expense, and a loan once something was paid back. */
 	function staysOpen(debt: Debt): boolean {
 		return debt.linkedCount > 0 || (debt.isShared && debt.amountInCents > 0);
 	}
@@ -81,7 +84,12 @@
 				? t().debts.goesBack(amount, walletName(debt))
 				: t().debts.takenOut(amount, walletName(debt));
 		const question = t().debts.settleConfirm(debt.description);
-		if (!confirm(debt.amountInCents > 0 ? `${question} ${effect}` : question)) return;
+		const text = debt.outsideWallet
+			? t().loans.deleteConfirm(debt.description)
+			: debt.amountInCents > 0
+				? `${question} ${effect}`
+				: question;
+		if (!confirm(text)) return;
 		busy.add(debt.id);
 		message = '';
 		errorMessage = '';
@@ -91,7 +99,9 @@
 				errorMessage = t().debts.settleFailed(debt.description, await res.text());
 				return;
 			}
-			message = t().debts.settled(debt.description);
+			message = debt.outsideWallet
+				? t().loans.deleted(debt.description)
+				: t().debts.settled(debt.description);
 			await invalidateAll();
 		} finally {
 			busy.delete(debt.id);
@@ -130,7 +140,7 @@
 <article>
 	<header class="toolbar">
 		<span class="summary">
-			{t().debts.count(debts.length)}
+			{t().debts.count(openCount)}
 		</span>
 		<button
 			type="button"
@@ -187,11 +197,16 @@
 								{/if}
 							</td>
 							<td class="col-description" title={debt.description}>
-								{debt.description}
+								{#if debt.isLoan}
+									<a href={resolve('/debts/[id]', { id: String(debt.id) })}>{debt.description}</a>
+									<small class="outcome">{outcomeLabel(debt)}</small>
+								{:else}
+									{debt.description}
+								{/if}
 							</td>
 							<td class="col-direction">
 								{#if debt.amountInCents === 0}
-									<span class="muted">–</span>
+									<span class="muted">{debt.isLoan ? t().loans.paidOff : '–'}</span>
 								{:else}
 									{debt.direction === 'OWED_TO_ME' ? t().debts.owedToMe : t().debts.iOwe}
 								{/if}
@@ -218,7 +233,8 @@
 									>
 										<EditIcon />
 									</button>
-									{#if staysOpen(debt)}
+									<!-- Extra repayments on a loan are made on its own page. -->
+									{#if !debt.isLoan && staysOpen(debt)}
 										<button
 											type="button"
 											class="icon-btn"
@@ -231,13 +247,16 @@
 										>
 											<CheckIcon />
 										</button>
-									{:else}
+									{/if}
+									{#if !staysOpen(debt)}
 										<button
 											type="button"
 											class="icon-btn delete"
 											disabled={busy.has(debt.id)}
-											aria-label={t().debts.settleItem(debt.description)}
-											title={t().debts.settleTitle}
+											aria-label={debt.outsideWallet
+												? t().common.deleteItem(debt.description)
+												: t().debts.settleItem(debt.description)}
+											title={debt.outsideWallet ? t().common.delete : t().debts.settleTitle}
 											onclick={() => settleAndRemove(debt)}
 										>
 											<DeleteIcon />
@@ -255,7 +274,13 @@
 	{/if}
 </article>
 
-<DebtDialog bind:open={dialogOpen} debt={editedDebt} wallets={data.wallets} onsaved={handleSaved} />
+<DebtDialog
+	bind:open={dialogOpen}
+	debt={editedDebt}
+	wallets={data.wallets}
+	budgets={data.budgets}
+	onsaved={handleSaved}
+/>
 <SettleDialog
 	bind:open={settleOpen}
 	debt={settlingDebt}
@@ -323,6 +348,13 @@
 	.col-account {
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.outcome {
+		display: block;
+		color: var(--pico-muted-color);
+		line-height: 1.2;
+		white-space: normal;
 	}
 
 	.col-date {

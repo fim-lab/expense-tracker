@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatCurrency } from '$lib/utils';
+	import { axisFormat, niceScale } from '$lib/chart';
 	import { locale, t } from '$lib/i18n.svelte';
 
 	interface Props {
@@ -18,12 +19,6 @@
 	const plotW = width - pad.left - pad.right;
 	const plotH = height - pad.top - pad.bottom;
 
-	const axisFormat = new Intl.NumberFormat('de-DE', {
-		style: 'currency',
-		currency: 'EUR',
-		maximumFractionDigits: 0
-	});
-
 	function monthLabel(month: string, long = false): string {
 		const [y, m] = month.split('-').map(Number);
 		return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(locale(), {
@@ -33,17 +28,7 @@
 		});
 	}
 
-	// A 1-2-5 step that gives about four gridlines above the larger of the
-	// highest month and the limit.
-	const scale = $derived.by(() => {
-		const peak = Math.max(limitCents, ...months.map((m) => m.spentInCents), 100);
-		const raw = peak / 4;
-		const magnitude = 10 ** Math.floor(Math.log10(raw));
-		const step = [1, 2, 5, 10].map((f) => f * magnitude).find((s) => s >= raw) ?? raw;
-		const max = Math.ceil(peak / step) * step;
-		const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
-		return { max, ticks };
-	});
+	const scale = $derived(niceScale(Math.max(limitCents, ...months.map((m) => m.spentInCents))));
 
 	const y = (cents: number) => pad.top + plotH - (cents / scale.max) * plotH;
 

@@ -175,17 +175,23 @@ func (r *TransactionRepository) searchLocked(userID int, criteria domain.Transac
 }
 
 // A lineKey is what the transactions on one line of a grouped search have in
-// common. Everything but an income is a line of its own, by its id.
+// common. Only incomes and the parts of a loan payment are grouped; everything
+// else is a line of its own, by its id.
 type lineKey struct {
 	id          int
 	day         string
 	description string
 	walletID    int
+	income      bool
+	debtID      int
 }
 
 func lineKeyOf(t domain.Transaction) lineKey {
-	key := lineKey{day: t.Date.Format(time.DateOnly), description: t.Description, walletID: t.WalletID}
-	if t.Type != domain.Income {
+	key := lineKey{day: t.Date.Format(time.DateOnly), description: t.Description, walletID: t.WalletID, income: t.Type == domain.Income}
+	switch {
+	case t.IsLoanPart():
+		key.debtID = *t.DebtID
+	case !key.income:
 		key.id = t.ID
 	}
 	return key
@@ -438,10 +444,6 @@ func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.Transac
 			goalName = goal.Name
 		}
 	}
-	var debtName string
-	if t.DebtID != nil {
-		debtName = r.repo.debts[*t.DebtID].Description
-	}
 	wallet := r.repo.wallets[t.WalletID]
 	return domain.TransactionDTO{
 		ID:            t.ID,
@@ -457,7 +459,6 @@ func (r *TransactionRepository) toDTOLocked(t domain.Transaction) domain.Transac
 
 		DebtShareInCents: t.DebtShareInCents,
 		FullPriceInCents: t.FullPriceInCents,
-		DebtName:         debtName,
 	}
 }
 

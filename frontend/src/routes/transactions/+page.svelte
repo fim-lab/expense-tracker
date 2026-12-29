@@ -9,7 +9,6 @@
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import { formatCurrency, updateParams } from '$lib/utils';
-	import { sharedNote } from '$lib/sharedNote';
 	import { tagsFor } from '$lib/tags';
 	import { lineAmount, lineTagIds, lineTargets, toLines } from '$lib/transactionLines';
 	import type { Tag, TransactionDTO, Wallet } from '$lib/types';
@@ -144,9 +143,6 @@
 			{tx.amountInCents === 0 ? '' : tx.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(
 				tx.amountInCents
 			)}
-			{#if tx.debtName}
-				<small class="shared" title={tx.debtName}>{sharedNote(tx)}</small>
-			{/if}
 		</td>
 		<td class="col-action">
 			<button
@@ -216,7 +212,9 @@
 					style:--tone={walletColors.get(first.walletName)}
 				></span>{/if}{first.walletName}
 		</td>
-		<td class="col-amount">+{formatCurrency(lineAmount(txs))}</td>
+		<td class="col-amount" class:expense={first.type === 'EXPENSE'}>
+			{first.type === 'EXPENSE' ? '−' : '+'}{formatCurrency(lineAmount(txs))}
+		</td>
 		<td class="col-action"></td>
 		<td class="col-action">
 			<button
@@ -516,13 +514,6 @@
 
 	.toggle.expanded svg {
 		transform: none;
-	}
-
-	.shared {
-		display: block;
-		font-size: 0.75rem;
-		line-height: 1.2;
-		color: var(--pico-muted-color);
 	}
 
 	.badge {

@@ -1,4 +1,46 @@
-import type { Debt } from '$lib/types';
+import type { Debt, Recurring } from '$lib/types';
+
+/** The monthly payment of a loan, to be listed among the bills. */
+export interface LoanBill extends Recurring {
+	/** The id of the debt. */
+	id: number;
+	description: string;
+	walletId: number;
+	/** The budget of the interest. */
+	budgetId: number | null;
+	repaymentBudgetId: number | null;
+	interestInCents: number;
+	repaymentInCents: number;
+}
+
+export function loanBills(debts: Debt[]): LoanBill[] {
+	return debts.flatMap((d) =>
+		d.nextPayment
+			? [
+					{
+						id: d.id,
+						description: d.description,
+						walletId: d.walletId,
+						budgetId: d.budgetId,
+						repaymentBudgetId: d.repaymentBudgetId,
+						amountInCents: d.nextPayment.amountInCents,
+						interestInCents: d.nextPayment.interestInCents,
+						repaymentInCents: d.nextPayment.repaymentInCents,
+						frequency: 'MONTHLY' as const,
+						dueDay: d.paymentDay,
+						dueMonth: 0,
+						nextDueDate: d.nextPayment.date,
+						lastDueDate: d.nextPayment.lastDate
+					}
+				]
+			: []
+	);
+}
+
+/** One month's interest, as the API computes it: a twelfth of the yearly rate. */
+export function monthlyInterest(balanceInCents: number, rateBasisPoints: number): number {
+	return Math.round((balanceInCents * rateBasisPoints) / 120000);
+}
 
 export interface DebtTotals {
 	/** What others still owe the user. */
