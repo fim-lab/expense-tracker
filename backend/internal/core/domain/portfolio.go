@@ -28,7 +28,7 @@ type Position struct {
 	// the shares held; sells use up their share of it.
 	PaidTaxInCents int `json:"paidTaxInCents"`
 	// EstimatedTaxInCents is what selling the position today would still
-	// cost in tax, see EstimatedTaxInCents.
+	// cost in tax, see Depot.EstimatedTaxInCents.
 	EstimatedTaxInCents int `json:"estimatedTaxInCents"`
 	// PrepaidTaxes are the payments made on this stock in the depot.
 	PrepaidTaxes []PrepaidTax `json:"prepaidTaxes"`

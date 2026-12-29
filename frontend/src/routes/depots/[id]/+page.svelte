@@ -335,7 +335,10 @@
 							{t().depot.taxEstimate}
 							<span
 								class="info"
-								data-tooltip={t().depot.taxEstimateExplanation}
+								data-tooltip={t().depot.taxEstimateExplanation(
+									formatPercent(data.depot.taxRateBasisPoints ?? 0),
+									data.depot.taxOnFullValue ?? false
+								)}
 								data-placement="left">ⓘ</span
 							>
 						</th>

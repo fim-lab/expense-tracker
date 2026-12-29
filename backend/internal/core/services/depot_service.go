@@ -38,7 +38,7 @@ func (s *depotService) CreateDepot(userID int, d domain.Depot) error {
 		return domain.ErrBudgetNotFound
 	}
 
-	if err := domain.ValidateGrowthPlan(d.MonthlyContributionInCents, d.ExpectedGrowthBasisPoints); err != nil {
+	if err := d.Validate(); err != nil {
 		return err
 	}
 	color, err := domain.NormalizeAccountColor(d.Color)
@@ -94,6 +94,8 @@ func (s *depotService) GetDepots(userID int) ([]domain.DepotDTO, error) {
 			MonthlyContributionInCents: depot.MonthlyContributionInCents,
 			ExpectedGrowthBasisPoints:  depot.ExpectedGrowthBasisPoints,
 			CountsTowardsRetirement:    depot.CountsTowardsRetirement,
+			TaxRateBasisPoints:         depot.TaxRateBasisPoints,
+			TaxOnFullValue:             depot.TaxOnFullValue,
 			Color:                      depot.Color,
 			SortOrder:                  depot.SortOrder,
 		})
@@ -146,7 +148,7 @@ func (s *depotService) UpdateDepot(userID int, d domain.Depot) error {
 		return domain.ErrBudgetNotFound
 	}
 
-	if err := domain.ValidateGrowthPlan(d.MonthlyContributionInCents, d.ExpectedGrowthBasisPoints); err != nil {
+	if err := d.Validate(); err != nil {
 		return err
 	}
 	color, err := domain.NormalizeAccountColor(d.Color)

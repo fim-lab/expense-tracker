@@ -4,6 +4,9 @@
 	import { untrack } from 'svelte';
 	import type { Account, AccountType, Budget, Wallet } from '$lib/types';
 
+	/** 18.5 %: capital gains tax on an equity ETF with 30 % Teilfreistellung. */
+	const DEFAULT_TAX_RATE_BASIS_POINTS = 1850;
+
 	interface Props {
 		/** Whether the dialog is shown; set back to false when it closes. */
 		open: boolean;
@@ -28,6 +31,8 @@
 	let contribution: number | null = $state(null);
 	let growth: number | null = $state(null);
 	let countsTowardsRetirement = $state(false);
+	let taxRate: number | null = $state(null);
+	let taxOnFullValue = $state(false);
 	let color = $state('');
 	let errorMessage = $state('');
 	let saving = $state(false);
@@ -55,6 +60,8 @@
 			: null;
 		growth = editedDepot ? (editedDepot.expectedGrowthBasisPoints ?? 0) / 100 : null;
 		countsTowardsRetirement = editedDepot?.countsTowardsRetirement ?? false;
+		taxRate = (editedDepot?.taxRateBasisPoints ?? DEFAULT_TAX_RATE_BASIS_POINTS) / 100;
+		taxOnFullValue = editedDepot?.taxOnFullValue ?? false;
 		color = (editedWallet?.color || editedDepot?.color) ?? '';
 		errorMessage = '';
 		saving = false;
@@ -105,6 +112,11 @@
 			errorMessage = t().pensions.growthInvalid;
 			return;
 		}
+		const taxRateBasisPoints = Math.round(Number(taxRate || 0) * 100);
+		if (type === 'DEPOT' && (taxRateBasisPoints < 0 || taxRateBasisPoints > 10000)) {
+			errorMessage = t().accounts.taxRateInvalid;
+			return;
+		}
 
 		const payload =
 			type === 'WALLET'
@@ -116,7 +128,9 @@
 						budgetId,
 						monthlyContributionInCents: contributionInCents,
 						expectedGrowthBasisPoints: growthBasisPoints,
-						countsTowardsRetirement
+						countsTowardsRetirement,
+						taxRateBasisPoints,
+						taxOnFullValue
 					};
 
 		saving = true;
@@ -262,6 +276,27 @@
 				<small class="hint">
 					{t().accounts.countsTowardsRetirementHint}
 				</small>
+				<div class="grid">
+					<label>
+						{t().accounts.taxRate}
+						<input
+							type="number"
+							bind:value={taxRate}
+							step="0.01"
+							min="0"
+							max="100"
+							placeholder="0"
+						/>
+					</label>
+					<label>
+						{t().accounts.taxBase}
+						<select bind:value={taxOnFullValue}>
+							<option value={false}>{t().accounts.taxOnGain}</option>
+							<option value={true}>{t().accounts.taxOnFullValue}</option>
+						</select>
+					</label>
+				</div>
+				<small class="hint">{t().accounts.taxHint}</small>
 			{/if}
 
 			{#if errorMessage}

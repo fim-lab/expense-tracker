@@ -172,6 +172,10 @@ export interface Depot {
 	expectedGrowthBasisPoints?: number;
 	/** Shown on the pensions page and counted in its totals. */
 	countsTowardsRetirement?: boolean;
+	/** Expected tax on selling, 1850 = 18.5 %; only feeds the tax estimate. */
+	taxRateBasisPoints?: number;
+	/** The rate applies to the whole value instead of the gain (Altersvorsorgedepot). */
+	taxOnFullValue?: boolean;
 	/** "#rrggbb", or "" for none. */
 	color?: string;
 	/** Position among the user's depots, lowest first; the API returns them in this order. */
@@ -313,7 +317,7 @@ export interface Position {
 	unrealizedGainInCents?: number;
 	/** Prepaid tax (Vorabpauschale) still credited to the shares held; sells use up their share. */
 	paidTaxInCents: number;
-	/** Tax that selling the position today would still cost, after the paid tax. */
+	/** Tax that selling the position today would still cost at the depot's rate, after the paid tax. */
 	estimatedTaxInCents: number;
 	/** Every prepaid tax payment on this stock in the depot, newest first. */
 	prepaidTaxes: PrepaidTax[];

@@ -61,10 +61,10 @@ func (h *DepotHandler) GetDepot(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(depot)
 }
 
-// writeDepotError answers an invalid retirement plan with 400; everything
+// writeDepotError answers an invalid retirement plan, tax rate or color with 400; everything
 // else stays a 500, as before.
 func writeDepotError(w http.ResponseWriter, err error, fallback string) {
-	if errors.Is(err, domain.ErrInvalidMonthlyContribution) || errors.Is(err, domain.ErrInvalidExpectedGrowth) || errors.Is(err, domain.ErrInvalidAccountColor) {
+	if errors.Is(err, domain.ErrInvalidTaxRate) || errors.Is(err, domain.ErrInvalidMonthlyContribution) || errors.Is(err, domain.ErrInvalidExpectedGrowth) || errors.Is(err, domain.ErrInvalidAccountColor) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

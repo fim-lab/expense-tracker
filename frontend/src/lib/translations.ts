@@ -1019,6 +1019,18 @@ const tree = {
 			'Lists the depot on the Pensions page and adds its estimate to the totals there.',
 			'Zeigt das Depot auf der Seite Altersvorsorge und rechnet seine Schätzung in die Summen dort ein.'
 		),
+		taxRate: tr('Expected tax (%)', 'Erwartete Steuer (%)'),
+		taxBase: tr('Applies to', 'Bezogen auf'),
+		taxOnGain: tr('Gain', 'Gewinn'),
+		taxOnFullValue: tr('Whole value', 'Gesamter Wert'),
+		taxHint: tr(
+			'Only used for the tax estimate on the depot. Equity ETFs: about 18.5 % of the gain, single stocks about 26 %. Altersvorsorgedepot: your personal tax rate on the whole value.',
+			'Wird nur für die Steuerschätzung im Depot verwendet. Aktien-ETFs: etwa 18,5 % des Gewinns, Einzelaktien etwa 26 %. Altersvorsorgedepot: dein persönlicher Steuersatz auf den gesamten Wert.'
+		),
+		taxRateInvalid: tr(
+			'The expected tax must be between 0 % and 100 %.',
+			'Die erwartete Steuer muss zwischen 0 % und 100 % liegen.'
+		),
 		deleteTitle: tr('Delete this account', 'Dieses Konto löschen'),
 		recalcConfirm: tr(
 			'Recalculate all wallet balances from the transactions and debts?',
@@ -1534,8 +1546,10 @@ const tree = {
 		),
 		taxEstimate: tr('Tax est.', 'Steuer ca.'),
 		taxEstimateExplanation: tr(
-			"What selling today would cost in tax: 18.5 % of the gain, minus the tax already paid (Vorabpauschale). 18.5 % is roughly the capital gains tax with solidarity surcharge on an equity ETF with 30 % partial exemption (Teilfreistellung); single stocks would be about 26 %. The saver's allowance and church tax are not considered.",
-			'Was ein Verkauf heute an Steuer kosten würde: 18,5 % des Gewinns, abzüglich der bereits gezahlten Steuer (Vorabpauschale). 18,5 % entsprechen etwa der Abgeltungsteuer mit Soli auf einen Aktien-ETF mit 30 % Teilfreistellung; Einzelaktien lägen bei etwa 26 %. Sparerpauschbetrag und Kirchensteuer sind nicht berücksichtigt.'
+			(rate: string, onFullValue: boolean) =>
+				`What selling today would cost in tax: ${rate} of the ${onFullValue ? 'whole value' : 'gain'}, minus the tax already paid (Vorabpauschale). The rate is set on the depot. The saver's allowance and church tax are not considered.`,
+			(rate, onFullValue) =>
+				`Was ein Verkauf heute an Steuer kosten würde: ${rate} ${onFullValue ? 'des gesamten Werts' : 'des Gewinns'}, abzüglich der bereits gezahlten Steuer (Vorabpauschale). Der Satz ist im Depot hinterlegt. Sparerpauschbetrag und Kirchensteuer sind nicht berücksichtigt.`
 		),
 		prepaidTaxTitle: tr(
 			(wkn: string) => `Paid tax · ${wkn}`,

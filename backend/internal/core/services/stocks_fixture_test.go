@@ -33,7 +33,7 @@ func newStockFixture(t *testing.T) stockFixture {
 	if err := repos.BudgetRepository().SaveBudget(domain.Budget{ID: budgetID, UserID: userID, Name: "Investments", LimitCents: 1000000}); err != nil {
 		t.Fatalf("could not seed the budget: %v", err)
 	}
-	if err := repos.DepotRepository().SaveDepot(domain.Depot{ID: depotID, UserID: userID, Name: "Main Depot", WalletID: walletID, BudgetID: budgetID}); err != nil {
+	if err := repos.DepotRepository().SaveDepot(domain.Depot{ID: depotID, UserID: userID, Name: "Main Depot", WalletID: walletID, BudgetID: budgetID, TaxRateBasisPoints: domain.DefaultTaxRateBasisPoints}); err != nil {
 		t.Fatalf("could not seed the depot: %v", err)
 	}
 

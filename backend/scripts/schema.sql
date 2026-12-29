@@ -134,6 +134,10 @@ CREATE TABLE IF NOT EXISTS depots (
     expected_growth_basis_points INT NOT NULL DEFAULT 0 CHECK (expected_growth_basis_points BETWEEN -5000 AND 5000),
     -- shown on the pensions page and counted in its totals
     counts_towards_retirement BOOLEAN NOT NULL DEFAULT FALSE,
+    -- expected tax on selling (1850 = 18.5%), on the gain or on the whole
+    -- value; only feeds the tax estimate
+    tax_rate_basis_points INT NOT NULL DEFAULT 1850 CHECK (tax_rate_basis_points BETWEEN 0 AND 10000),
+    tax_on_full_value BOOLEAN NOT NULL DEFAULT FALSE,
     -- "#rrggbb", or '' for none
     color TEXT NOT NULL DEFAULT '',
     -- position among the user's depots, lowest first
