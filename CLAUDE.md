@@ -93,7 +93,7 @@ A bill (`domain/bill.go`) is a recurring expense with a stored `NextDueDate` (DA
 
 ### Debts
 
-A debt (`domain/debt.go`) is money lent (`OWED_TO_ME`) or borrowed (`OWED_BY_ME`) through a wallet, with an optional `DueDate` (DATE, 12:00 UTC). It is **not a transaction** and never shows up in the transactions list, but it is part of the wallet balance: `DebtRepository` applies `Debt.WalletEffectInCents()` to `wallets.balance_cents` on save, swaps it on update and undoes it on delete (both adapters, and both `RecalculateWalletBalances` include debts). Deleting a debt therefore means "settled": the money goes back to (or out of) the wallet. A wallet with open debts cannot be deleted (`ErrUsedByDebt`). Total wealth on the dashboard is wallets + depots + net of the open debts (`lib/debts.ts`). Existing databases are migrated from the old `transactions.is_debt` flag by `backend/scripts/migrate_debts.sql`; imports turn `isDebt` rows into debts.
+A debt (`domain/debt.go`) is money lent (`OWED_TO_ME`) or borrowed (`OWED_BY_ME`) through a wallet, with an optional `DueDate` (DATE, 12:00 UTC). It is **not a transaction** and never shows up in the transactions list, but it is part of the wallet balance: `DebtRepository` applies `Debt.WalletEffectInCents()` to `wallets.balance_cents` on save, swaps it on update and undoes it on delete (both adapters, and both `RecalculateWalletBalances` include debts). Deleting a debt therefore means "settled": the money goes back to (or out of) the wallet. A wallet with open debts cannot be deleted (`ErrUsedByDebt`). Wealth on the dashboard counts the net of the open debts (`lib/debts.ts`). Existing databases are migrated from the old `transactions.is_debt` flag by `backend/scripts/migrate_debts.sql`; imports turn `isDebt` rows into debts.
 
 ### Shared expenses
 
@@ -101,7 +101,7 @@ At most one debt per user is the running balance of shared expenses (`Debt.IsSha
 
 ### Pensions
 
-A pension (`domain/pension.go`) is a retirement account known only by its last reported balance (`BalanceInCents` as of `BalanceDate`, DATE pinned to 12:00 UTC), plus an optional monthly contribution and an expected annual growth in basis points. It moves no money and is tied to no wallet; the dashboard adds the balances to total wealth. `GET /api/pensions` returns a `PensionOverview`: each pension with its estimate at 1 January of the user's `RetirementYear` (nil without one) and the totals. The projection is deliberately simple (`Pension.ProjectedValueInCents`): per whole year, add twelve contributions, then grow once; a trailing partial year only adds contributions. Monthly income is `PensionWithdrawalRateBasisPoints` (the global 4 % rule) of the projected value / 12. Existing databases get the table from `backend/scripts/migrate_pensions.sql`.
+A pension (`domain/pension.go`) is a retirement account known only by its last reported balance (`BalanceInCents` as of `BalanceDate`, DATE pinned to 12:00 UTC), plus an optional monthly contribution and an expected annual growth in basis points. It moves no money and is tied to no wallet; the balances only count towards wealth when switched on in the dashboard's menu. `GET /api/pensions` returns a `PensionOverview`: each pension with its estimate at 1 January of the user's `RetirementYear` (nil without one) and the totals. The projection is deliberately simple (`Pension.ProjectedValueInCents`): per whole year, add twelve contributions, then grow once; a trailing partial year only adds contributions. Monthly income is `PensionWithdrawalRateBasisPoints` (the global 4 % rule) of the projected value / 12. Existing databases get the table from `backend/scripts/migrate_pensions.sql`.
 
 A pension of type `STATE` (gesetzliche Rente) has no balance and adds nothing to wealth: it stores the two monthly amounts of its statement (`BalanceDate`), earned so far (`GuaranteedMonthlyInCents`) and projected with contributions until retirement (`ProjectedMonthlyInCents`). Both are used as they are, never raised; the user updates them when they change.
 
@@ -112,6 +112,10 @@ A pension of type `STATE` (gesetzliche Rente) has no balance and adds nothing to
 ### Assets
 
 An asset (`domain/asset.go`, UI "Sachwerte") is something owned outside wallets, depots and pensions: a `Description`, a `Type` (`REAL_ESTATE`, `VEHICLE`, `OTHER`, shown as an icon), a `ValueInCents` as of `ValuationDate` (DATE, 12:00 UTC) and a user-defined `SortOrder` (`PUT /api/assets/order`, drag and drop like wallets/depots). It is never projected, moves no money and is tied to no wallet; it only adds to total wealth on the dashboard, without a row of its own. Existing databases get the table from `backend/scripts/migrate_assets.sql`.
+
+### Wealth on the dashboard
+
+The wealth tile sums wallets, depots, net debts, pensions and assets, minus the parts left out in its three-dot menu (`WealthMenu.svelte`, `lib/wealth.ts`). The choice is per browser, in the cookie `wealth_excluded` that only the SvelteKit server reads; without it, pensions are left out. The accounts panel lists pensions either way.
 
 ### Savings goals
 

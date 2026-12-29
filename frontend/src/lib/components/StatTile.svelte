@@ -10,7 +10,8 @@
 		tone = 'primary',
 		note = '',
 		href = '',
-		title = ''
+		title = '',
+		menu
 	}: {
 		label: string;
 		amountInCents?: number;
@@ -24,6 +25,8 @@
 		/** Resolved by the caller. */
 		href?: string;
 		title?: string;
+		/** Placed in the tile's corner; only for tiles without href. */
+		menu?: Snippet;
 	} = $props();
 
 	const shown = $derived(value || formatCurrency(amountInCents));
@@ -42,12 +45,16 @@
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 	<a {href} {title} aria-label={`${label} ${shown}`} class="tile {tone}">{@render content()}</a>
 {:else}
-	<div {title} class="tile {tone}">{@render content()}</div>
+	<div {title} class="tile {tone}">
+		{@render content()}
+		{@render menu?.()}
+	</div>
 {/if}
 
 <style>
 	.tile {
 		--tone: var(--pico-primary);
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;

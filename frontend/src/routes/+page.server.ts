@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import type { Asset, Bill, Goal, Income, Pension, Tag } from '$lib/types';
 import { assetTotalInCents } from '$lib/assets';
+import { WEALTH_COOKIE, parseWealthExcluded } from '$lib/wealth';
 
 // How many lines of the newest transactions the dashboard shows (a salary split
 // across budgets is one line); the full list,
@@ -55,6 +56,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 	const wallets = (walletsRes.ok ? await walletsRes.json() : null) ?? [];
 
 	return {
+		wealthExcluded: parseWealthExcluded(cookies.get(WEALTH_COOKIE)),
 		transactions: recent?.transactions ?? [],
 		total: recent?.total ?? 0,
 		wallets,
