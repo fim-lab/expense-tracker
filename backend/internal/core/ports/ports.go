@@ -182,6 +182,14 @@ type PensionService interface {
 	DeletePension(userID int, id int) error
 }
 
+// ScenarioService answers what-if questions on top of the user's real data. It
+// only reads: nothing is stored or changed.
+type ScenarioService interface {
+	// Compare follows the user's finances until retirement, as they are and
+	// with the changes of the request.
+	Compare(userID int, request domain.ScenarioRequest) (domain.ScenarioComparison, error)
+}
+
 // AssetService manages assets: things the user owns, valued by hand, that
 // only count towards total wealth.
 type AssetService interface {
