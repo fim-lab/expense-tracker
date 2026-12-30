@@ -125,6 +125,10 @@ An asset (`domain/asset.go`, UI "Sachwerte") is something owned outside wallets,
 
 The wealth tile sums wallets, depots, net debts, pensions and assets, minus the parts left out in its three-dot menu (`WealthMenu.svelte`, `lib/wealth.ts`). The choice is per browser, in the cookie `wealth_excluded` that only the SvelteKit server reads; without it, pensions are left out. The accounts panel lists pensions either way.
 
+### Low balance banners
+
+Above the dashboard's tiles, `ShortfallBanner.svelte` names the wallets that could go below zero from today until in 5 days (`forecastBalances` in `lib/forecast.ts`, computed in the frontend only): a red one when bills and loan payments overdraw a wallet although every income arrives, a blue one for the other wallets that would be overdrawn if no income arrived. Overdue items count as due today, and what is due on the same day is netted.
+
 ### Savings goals
 
 A goal (`domain/goal.go`, UI "Sparziele") is an envelope like a budget: money is either in a budget or in a goal, and it stays on its wallet, so wealth is unchanged. `goals.balance_cents` is never written by save/update: it moves through transactions booked on the goal (`Transaction.GoalID`, at most one of `BudgetID`/`GoalID`, adjusted in **both** transaction adapters like budget balances) and through `POST /api/goals/transfer` (`{from, to: {kind: BUDGET|GOAL, id}, amount}`, any combination). An `IncomeShare` has `BudgetID` or `GoalID` (the other 0). A goal can only be deleted when its balance is 0 and no income pays into it; its transactions then lose the goal (`ON DELETE SET NULL`). The frontend keys mixed budget/goal selects as `"b:<id>"` / `"g:<id>"` (`lib/goals.ts`). Existing databases are migrated by `backend/scripts/migrate_goals.sql`.

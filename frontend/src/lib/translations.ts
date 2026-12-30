@@ -1473,6 +1473,20 @@ const tree = {
 	},
 
 	dashboard: {
+		shortfall: tr(
+			(days: number) => `An account could go negative within the next ${days} days`,
+			(days) => `Ein Konto könnte in den nächsten ${days} Tagen ins Minus rutschen`
+		),
+		shortfallWithoutIncome: tr(
+			(days: number) =>
+				`If no income arrives, an account could go negative within the next ${days} days`,
+			(days) => `Ohne Einnahmen könnte ein Konto in den nächsten ${days} Tagen ins Minus rutschen`
+		),
+		shortfallLine: tr(
+			(name: string, date: string, lowest: string) =>
+				`${name}: below zero on ${date}, down to ${lowest}`,
+			(name, date, lowest) => `${name}: am ${date} im Minus, bis zu ${lowest}`
+		),
 		dueUntil: tr(
 			(date: string) => `until ${date}, overdue included`,
 			(date) => `bis ${date}, überfällige eingeschlossen`

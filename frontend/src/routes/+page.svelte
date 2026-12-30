@@ -11,6 +11,7 @@
 	import TransactionDialog from '$lib/components/TransactionDialog.svelte';
 	import TransactionGroupRow from '$lib/components/TransactionGroupRow.svelte';
 	import TransactionRow from '$lib/components/TransactionRow.svelte';
+	import ShortfallBanner from '$lib/components/ShortfallBanner.svelte';
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import WealthMenu from '$lib/components/WealthMenu.svelte';
@@ -24,6 +25,7 @@
 	import WalletIcon from '$lib/components/icons/WalletIcon.svelte';
 	import { debtTotals, loanBills } from '$lib/debts';
 	import { buildBudgetTree } from '$lib/budgets';
+	import { forecastBalances } from '$lib/forecast';
 	import { formatCurrency } from '$lib/utils';
 	import { WEALTH_PARTS, saveWealthExcluded, type WealthPart } from '$lib/wealth';
 	import { addMonths, dueBeforeInCents, dueDayOf, formatDay, localToday } from '$lib/recurrence';
@@ -114,6 +116,8 @@
 	const loans = $derived(loanBills(debts));
 	const outgoingInCents = $derived(dueBeforeInCents([...bills, ...loans], monthFromToday));
 
+	const forecast = $derived(forecastBalances(wallets, [...bills, ...loans], incomes, today));
+
 	// The next due date of every bill, loan and income in that month, soonest first.
 	const COMING_UP = 6;
 	const comingUp = $derived(
@@ -188,6 +192,9 @@
 {#snippet depotIcon()}<BarChartIcon />{/snippet}
 {#snippet debtIcon()}<ScaleIcon />{/snippet}
 {#snippet pensionIcon()}<HourglassIcon />{/snippet}
+
+<ShortfallBanner kind="warning" shortfalls={forecast.expected} />
+<ShortfallBanner kind="info" shortfalls={forecast.worstCase} />
 
 <StatRow>
 	<StatTile

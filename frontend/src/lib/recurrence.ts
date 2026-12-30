@@ -62,23 +62,32 @@ export function addMonths(isoDay: IsoDay, months: number, day?: number): IsoDay 
 	return dayInMonth(y, m, months, day ?? d);
 }
 
+export function addDays(isoDay: IsoDay, days: number): IsoDay {
+	const [y, m, d] = isoDay.split('-').map(Number);
+	const day = new Date(y, m - 1, d + days);
+	return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
 /**
- * The money due before `until` (exclusive): every occurrence from each item's
- * next due date on, so overdue items count, and an overdue monthly item can
- * count twice. An item with an end is not counted after it.
+ * The days an item is due before `until` (exclusive): every occurrence from its
+ * next due date on, so an overdue one counts, and an overdue monthly item can
+ * be due twice. An item with an end is not due after it.
  */
-export function dueBeforeInCents(items: Recurring[], until: IsoDay): number {
-	let sum = 0;
-	for (const item of items) {
-		const period = frequencyMonths(item.frequency);
-		const last = item.lastDueDate?.slice(0, 10) ?? null;
-		let due = dueDayOf(item);
-		for (let i = 1; due < until && (last === null || due <= last) && i <= 24; i++) {
-			sum += item.amountInCents;
-			due = addMonths(dueDayOf(item), i * period, item.dueDay);
-		}
+export function dueDaysBefore(item: Recurring, until: IsoDay): IsoDay[] {
+	const period = frequencyMonths(item.frequency);
+	const last = item.lastDueDate?.slice(0, 10) ?? null;
+	const days: IsoDay[] = [];
+	let due = dueDayOf(item);
+	for (let i = 1; due < until && (last === null || due <= last) && i <= 24; i++) {
+		days.push(due);
+		due = addMonths(dueDayOf(item), i * period, item.dueDay);
 	}
-	return sum;
+	return days;
+}
+
+/** The money due before `until` (exclusive), see dueDaysBefore. */
+export function dueBeforeInCents(items: Recurring[], until: IsoDay): number {
+	return items.reduce((sum, i) => sum + i.amountInCents * dueDaysBefore(i, until).length, 0);
 }
 
 /** Monthly items in full, quarterly ones divided by 3, yearly ones by 12. */
