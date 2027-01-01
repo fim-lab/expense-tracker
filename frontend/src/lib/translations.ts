@@ -20,6 +20,9 @@ const plural = (n: number, one: string, other: string) => (n === 1 ? one : other
 
 const tree = {
 	common: {
+		options: tr('Options', 'Auswahl'),
+		showOptions: tr('Show options', 'Auswahl anzeigen'),
+		noMatches: tr('No matches', 'Keine Treffer'),
 		save: tr('Save', 'Speichern'),
 		cancel: tr('Cancel', 'Abbrechen'),
 		close: tr('Close', 'Schließen'),
@@ -1634,6 +1637,14 @@ const tree = {
 		newTrade: tr('New trade', 'Neuer Trade'),
 		buy: tr('Buy', 'Kauf'),
 		sell: tr('Sell', 'Verkauf'),
+		shares: tr(
+			(n: number) => `${n} ${plural(n, 'share', 'shares')}`,
+			(n) => `${n} Stück`
+		),
+		newPosition: tr(
+			(wkn: string) => `New position: ${wkn}`,
+			(wkn) => `Neue Position: ${wkn}`
+		),
 		newStockTitle: tr(
 			'New stock: its ticker fetches the current price',
 			'Neues Wertpapier: über den Ticker wird der aktuelle Kurs abgerufen'

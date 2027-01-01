@@ -3,6 +3,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import Combobox from '$lib/components/Combobox.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import StockEditorRow from '$lib/components/StockEditorRow.svelte';
@@ -79,14 +80,19 @@
 		goto(`?${params.toString()}`, { keepFocus: true, replaceState: true, noScroll: true });
 	}
 
-	const heldWKNs = $derived(data.portfolio.positions.map((p: Position) => p.wkn));
-
 	// Stocks are created by their first trade. Their ticker (for live prices) is
 	// asked for there, and edited later right on the position.
 	const stocksById = $derived(new Map(data.stocks.map((s: Stock) => [s.id, s])));
 	const knownWKNs = $derived(new Set(data.stocks.map((s: Stock) => s.wkn.toUpperCase())));
 	const isNewStock = $derived(
 		tradeType === 'BUY' && wkn.trim() !== '' && !knownWKNs.has(wkn.trim().toUpperCase())
+	);
+	const heldStocks = $derived(
+		data.portfolio.positions.map((p: Position) => ({
+			value: p.wkn,
+			detail: stocksById.get(p.stockId)?.ticker,
+			hint: t().depot.shares(p.quantity)
+		}))
 	);
 	let editingStockId = $state<number | null>(null);
 	let stockMessage = $state('');
@@ -261,15 +267,16 @@
 				<option value="SELL">{t().depot.sell}</option>
 			</select>
 		</label>
-		<label class="field-wkn">
-			WKN
-			<input type="text" list="wkn-options" bind:value={wkn} autocomplete="on" required />
-			<datalist id="wkn-options">
-				{#each heldWKNs as option (option)}
-					<option value={option}></option>
-				{/each}
-			</datalist>
-		</label>
+		<div class="field-wkn">
+			<label for="trade-wkn">WKN</label>
+			<Combobox
+				id="trade-wkn"
+				bind:value={wkn}
+				options={heldStocks}
+				newLabel={tradeType === 'BUY' ? t().depot.newPosition : undefined}
+				required
+			/>
+		</div>
 		{#if isNewStock}
 			<label class="field-ticker">
 				<span title={t().depot.newStockTitle}
@@ -682,6 +689,9 @@
 	}
 
 	.field-wkn {
+		display: flex;
+		flex-direction: column;
+		gap: 0.125rem;
 		flex: 1 1 7rem;
 	}
 
