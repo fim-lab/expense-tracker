@@ -125,46 +125,8 @@ const tree = {
 
 	settings: {
 		title: tr('Settings', 'Einstellungen'),
-		retirementYear: tr('Year of retirement', 'Jahr des Renteneintritts'),
-		retirementYearPlaceholder: tr('e.g. 2055', 'z. B. 2055'),
-		retirementYearHint: tr(
-			'Leave empty if you have not planned it yet.',
-			'Leer lassen, wenn du es noch nicht geplant hast.'
-		),
-		retirementYearInvalid: tr(
-			(min: number, max: number) =>
-				`The retirement year must be a whole number between ${min} and ${max}.`,
-			(min, max) =>
-				`Das Jahr des Renteneintritts muss eine ganze Zahl zwischen ${min} und ${max} sein.`
-		),
-		targetIncome: tr('Target monthly income (EUR)', 'Gewünschtes Monatseinkommen (EUR)'),
-		targetIncomeHint: tr(
-			'What you want to live on per month in retirement, state pension included.',
-			'Wovon du in der Rente im Monat leben möchtest, inklusive gesetzlicher Rente.'
-		),
-		targetIncomeToday: tr(
-			(inflation: string, today: string) =>
-				`At ${inflation} inflation, this equals ${today} today.`,
-			(inflation, today) => `Bei ${inflation} Inflation entspricht das heute ${today}.`
-		),
-		targetIncomeInvalid: tr(
-			'The target income must be greater than zero.',
-			'Das gewünschte Einkommen muss größer als null sein.'
-		),
-		goals: tr('Goals on the pensions page', 'Ziele auf der Seite Altersvorsorge'),
-		coastHint: tr('stop paying in', 'nichts mehr einzahlen'),
-		fireHint: tr('live off your depots', 'von den Depots leben'),
-		goalsHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
 		language: tr('Language', 'Sprache'),
 		languageHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
-		loadFailed: tr(
-			(error: string) => `Could not load your settings: ${error}`,
-			(error) => `Deine Einstellungen konnten nicht geladen werden: ${error}`
-		),
-		saveFailed: tr(
-			(error: string) => `Could not save your settings: ${error}`,
-			(error) => `Deine Einstellungen konnten nicht gespeichert werden: ${error}`
-		),
 		importTitle: tr('Import transactions', 'Buchungen importieren'),
 		importFile: tr('JSON export', 'JSON-Export'),
 		importSubmit: tr('Import', 'Importieren'),
@@ -615,13 +577,9 @@ const tree = {
 		),
 		atRetirement: tr('At retirement', 'Zur Rente'),
 		monthlyIncome: tr('Monthly income', 'Monatsrente'),
-		fromYear: tr(
-			(year: number) => `from ${year}, as planned`,
-			(year) => `ab ${year}, wie geplant`
-		),
 		setYearHint: tr(
-			'Set your retirement year in the settings (gear icon) to see what your savings are estimated to be worth at retirement and what monthly income they could pay.',
-			'Lege in den Einstellungen (Zahnrad) dein Jahr des Renteneintritts fest, um zu sehen, wie viel deine Ersparnisse dann voraussichtlich wert sind und welches monatliche Einkommen sie bringen könnten.'
+			'Set your retirement year under “Retirement plan” to see what your savings are estimated to be worth at retirement and what monthly income they could pay.',
+			'Lege unter „Rentenplanung“ dein Jahr des Renteneintritts fest, um zu sehen, wie viel deine Ersparnisse dann voraussichtlich wert sind und welches monatliche Einkommen sie bringen könnten.'
 		),
 		month: tr('month', 'Monat'),
 		perYear: tr('p.a.', 'p. a.'),
@@ -664,23 +622,75 @@ const tree = {
 		earnedSoFar: tr(
 			(amount: string) => `${amount} earned so far`,
 			(amount) => `${amount} bisher erreicht`
-		),
-		stateIncluded: tr(
-			'Plus the projected state pension.',
-			'Dazu kommt die voraussichtliche gesetzliche Rente.'
 		)
 	},
 
-	coast: {
-		title: tr('Coast FIRE', 'Coast FIRE'),
-		explanation: tr(
-			(withdrawal: string) =>
-				`The share of your target income you would reach at retirement without paying in any more. Assumes you stop paying in, both into your savings and into the state pension. Savings keep growing at their expected rates and then pay out ${withdrawal} a year. The state pension is estimated between the current and the projected amount, depending on when you stop. Not included: inflation, taxes, health insurance and deductions for retiring early.`,
-			(withdrawal) =>
-				`Der Anteil deines Wunscheinkommens, den du zur Rente ohne weitere Einzahlungen erreichen würdest. Annahme: Du zahlst nichts mehr ein, weder in deine Ersparnisse noch in die gesetzliche Rente. Die Ersparnisse wachsen weiter mit der erwarteten Rate, danach werden ${withdrawal} pro Jahr entnommen. Die gesetzliche Rente wird zwischen bisher erreichtem und voraussichtlichem Betrag geschätzt, je nachdem, wann du aufhörst. Nicht enthalten: Inflation, Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
+	plan: {
+		title: tr('Retirement plan', 'Rentenplanung'),
+		retirementYear: tr('Year of retirement', 'Jahr des Renteneintritts'),
+		retirementYearPlaceholder: tr('e.g. 2055', 'z. B. 2055'),
+		retirementYearInvalid: tr(
+			(min: number, max: number) =>
+				`The retirement year must be a whole number between ${min} and ${max}.`,
+			(min, max) =>
+				`Das Jahr des Renteneintritts muss eine ganze Zahl zwischen ${min} und ${max} sein.`
 		),
-		reached: tr('Reached', 'Erreicht'),
-		reachedNote: tr('you could stop paying in', 'du könntest aufhören einzuzahlen'),
+		targetIncome: tr('Target monthly income (EUR)', 'Gewünschtes Monatseinkommen (EUR)'),
+		targetIncomeHint: tr(
+			'What you want to live on per month in retirement, state pension included.',
+			'Wovon du in der Rente im Monat leben möchtest, inklusive gesetzlicher Rente.'
+		),
+		targetIncomeToday: tr(
+			(inflation: string, today: string) =>
+				`At ${inflation} inflation, this equals ${today} today.`,
+			(inflation, today) => `Bei ${inflation} Inflation entspricht das heute ${today}.`
+		),
+		targetIncomeInvalid: tr(
+			'The target income must be greater than zero.',
+			'Das gewünschte Einkommen muss größer als null sein.'
+		),
+		goals: tr('Tiles to show', 'Angezeigte Kacheln'),
+		goalHints: {
+			coast: tr('give up saving, keep working', 'Sparen aufgeben, weiter arbeiten'),
+			barista: tr('give up the career for an easier job', 'Karriere gegen leichteren Job tauschen'),
+			lean: tr(
+				'give up working, with less until retirement',
+				'Arbeiten aufgeben, bis zur Rente mit weniger'
+			),
+			fire: tr('give up working, with your full target', 'Arbeiten aufgeben, mit vollem Einkommen'),
+			retirement: tr('work and save as planned', 'wie geplant arbeiten und sparen')
+		},
+		baristaIncome: tr('Monthly income from that job (EUR)', 'Monatseinkommen aus diesem Job (EUR)'),
+		baristaIncomeMissing: tr(
+			'Enter an amount to see the tile.',
+			'Gib einen Betrag ein, um die Kachel zu sehen.'
+		),
+		baristaIncomeInvalid: tr(
+			'The income from the barista job must be greater than zero.',
+			'Das Einkommen aus dem Barista-Job muss größer als null sein.'
+		),
+		savedHint: tr(
+			'Changes apply right away. Which tiles you see is saved in this browser only.',
+			'Änderungen gelten sofort. Welche Kacheln du siehst, wird nur in diesem Browser gespeichert.'
+		),
+		loadFailed: tr(
+			(error: string) => `Could not load your retirement plan: ${error}`,
+			(error) => `Deine Rentenplanung konnte nicht geladen werden: ${error}`
+		),
+		saveFailed: tr(
+			(error: string) => `Could not save your retirement plan: ${error}`,
+			(error) => `Deine Rentenplanung konnte nicht gespeichert werden: ${error}`
+		)
+	},
+
+	// The tiles are milestones on the way to retirement. Each explanation starts
+	// with what the user can give up, then what that pays, then how it is counted.
+	milestones: {
+		fromToday: tr('a month from today', 'im Monat ab heute'),
+		fromYear: tr(
+			(year: number) => `a month from ${year}`,
+			(year) => `im Monat ab ${year}`
+		),
 		reachedIn: tr(
 			(year: number) => `goal reached in ${year}`,
 			(year) => `Ziel ${year} erreicht`
@@ -689,20 +699,135 @@ const tree = {
 			(percent: number, year: number) => `goal not reached, ${percent}\u00a0% by ${year}`,
 			(percent, year) => `Ziel nicht erreicht, ${percent}\u00a0% bis ${year}`
 		),
+		notIncluded: tr(
+			'Not included: inflation, taxes, health insurance and deductions for retiring early.',
+			'Nicht enthalten: Inflation, Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.'
+		),
 		setTarget: tr(
-			'Set a target monthly income in the settings (gear icon) to see when you reach your goal.',
-			'Lege in den Einstellungen (Zahnrad) ein gewünschtes Monatseinkommen fest, um zu sehen, wann du dein Ziel erreichst.'
+			'Set a target monthly income under “Retirement plan” to see when you reach your goal.',
+			'Lege unter „Rentenplanung“ ein gewünschtes Monatseinkommen fest, um zu sehen, wann du dein Ziel erreichst.'
+		)
+	},
+
+	coast: {
+		title: tr('Coast FIRE', 'Coast FIRE'),
+		reachedNote: tr('you could stop saving', 'du könntest aufhören zu sparen'),
+		giveUp: tr(
+			'You give up saving: you keep your job but pay nothing more in.',
+			'Du gibst das Sparen auf: Du arbeitest weiter, zahlst aber nichts mehr ein.'
+		),
+		income: tr(
+			(income: string, year: number) =>
+				`Starting today, you would get about ${income} a month from ${year} on.`,
+			(income, year) => `Ab heute umgesetzt, bekommst du ab ${year} etwa ${income} im Monat.`
+		),
+		details: tr(
+			(rate: string) =>
+				`Savings and depots keep growing until retirement, then pay out ${rate} a year. The state pension counts as far as you have earned it.`,
+			(rate) =>
+				`Vorsorge und Depots wachsen bis zur Rente weiter und zahlen dann ${rate} pro Jahr aus. Die gesetzliche Rente zählt, soweit du sie schon erreicht hast.`
+		)
+	},
+
+	barista: {
+		title: tr('Barista FIRE', 'Barista FIRE'),
+		reachedNote: tr('an easier job would do', 'ein leichterer Job würde reichen'),
+		giveUp: tr(
+			'You give up your career: an easier job plus your depots is enough.',
+			'Du gibst die Karriere auf: Ein leichterer Job plus deine Depots reicht.'
+		),
+		income: tr(
+			(depots: string, job: string, total: string) =>
+				`Starting today, you would get about ${depots} a month from your depots and ${job} from the job, ${total} together.`,
+			(depots, job, total) =>
+				`Ab heute umgesetzt, bekommst du etwa ${depots} im Monat aus deinen Depots und ${job} aus dem Job, zusammen ${total}.`
+		),
+		details: tr(
+			(rate: string) =>
+				`The percentage is how much of the rest of your target, after the job, your depots pay at ${rate} a year.`,
+			(rate) =>
+				`Der Prozentwert zeigt, wie viel vom Rest deines Wunscheinkommens, nach Abzug des Jobs, deine Depots bei ${rate} Entnahme pro Jahr bringen.`
+		)
+	},
+
+	lean: {
+		title: tr('Lean FIRE', 'Lean FIRE'),
+		reachedNote: tr('you could stop working, on less', 'du könntest mit weniger aufhören'),
+		giveUp: tr(
+			'You give up working, and live on less until retirement.',
+			'Du gibst das Arbeiten auf und lebst bis zur Rente von weniger.'
+		),
+		income: tr(
+			(now: string, later: string, year: number) =>
+				`Starting today, you would get about ${now} a month from your depots, and about ${later} from ${year} on.`,
+			(now, later, year) =>
+				`Ab heute umgesetzt, bekommst du etwa ${now} im Monat aus deinen Depots und ab ${year} etwa ${later}.`
+		),
+		whenReached: tr(
+			(year: number, now: string, target: string, retirement: number) =>
+				`In ${year} you could stop working on ${now} a month and still reach ${target} in ${retirement} with your pensions.`,
+			(year, now, target, retirement) =>
+				`${year} könntest du mit ${now} im Monat aufhören zu arbeiten und würdest ${retirement} mit deiner Vorsorge trotzdem ${target} erreichen.`
+		),
+		today: tr(
+			(now: string, later: string, year: number) =>
+				`Today it would be ${now} a month, and ${later} from ${year} on.`,
+			(now, later, year) => `Heute wären es ${now} im Monat und ab ${year} ${later}.`
+		),
+		details: tr(
+			(rate: string) =>
+				`Your depots pay ${rate} a year and stop growing, because you take the growth out. Your pensions are added at retirement: they keep growing, but nothing more is paid in.`,
+			(rate) =>
+				`Deine Depots zahlen ${rate} pro Jahr aus und wachsen nicht weiter, weil du das Wachstum entnimmst. Zur Rente kommt deine Vorsorge dazu: Sie wächst weiter, aber ohne neue Beiträge.`
 		)
 	},
 
 	fire: {
 		title: tr('FIRE', 'FIRE'),
-		reachedNote: tr('you could live off your depots', 'du könntest von deinen Depots leben'),
-		explanation: tr(
-			(withdrawal: string) =>
-				`The share of your target income your depots would pay right away, at ${withdrawal} a year and without waiting for retirement. Only depots marked "Count towards retirement" count: the state pension and other pensions do not pay out before retirement. The year assumes you keep paying in as planned. Not included: inflation, taxes and health insurance.`,
-			(withdrawal) =>
-				`Der Anteil deines Wunscheinkommens, den deine Depots sofort bringen würden, bei ${withdrawal} Entnahme pro Jahr und ohne bis zur Rente zu warten. Es zählen nur Depots mit dem Häkchen „Zur Altersvorsorge zählen“: Die gesetzliche Rente und andere Vorsorge zahlen vor der Rente nichts aus. Das Jahr setzt voraus, dass du wie geplant weiter einzahlst. Nicht enthalten: Inflation, Steuern und Krankenversicherung.`
+		reachedNote: tr('you could stop working', 'du könntest aufhören zu arbeiten'),
+		giveUp: tr(
+			'You give up working, with your full target income from day one.',
+			'Du gibst das Arbeiten auf, mit deinem vollen Wunscheinkommen ab dem ersten Tag.'
+		),
+		income: tr(
+			(now: string, later: string, year: number) =>
+				`Starting today, you would get about ${now} a month from your depots, and about ${later} from ${year} on, when your pensions are added.`,
+			(now, later, year) =>
+				`Ab heute umgesetzt, bekommst du etwa ${now} im Monat aus deinen Depots und ab ${year}, wenn deine Vorsorge dazukommt, etwa ${later}.`
+		),
+		whenReached: tr(
+			(now: string, year: number, target: string, retirement: number, later: string) =>
+				`Today you would get ${now} a month, in ${year} you would reach ${target}, and in ${retirement} you would get ${later} with your pensions.`,
+			(now, year, target, retirement, later) =>
+				`Heute würdest du ${now} im Monat bekommen, ${year} würdest du ${target} erreichen und ${retirement} mit deiner Vorsorge ${later} bekommen.`
+		),
+		details: tr(
+			(rate: string) =>
+				`Only depots that count towards retirement are included, at ${rate} a year: pensions do not pay out before retirement.`,
+			(rate) =>
+				`Es zählen nur Depots, die zur Altersvorsorge gehören, bei ${rate} Entnahme pro Jahr: Renten zahlen vorher nichts aus.`
+		)
+	},
+
+	retirement: {
+		title: tr('Retirement', 'Rente'),
+		asPlanned: tr(
+			(year: number) => `from ${year}, as planned`,
+			(year) => `ab ${year}, wie geplant`
+		),
+		giveUp: tr(
+			'Nothing left to give up: you work and save as planned until retirement, then everything pays out.',
+			'Nichts mehr aufzugeben: Du arbeitest und sparst wie geplant bis zur Rente, dann zahlt alles aus.'
+		),
+		income: tr(
+			(income: string, year: number) => `You would get about ${income} a month from ${year} on.`,
+			(income, year) => `Ab ${year} bekommst du etwa ${income} im Monat.`
+		),
+		details: tr(
+			(rate: string) =>
+				`Savings and depots pay out ${rate} of their value at retirement per year, which should last about 30 years. The projected state pension is added.`,
+			(rate) =>
+				`Vorsorge und Depots zahlen pro Jahr ${rate} ihres Werts bei Renteneintritt aus, was etwa 30 Jahre reichen sollte. Dazu kommt die voraussichtliche gesetzliche Rente.`
 		)
 	},
 

@@ -10,6 +10,7 @@
 		tone = 'primary',
 		note = '',
 		href = '',
+		onclick,
 		title = '',
 		menu,
 		fill
@@ -25,11 +26,13 @@
 		note?: string;
 		/** Resolved by the caller. */
 		href?: string;
+		/** Makes the whole tile a button; not together with href or menu. */
+		onclick?: () => void;
 		title?: string;
 		/** Placed in the tile's corner; only for tiles without href. */
 		menu?: Snippet;
 		/** Fills the icon badge from the bottom, up to this percentage. */
-		fill?: { percent: number; color: 'water' | 'fire' };
+		fill?: { percent: number; color: 'water' | 'leaf' | 'coffee' | 'fire' };
 	} = $props();
 
 	const shown = $derived(value || formatCurrency(amountInCents));
@@ -51,6 +54,8 @@
 {#if href}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 	<a {href} {title} aria-label={`${label} ${shown}`} class="tile {tone}">{@render content()}</a>
+{:else if onclick}
+	<button type="button" {title} {onclick} class="tile {tone}">{@render content()}</button>
 {:else}
 	<div {title} class="tile {tone}">
 		{@render content()}
@@ -75,6 +80,21 @@
 		text-decoration: none;
 	}
 
+	/* Undoes Pico's button. */
+	button.tile {
+		width: 100%;
+		margin: 0;
+		font-weight: inherit;
+		line-height: inherit;
+		text-align: left;
+	}
+
+	button.tile:focus-visible {
+		border-color: var(--tone);
+		box-shadow: 0 0 0 var(--pico-outline-width) var(--pico-primary-focus);
+	}
+
+	button.tile:hover,
 	a.tile:hover {
 		border-color: color-mix(in srgb, var(--tone) 50%, transparent);
 	}
@@ -108,7 +128,8 @@
 	.filling {
 		position: relative;
 		overflow: hidden;
-		color: var(--pico-color);
+		/* Not --pico-color: Pico changes that inside buttons, also on hover. */
+		color: inherit;
 	}
 
 	.filling > :global(svg) {
@@ -123,6 +144,14 @@
 
 	.water {
 		background: linear-gradient(to top, rgb(2 132 199 / 75%), rgb(56 189 248 / 65%));
+	}
+
+	.leaf {
+		background: linear-gradient(to top, rgb(21 128 61 / 75%), rgb(132 204 22 / 65%));
+	}
+
+	.coffee {
+		background: linear-gradient(to top, rgb(120 66 32 / 80%), rgb(200 150 100 / 70%));
 	}
 
 	.fire {
@@ -166,6 +195,14 @@
 	.note {
 		color: var(--pico-muted-color);
 		font-size: 0.75rem;
+	}
+
+	/* Room for five tiles in a row on a small window. */
+	@media (max-width: 1200px) {
+		.tile {
+			gap: 0.5rem;
+			padding: 0.75rem;
+		}
 	}
 
 	@media (max-width: 768px) {

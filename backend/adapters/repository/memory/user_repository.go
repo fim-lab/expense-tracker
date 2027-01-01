@@ -54,13 +54,14 @@ func (r *UserRepository) GetUserByID(userID int) (domain.User, error) {
 	return domain.User{}, domain.ErrUserNotFound
 }
 
-func (r *UserRepository) UpdateRetirementPlan(userID int, year, targetMonthlyIncomeInCents *int) error {
+func (r *UserRepository) UpdateRetirementPlan(userID int, year, targetMonthlyIncomeInCents, baristaMonthlyIncomeInCents *int) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
 	for username, user := range r.repo.users {
 		if user.ID == userID {
 			user.RetirementYear = copyInt(year)
 			user.TargetMonthlyIncomeInCents = copyInt(targetMonthlyIncomeInCents)
+			user.BaristaMonthlyIncomeInCents = copyInt(baristaMonthlyIncomeInCents)
 			r.repo.users[username] = user
 			return nil
 		}

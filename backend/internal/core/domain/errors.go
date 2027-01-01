@@ -61,6 +61,7 @@ var (
 	ErrInvalidBudgetIcon          = errors.New("icon is not valid")
 	ErrInvalidRetirementYear      = errors.New("retirement year must be between 1950 and 2150")
 	ErrInvalidTargetIncome        = errors.New("target monthly income must be greater than zero")
+	ErrInvalidBaristaIncome       = errors.New("barista monthly income must be greater than zero")
 	ErrInvalidPensionType         = errors.New("pension type must be SAVINGS or STATE")
 	ErrInvalidStatePension        = errors.New("the projected state pension must be greater than zero and not below the guaranteed one")
 	ErrPensionNotFound            = errors.New("pension not found or unauthorized")

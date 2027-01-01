@@ -133,6 +133,13 @@ type PensionOverview struct {
 	Coast *GoalEstimate `json:"coast"`
 	// Fire counts the depots alone; nil like Coast.
 	Fire *GoalEstimate `json:"fire"`
+	// Lean is nil like Coast. Its monthly income is also what someone living
+	// off the depots from today gets from retirement on.
+	Lean *GoalEstimate `json:"lean"`
+	// Barista is nil like Coast, and without a BaristaMonthlyIncomeInCents.
+	Barista *GoalEstimate `json:"barista"`
+	// BaristaMonthlyIncomeInCents is the user's setting, nil without one.
+	BaristaMonthlyIncomeInCents *int `json:"baristaMonthlyIncomeInCents"`
 	// TotalBalanceInCents is the pensions alone: total wealth already counts
 	// the depots.
 	TotalBalanceInCents    int `json:"totalBalanceInCents"`

@@ -124,6 +124,8 @@ export interface User {
 	retirementYear: number | null;
 	/** All income together once retired, as an amount of that time; null when not set. */
 	targetMonthlyIncomeInCents: number | null;
+	/** What an easier job would pay per month until retirement; null when not set. */
+	baristaMonthlyIncomeInCents: number | null;
 }
 
 export interface Budget {
@@ -481,8 +483,15 @@ export interface GoalEstimate {
 	percent: number;
 	/** The same at retirement, when paying in until then. */
 	planPercent: number;
+	/** The income behind percent: at retirement (coast, lean) or right away (barista, FIRE). */
+	monthlyIncomeInCents: number;
 	/** Null when the goal is not reached until retirement. */
 	year: number | null;
+	/**
+	 * The income when stopping work on the day the goal is reached; only set for
+	 * lean and fire, and null when it is not reached.
+	 */
+	whenReached: { untilRetirementInCents: number; fromRetirementInCents: number } | null;
 }
 
 export interface PensionOverview {
@@ -491,6 +500,14 @@ export interface PensionOverview {
 	coast: GoalEstimate | null;
 	/** The depots alone, without waiting for retirement; null like coast. */
 	fire: GoalEstimate | null;
+	/**
+	 * Living off the depots from today, with the target reached at retirement
+	 * only; null like coast. Its income is the one from retirement on.
+	 */
+	lean: GoalEstimate | null;
+	/** Like fire, with the target reduced by the barista income; null without one. */
+	barista: GoalEstimate | null;
+	baristaMonthlyIncomeInCents: number | null;
 	pensions: PensionDTO[];
 	depots: RetirementDepotDTO[];
 	retirementYear: number | null;

@@ -51,8 +51,8 @@ func TestEstimateCoast(t *testing.T) {
 		grow := []domain.GrowthPlan{{ValueInCents: 1_000_000, From: today, MonthlyContributionInCents: 100, GrowthBasisPoints: 700}}
 		got := domain.EstimateCoast(grow, nil, 1_000, today, retirement)
 		// 10000 * 1.07^10 = 19671.51 pays 65.57 a month; the target is 10.00.
-		if got.Percent != 655 {
-			t.Errorf("coast percent = %d, want 655", got.Percent)
+		if got.Percent != 655 || got.MonthlyIncomeInCents != 6_557 {
+			t.Errorf("coast = %+v, want 655 %% and 65.57", got)
 		}
 	})
 
@@ -96,7 +96,7 @@ func TestEstimateFire(t *testing.T) {
 		plans := depot(20_000_000, 0, 700)
 		fire := domain.EstimateFire(plans, target, today, retirement)
 		// 200000 * 1.07^6 = 300146.07.
-		if fire.Percent != 66 || fire.Year == nil || *fire.Year != 2032 {
+		if fire.Percent != 66 || fire.MonthlyIncomeInCents != 66_667 || fire.Year == nil || *fire.Year != 2032 {
 			t.Errorf("fire = %+v, want 66 %% and 2032", fire)
 		}
 		if coast := domain.EstimateCoast(plans, nil, target, today, retirement); coast.Percent < 100 || *coast.Year != 2026 {
@@ -114,6 +114,98 @@ func TestEstimateFire(t *testing.T) {
 	t.Run("not reached until retirement", func(t *testing.T) {
 		if got := domain.EstimateFire(depot(15_000_000, 0, 0), target, today, retirement); got.Percent != 50 || got.PlanPercent != 50 || got.Year != nil {
 			t.Errorf("fire = %+v, want 50 %% and no year", got)
+		}
+	})
+}
+
+func TestEstimateLean(t *testing.T) {
+	today := day(2026, time.January, 1)
+	retirement := domain.RetirementDate(2036)
+	depots := []domain.GrowthPlan{{ValueInCents: 20_000_000, From: today, GrowthBasisPoints: 700}}
+	savings := []domain.GrowthPlan{{ValueInCents: 1_000_000, From: today, MonthlyContributionInCents: 100, GrowthBasisPoints: 700}}
+	state := []domain.Pension{{Type: domain.PensionState, GuaranteedMonthlyInCents: 40_000, ProjectedMonthlyInCents: 120_000, BalanceDate: today}}
+
+	t.Run("the depots stop growing, the pensions do not", func(t *testing.T) {
+		if got := domain.EstimateLean(depots, nil, nil, 100_000, today, retirement); got.MonthlyIncomeInCents != 66_667 || got.Percent != 66 {
+			t.Errorf("depot alone = %+v, want 666.67 and 66 %%", got)
+		}
+		// The pension grows without contributions (65.57, see above), the
+		// state pension stays at what is earned so far.
+		got := domain.EstimateLean(depots, savings, state, 100_000, today, retirement)
+		if want := 66_667 + 6_557 + 40_000; got.MonthlyIncomeInCents != want || got.Percent != 113 || got.Year == nil || *got.Year != 2026 {
+			t.Errorf("with pensions = %+v, want %d reached in 2026", got, want)
+		}
+	})
+
+	t.Run("working on until the goal is reached", func(t *testing.T) {
+		// The state pension adds 80.00 a year: 666.67 + 400 + 80 * n. Without
+		// depot growth 1300.00 takes 35 months.
+		flat := []domain.GrowthPlan{{ValueInCents: 20_000_000, From: today}}
+		got := domain.EstimateLean(flat, nil, state, 130_000, today, retirement)
+		if got.Percent != 82 || got.PlanPercent != 143 || got.Year == nil || *got.Year != 2028 {
+			t.Errorf("estimate = %+v, want 82 %%, 143 %% and 2028", got)
+		}
+	})
+}
+
+func TestIncomeWhenReached(t *testing.T) {
+	today := day(2026, time.January, 1)
+	retirement := domain.RetirementDate(2036)
+	// 5000.00 a month pay 1000.00 after 60 months; the state pension is then
+	// halfway between its amounts.
+	depots := []domain.GrowthPlan{{From: today, MonthlyContributionInCents: 500_000}}
+	state := []domain.Pension{{Type: domain.PensionState, GuaranteedMonthlyInCents: 40_000, ProjectedMonthlyInCents: 120_000, BalanceDate: today}}
+
+	t.Run("fire has the target at once and the pensions on top later", func(t *testing.T) {
+		got := domain.EstimateFire(depots, 100_000, today, retirement).WithIncomeWhenReached(depots, nil, state, retirement)
+		if got.WhenReached == nil || *got.WhenReached != (domain.StopIncome{UntilRetirementInCents: 100_000, FromRetirementInCents: 180_000}) {
+			t.Errorf("when reached = %+v, want 1000.00 and 1800.00", got.WhenReached)
+		}
+	})
+
+	t.Run("lean has less until retirement and the target from then on", func(t *testing.T) {
+		got := domain.EstimateLean(depots, nil, state, 180_000, today, retirement).WithIncomeWhenReached(depots, nil, state, retirement)
+		if got.Year == nil || *got.Year != 2031 || got.WhenReached == nil || *got.WhenReached != (domain.StopIncome{UntilRetirementInCents: 100_000, FromRetirementInCents: 180_000}) {
+			t.Errorf("estimate = %+v, when reached = %+v, want 2031 with 1000.00 and 1800.00", got, got.WhenReached)
+		}
+	})
+
+	t.Run("nothing when the goal is not reached or not estimated", func(t *testing.T) {
+		if got := domain.EstimateFire(nil, 100_000, today, retirement).WithIncomeWhenReached(nil, nil, state, retirement); got.WhenReached != nil {
+			t.Errorf("when reached = %+v, want none", got.WhenReached)
+		}
+		if got := domain.EstimateFire(depots, 100_000, today, today).WithIncomeWhenReached(depots, nil, state, today); got != nil {
+			t.Errorf("estimate = %+v, want none", got)
+		}
+	})
+}
+
+func TestEstimateBarista(t *testing.T) {
+	today := day(2026, time.January, 1)
+	retirement := domain.RetirementDate(2036)
+	depots := []domain.GrowthPlan{{ValueInCents: 15_000_000, From: today}} // pays 500.00
+
+	t.Run("the job lowers the target", func(t *testing.T) {
+		got := domain.EstimateBarista(depots, 100_000, 37_500, today, retirement)
+		if got.Percent != 80 || got.MonthlyIncomeInCents != 50_000 || got.Year != nil {
+			t.Errorf("estimate = %+v, want 80 %% and 500.00", got)
+		}
+		got = domain.EstimateBarista(depots, 100_000, 50_000, today, retirement)
+		if got.Percent != 100 || got.Year == nil || *got.Year != 2026 {
+			t.Errorf("estimate = %+v, want it reached", got)
+		}
+	})
+
+	t.Run("a job that pays the whole target reaches it", func(t *testing.T) {
+		got := domain.EstimateBarista(nil, 100_000, 120_000, today, retirement)
+		if got == nil || got.Percent != 100 || got.MonthlyIncomeInCents != 0 || got.Year == nil || *got.Year != 2026 {
+			t.Errorf("estimate = %+v, want it reached", got)
+		}
+	})
+
+	t.Run("no estimate once retired", func(t *testing.T) {
+		if got := domain.EstimateBarista(depots, 100, 200, today, today); got != nil {
+			t.Errorf("estimate = %+v, want none", got)
 		}
 	})
 }
@@ -158,7 +250,7 @@ func TestStatePension(t *testing.T) {
 		f := newPensionFixture(t, nil)
 		svc := f.svc.(*pensionService)
 		svc.now = func() time.Time { return day(2026, time.January, 1) }
-		if err := f.repos.UserRepository().UpdateRetirementPlan(f.userID, intPtr(2036), intPtr(100_000)); err != nil {
+		if err := f.repos.UserRepository().UpdateRetirementPlan(f.userID, intPtr(2036), intPtr(100_000), nil); err != nil {
 			t.Fatalf("could not set the plan: %v", err)
 		}
 		if overview, _ := svc.GetPensionOverview(f.userID); overview.Coast != nil {
@@ -172,6 +264,18 @@ func TestStatePension(t *testing.T) {
 		// Pensions do not pay out before retirement.
 		if overview.Fire == nil || overview.Fire.Percent != 0 || overview.Fire.PlanPercent != 0 {
 			t.Errorf("fire = %+v, want nothing reached without a depot", overview.Fire)
+		}
+		if overview.Lean == nil || overview.Lean.MonthlyIncomeInCents != 40_000 {
+			t.Errorf("lean = %+v, want the state pension earned so far", overview.Lean)
+		}
+		if overview.Barista != nil {
+			t.Errorf("barista = %+v, want none without its income", overview.Barista)
+		}
+		if err := f.repos.UserRepository().UpdateRetirementPlan(f.userID, intPtr(2036), intPtr(100_000), intPtr(100_000)); err != nil {
+			t.Fatalf("could not set the plan: %v", err)
+		}
+		if overview, _ := svc.GetPensionOverview(f.userID); overview.Barista == nil || overview.Barista.Percent != 100 {
+			t.Errorf("barista = %+v, want it reached", overview.Barista)
 		}
 	})
 
@@ -196,8 +300,11 @@ func TestStatePension(t *testing.T) {
 
 	t.Run("a target income must be positive", func(t *testing.T) {
 		f := newPensionFixture(t, nil)
-		if err := NewUserService(f.repos.UserRepository()).SetRetirementPlan(f.userID, nil, intPtr(0)); !errors.Is(err, domain.ErrInvalidTargetIncome) {
+		if err := NewUserService(f.repos.UserRepository()).SetRetirementPlan(f.userID, nil, intPtr(0), nil); !errors.Is(err, domain.ErrInvalidTargetIncome) {
 			t.Errorf("err = %v, want ErrInvalidTargetIncome", err)
+		}
+		if err := NewUserService(f.repos.UserRepository()).SetRetirementPlan(f.userID, nil, nil, intPtr(0)); !errors.Is(err, domain.ErrInvalidBaristaIncome) {
+			t.Errorf("err = %v, want ErrInvalidBaristaIncome", err)
 		}
 	})
 }
