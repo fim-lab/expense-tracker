@@ -41,6 +41,8 @@
 		label: string;
 		Icon: Component;
 		color: 'water' | 'leaf' | 'coffee' | 'fire';
+		/** What the user would live on when stopping today. */
+		amountInCents: number;
 		/** When the amount starts, shown with it. */
 		from: string;
 		reachedNote: string;
@@ -73,6 +75,7 @@
 				label: t().coast.title,
 				Icon: WavesIcon,
 				color: 'water',
+				amountInCents: coast.monthlyIncomeInCents,
 				from: fromRetirement,
 				reachedNote: t().coast.reachedNote,
 				title: paragraphs(
@@ -86,6 +89,7 @@
 				label: t().barista.title,
 				Icon: CoffeeBeanIcon,
 				color: 'coffee',
+				amountInCents: barista.monthlyIncomeInCents + job,
 				from: fromToday,
 				reachedNote: t().barista.reachedNote,
 				title: paragraphs(
@@ -103,11 +107,13 @@
 				label: t().lean.title,
 				Icon: LeafIcon,
 				color: 'leaf',
-				from: fromRetirement,
+				// Until retirement the depots pay, like with FIRE; the percentage is
+				// about the income from then on.
+				amountInCents: fire.monthlyIncomeInCents,
+				from: fromToday,
 				reachedNote: t().lean.reachedNote,
 				title: paragraphs(
 					t().lean.giveUp,
-					// What the depots pay until retirement is the FIRE income.
 					leanAhead && lean.year !== null
 						? t().lean.whenReached(
 								lean.year,
@@ -126,6 +132,7 @@
 				label: t().fire.title,
 				Icon: FlameIcon,
 				color: 'fire',
+				amountInCents: fire.monthlyIncomeInCents,
 				from: fromToday,
 				reachedNote: t().fire.reachedNote,
 				title: paragraphs(
@@ -180,13 +187,13 @@
 {#snippet incomeIcon()}<HourglassIcon />{/snippet}
 
 {#snippet goalTile(
-	{ goal, label, Icon, color, from, reachedNote, title }: GoalTile,
+	{ goal, label, Icon, color, amountInCents, from, reachedNote, title }: GoalTile,
 	byYear: number
 )}
 	{@const reached = goal.percent >= 100}
 	<StatTile
 		{label}
-		value={showAmounts ? formatEuros(goal.monthlyIncomeInCents) : `${goal.percent}\u00a0%`}
+		value={showAmounts ? formatEuros(amountInCents) : `${goal.percent}\u00a0%`}
 		onclick={toggleAmounts}
 		tone={reached ? 'green' : 'secondary'}
 		fill={{ percent: goal.percent, color }}
