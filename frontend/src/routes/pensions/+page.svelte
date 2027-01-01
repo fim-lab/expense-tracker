@@ -9,7 +9,7 @@
 	import FlameIcon from '$lib/components/icons/FlameIcon.svelte';
 	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
 	import LeafIcon from '$lib/components/icons/LeafIcon.svelte';
-	import TargetIcon from '$lib/components/icons/TargetIcon.svelte';
+	import WavesIcon from '$lib/components/icons/WavesIcon.svelte';
 	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import RetirementPlanPanel from '$lib/components/RetirementPlanPanel.svelte';
@@ -63,7 +63,7 @@
 			coast: {
 				goal: coast,
 				label: t().coast.title,
-				Icon: TargetIcon,
+				Icon: WavesIcon,
 				color: 'water',
 				from: fromRetirement,
 				reachedNote: t().coast.reachedNote,
