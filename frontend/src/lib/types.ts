@@ -487,6 +487,11 @@ export interface GoalEstimate {
 	monthlyIncomeInCents: number;
 	/** Null when the goal is not reached until retirement. */
 	year: number | null;
+	/**
+	 * The income when stopping work on the day the goal is reached; only set for
+	 * lean and fire, and null when it is not reached.
+	 */
+	whenReached: { untilRetirementInCents: number; fromRetirementInCents: number } | null;
 }
 
 export interface PensionOverview {

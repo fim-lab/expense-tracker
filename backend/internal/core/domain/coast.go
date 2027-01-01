@@ -26,6 +26,36 @@ type GoalEstimate struct {
 	// Year is the first year in which the goal is reached; nil when it is not
 	// reached until retirement.
 	Year *int `json:"year"`
+	// WhenReached is the income when stopping work on the day the goal is
+	// reached; only set by WithIncomeWhenReached.
+	WhenReached *StopIncome `json:"whenReached"`
+	reachedOn   time.Time
+}
+
+// StopIncome is the monthly income of someone who stops working for good:
+// first from the depots alone, then with the pensions.
+type StopIncome struct {
+	UntilRetirementInCents int `json:"untilRetirementInCents"`
+	FromRetirementInCents  int `json:"fromRetirementInCents"`
+}
+
+// WithIncomeWhenReached adds what stopping on the day the goal is reached would
+// pay. It changes nothing when there is no estimate or no such day.
+func (g *GoalEstimate) WithIncomeWhenReached(depots, savingsPensions []GrowthPlan, statePensions []Pension, retirement time.Time) *GoalEstimate {
+	if g == nil || g.Year == nil {
+		return g
+	}
+	g.WhenReached = &StopIncome{
+		UntilRetirementInCents: depotIncomeInCents(depots, g.reachedOn),
+		FromRetirementInCents:  leanIncomeInCents(depots, savingsPensions, statePensions, g.reachedOn, retirement),
+	}
+	return g
+}
+
+// leanIncomeInCents is the monthly income from retirement on when working ends
+// on 'stop'.
+func leanIncomeInCents(depots, savingsPensions []GrowthPlan, statePensions []Pension, stop, retirement time.Time) int {
+	return depotIncomeInCents(depots, stop) + coastIncomeInCents(savingsPensions, statePensions, stop, retirement)
 }
 
 // EstimateCoast answers from when on the user could stop paying in and still
@@ -58,7 +88,7 @@ func coastIncomeInCents(savings []GrowthPlan, statePensions []Pension, stop, ret
 // the pensions are not touched and grow on, without further contributions.
 func EstimateLean(depots, savingsPensions []GrowthPlan, statePensions []Pension, target int, today, retirement time.Time) *GoalEstimate {
 	return estimateGoal(target, today, retirement, func(stop time.Time) int {
-		return depotIncomeInCents(depots, stop) + coastIncomeInCents(savingsPensions, statePensions, stop, retirement)
+		return leanIncomeInCents(depots, savingsPensions, statePensions, stop, retirement)
 	})
 }
 
@@ -68,7 +98,7 @@ func EstimateLean(depots, savingsPensions []GrowthPlan, statePensions []Pension,
 func EstimateBarista(depots []GrowthPlan, target, jobIncome int, today, retirement time.Time) *GoalEstimate {
 	if target > 0 && jobIncome >= target && retirement.After(today) {
 		year := today.Year()
-		return &GoalEstimate{Percent: 100, PlanPercent: 100, MonthlyIncomeInCents: depotIncomeInCents(depots, today), Year: &year}
+		return &GoalEstimate{Percent: 100, PlanPercent: 100, MonthlyIncomeInCents: depotIncomeInCents(depots, today), Year: &year, reachedOn: today}
 	}
 	return EstimateFire(depots, target-jobIncome, today, retirement)
 }
@@ -109,13 +139,13 @@ func estimateGoal(target int, today, retirement time.Time, incomeWhen func(time.
 		day := today.AddDate(0, month, 0)
 		if incomeWhen(day) >= target {
 			year := day.Year()
-			estimate.Year = &year
+			estimate.Year, estimate.reachedOn = &year, day
 			return &estimate
 		}
 	}
 	if estimate.PlanPercent >= 100 {
 		year := retirement.Year()
-		estimate.Year = &year
+		estimate.Year, estimate.reachedOn = &year, retirement
 	}
 	return &estimate
 }

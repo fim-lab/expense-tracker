@@ -129,8 +129,10 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		if user.TargetMonthlyIncomeInCents != nil && len(savings)+len(depotPlans)+len(statePensions) > 0 {
 			target, retirement := *user.TargetMonthlyIncomeInCents, domain.RetirementDate(*user.RetirementYear)
 			overview.Coast = domain.EstimateCoast(slices.Concat(savings, depotPlans), statePensions, target, today, retirement)
-			overview.Fire = domain.EstimateFire(depotPlans, target, today, retirement)
-			overview.Lean = domain.EstimateLean(depotPlans, savings, statePensions, target, today, retirement)
+			overview.Fire = domain.EstimateFire(depotPlans, target, today, retirement).
+				WithIncomeWhenReached(depotPlans, savings, statePensions, retirement)
+			overview.Lean = domain.EstimateLean(depotPlans, savings, statePensions, target, today, retirement).
+				WithIncomeWhenReached(depotPlans, savings, statePensions, retirement)
 			if user.BaristaMonthlyIncomeInCents != nil {
 				overview.Barista = domain.EstimateBarista(depotPlans, target, *user.BaristaMonthlyIncomeInCents, today, retirement)
 			}

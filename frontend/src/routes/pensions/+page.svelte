@@ -41,8 +41,6 @@
 		label: string;
 		Icon: Component;
 		color: 'water' | 'leaf' | 'coffee' | 'fire';
-		/** When the income starts. */
-		from: string;
 		reachedNote: string;
 		title: string;
 	}
@@ -56,8 +54,11 @@
 		if (retirementYear === null || !coast || !lean || !fire) return [];
 		const income = (goal: GoalEstimate) => formatEuros(goal.monthlyIncomeInCents);
 		const job = overview.baristaMonthlyIncomeInCents ?? 0;
-		const { fromToday, notIncluded } = t().milestones;
-		const fromRetirement = t().milestones.fromYear(retirementYear);
+		const target = formatEuros(overview.targetMonthlyIncomeInCents ?? 0);
+		const { notIncluded } = t().milestones;
+		// Only a goal that is still ahead has a day of its own to tell about.
+		const ahead = (goal: GoalEstimate) => (goal.percent < 100 ? goal.whenReached : null);
+		const [leanAhead, fireAhead] = [ahead(lean), ahead(fire)];
 
 		const tiles: Record<RetirementGoal, GoalTile | null> = {
 			coast: {
@@ -65,7 +66,6 @@
 				label: t().coast.title,
 				Icon: WavesIcon,
 				color: 'water',
-				from: fromRetirement,
 				reachedNote: t().coast.reachedNote,
 				title: paragraphs(
 					t().coast.giveUp,
@@ -78,8 +78,7 @@
 				label: t().barista.title,
 				Icon: CoffeeBeanIcon,
 				color: 'coffee',
-				from: fromToday,
-				reachedNote: t().barista.reachedNote(formatEuros(job)),
+				reachedNote: t().barista.reachedNote,
 				title: paragraphs(
 					t().barista.giveUp,
 					t().barista.income(
@@ -95,12 +94,20 @@
 				label: t().lean.title,
 				Icon: LeafIcon,
 				color: 'leaf',
-				from: fromRetirement,
-				// What the depots pay until retirement is the FIRE income.
-				reachedNote: t().lean.reachedNote(income(fire)),
+				reachedNote: t().lean.reachedNote,
 				title: paragraphs(
 					t().lean.giveUp,
-					t().lean.income(income(fire), income(lean), retirementYear),
+					// What the depots pay until retirement is the FIRE income.
+					leanAhead && lean.year !== null
+						? t().lean.whenReached(
+								lean.year,
+								formatEuros(leanAhead.untilRetirementInCents),
+								target,
+								retirementYear
+							) +
+								' ' +
+								t().lean.today(income(fire), income(lean), retirementYear)
+						: t().lean.income(income(fire), income(lean), retirementYear),
 					t().lean.details(withdrawalRate) + ' ' + notIncluded
 				)
 			},
@@ -109,11 +116,18 @@
 				label: t().fire.title,
 				Icon: FlameIcon,
 				color: 'fire',
-				from: fromToday,
 				reachedNote: t().fire.reachedNote,
 				title: paragraphs(
 					t().fire.giveUp,
-					t().fire.income(income(fire), income(lean), retirementYear),
+					fireAhead && fire.year !== null
+						? t().fire.whenReached(
+								income(fire),
+								fire.year,
+								target,
+								retirementYear,
+								formatEuros(fireAhead.fromRetirementInCents)
+							)
+						: t().fire.income(income(fire), income(lean), retirementYear),
 					t().fire.details(withdrawalRate) + ' ' + notIncluded
 				)
 			},
@@ -154,23 +168,18 @@
 {#snippet currentIcon()}<CalendarIcon />{/snippet}
 {#snippet incomeIcon()}<HourglassIcon />{/snippet}
 
-{#snippet goalTile(
-	{ goal, label, Icon, color, from, reachedNote, title }: GoalTile,
-	byYear: number
-)}
+{#snippet goalTile({ goal, label, Icon, color, reachedNote, title }: GoalTile, byYear: number)}
 	{@const reached = goal.percent >= 100}
 	<StatTile
 		{label}
-		value={`${goal.percent}\u00a0% / ${formatEuros(goal.monthlyIncomeInCents)}`}
+		value={`${goal.percent}\u00a0%`}
 		tone={reached ? 'green' : 'secondary'}
 		fill={{ percent: goal.percent, color }}
-		note={from +
-			'\n' +
-			(reached
-				? reachedNote
-				: goal.year !== null
-					? t().milestones.reachedIn(goal.year)
-					: t().milestones.never(goal.planPercent, byYear))}
+		note={reached
+			? reachedNote
+			: goal.year !== null
+				? t().milestones.reachedIn(goal.year)
+				: t().milestones.never(goal.planPercent, byYear)}
 		{title}
 	>
 		{#snippet icon()}<Icon />{/snippet}
@@ -195,12 +204,18 @@
 		{#if data.goals.includes('retirement')}
 			<StatTile
 				label={t().retirement.title}
-				value={formatEuros(overview.totalMonthlyIncomeInCents ?? 0)}
+				value={overview.coast
+					? `${overview.coast.planPercent}\u00a0%`
+					: formatEuros(overview.totalMonthlyIncomeInCents ?? 0)}
 				icon={incomeIcon}
 				tone="green"
-				note={t().milestones.fromYear(retirementYear) + '\n' + t().retirement.asPlanned}
+				note={t().retirement.asPlanned(retirementYear)}
 				title={paragraphs(
 					t().retirement.giveUp,
+					t().retirement.income(
+						formatEuros(overview.totalMonthlyIncomeInCents ?? 0),
+						retirementYear
+					),
 					t().retirement.details(withdrawalRate) + ' ' + t().milestones.notIncluded
 				)}
 			/>

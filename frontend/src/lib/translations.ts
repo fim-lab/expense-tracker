@@ -686,11 +686,6 @@ const tree = {
 	// The tiles are milestones on the way to retirement. Each explanation starts
 	// with what the user can give up, then what that pays, then how it is counted.
 	milestones: {
-		fromToday: tr('from today', 'ab heute'),
-		fromYear: tr(
-			(year: number) => `from ${year}`,
-			(year) => `ab ${year}`
-		),
 		reachedIn: tr(
 			(year: number) => `goal reached in ${year}`,
 			(year) => `Ziel ${year} erreicht`
@@ -731,10 +726,7 @@ const tree = {
 
 	barista: {
 		title: tr('Barista FIRE', 'Barista FIRE'),
-		reachedNote: tr(
-			(income: string) => `plus ${income} from the job`,
-			(income) => `plus ${income} aus dem Job`
-		),
+		reachedNote: tr('an easier job would do', 'ein leichterer Job würde reichen'),
 		giveUp: tr(
 			'You give up your career: an easier job plus your depots is enough.',
 			'Du gibst die Karriere auf: Ein leichterer Job plus deine Depots reicht.'
@@ -755,10 +747,7 @@ const tree = {
 
 	lean: {
 		title: tr('Lean FIRE', 'Lean FIRE'),
-		reachedNote: tr(
-			(income: string) => `with ${income} until then`,
-			(income) => `mit ${income} bis dahin`
-		),
+		reachedNote: tr('you could stop working, on less', 'du könntest mit weniger aufhören'),
 		giveUp: tr(
 			'You give up working, and live on less until retirement.',
 			'Du gibst das Arbeiten auf und lebst bis zur Rente von weniger.'
@@ -768,6 +757,17 @@ const tree = {
 				`Starting today, you would get about ${now} a month from your depots, and about ${later} from ${year} on.`,
 			(now, later, year) =>
 				`Ab heute umgesetzt, bekommst du etwa ${now} im Monat aus deinen Depots und ab ${year} etwa ${later}.`
+		),
+		whenReached: tr(
+			(year: number, now: string, target: string, retirement: number) =>
+				`In ${year} you could stop working on ${now} a month and still reach ${target} in ${retirement} with your pensions.`,
+			(year, now, target, retirement) =>
+				`${year} könntest du mit ${now} im Monat aufhören zu arbeiten und würdest ${retirement} mit deiner Vorsorge trotzdem ${target} erreichen.`
+		),
+		today: tr(
+			(now: string, later: string, year: number) =>
+				`Today it would be ${now} a month, and ${later} from ${year} on.`,
+			(now, later, year) => `Heute wären es ${now} im Monat und ab ${year} ${later}.`
 		),
 		details: tr(
 			(rate: string) =>
@@ -790,6 +790,12 @@ const tree = {
 			(now, later, year) =>
 				`Ab heute umgesetzt, bekommst du etwa ${now} im Monat aus deinen Depots und ab ${year}, wenn deine Vorsorge dazukommt, etwa ${later}.`
 		),
+		whenReached: tr(
+			(now: string, year: number, target: string, retirement: number, later: string) =>
+				`Today you would get ${now} a month, in ${year} you would reach ${target}, and in ${retirement} you would get ${later} with your pensions.`,
+			(now, year, target, retirement, later) =>
+				`Heute würdest du ${now} im Monat bekommen, ${year} würdest du ${target} erreichen und ${retirement} mit deiner Vorsorge ${later} bekommen.`
+		),
 		details: tr(
 			(rate: string) =>
 				`Only depots that count towards retirement are included, at ${rate} a year: pensions do not pay out before retirement.`,
@@ -800,10 +806,17 @@ const tree = {
 
 	retirement: {
 		title: tr('Retirement', 'Rente'),
-		asPlanned: tr('as planned', 'wie geplant'),
+		asPlanned: tr(
+			(year: number) => `from ${year}, as planned`,
+			(year) => `ab ${year}, wie geplant`
+		),
 		giveUp: tr(
 			'Nothing left to give up: you work and save as planned until retirement, then everything pays out.',
 			'Nichts mehr aufzugeben: Du arbeitest und sparst wie geplant bis zur Rente, dann zahlt alles aus.'
+		),
+		income: tr(
+			(income: string, year: number) => `You would get about ${income} a month from ${year} on.`,
+			(income, year) => `Ab ${year} bekommst du etwa ${income} im Monat.`
 		),
 		details: tr(
 			(rate: string) =>

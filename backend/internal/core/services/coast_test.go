@@ -148,6 +148,38 @@ func TestEstimateLean(t *testing.T) {
 	})
 }
 
+func TestIncomeWhenReached(t *testing.T) {
+	today := day(2026, time.January, 1)
+	retirement := domain.RetirementDate(2036)
+	// 5000.00 a month pay 1000.00 after 60 months; the state pension is then
+	// halfway between its amounts.
+	depots := []domain.GrowthPlan{{From: today, MonthlyContributionInCents: 500_000}}
+	state := []domain.Pension{{Type: domain.PensionState, GuaranteedMonthlyInCents: 40_000, ProjectedMonthlyInCents: 120_000, BalanceDate: today}}
+
+	t.Run("fire has the target at once and the pensions on top later", func(t *testing.T) {
+		got := domain.EstimateFire(depots, 100_000, today, retirement).WithIncomeWhenReached(depots, nil, state, retirement)
+		if got.WhenReached == nil || *got.WhenReached != (domain.StopIncome{UntilRetirementInCents: 100_000, FromRetirementInCents: 180_000}) {
+			t.Errorf("when reached = %+v, want 1000.00 and 1800.00", got.WhenReached)
+		}
+	})
+
+	t.Run("lean has less until retirement and the target from then on", func(t *testing.T) {
+		got := domain.EstimateLean(depots, nil, state, 180_000, today, retirement).WithIncomeWhenReached(depots, nil, state, retirement)
+		if got.Year == nil || *got.Year != 2031 || got.WhenReached == nil || *got.WhenReached != (domain.StopIncome{UntilRetirementInCents: 100_000, FromRetirementInCents: 180_000}) {
+			t.Errorf("estimate = %+v, when reached = %+v, want 2031 with 1000.00 and 1800.00", got, got.WhenReached)
+		}
+	})
+
+	t.Run("nothing when the goal is not reached or not estimated", func(t *testing.T) {
+		if got := domain.EstimateFire(nil, 100_000, today, retirement).WithIncomeWhenReached(nil, nil, state, retirement); got.WhenReached != nil {
+			t.Errorf("when reached = %+v, want none", got.WhenReached)
+		}
+		if got := domain.EstimateFire(depots, 100_000, today, today).WithIncomeWhenReached(depots, nil, state, today); got != nil {
+			t.Errorf("estimate = %+v, want none", got)
+		}
+	})
+}
+
 func TestEstimateBarista(t *testing.T) {
 	today := day(2026, time.January, 1)
 	retirement := domain.RetirementDate(2036)

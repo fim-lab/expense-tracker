@@ -21,7 +21,7 @@
 		icon: Snippet;
 		/** Colors the icon badge; green and red also color the amount. */
 		tone?: 'primary' | 'secondary' | 'green' | 'red';
-		/** Small text under the amount; a line break starts a new line. */
+		/** A small line under the amount. */
 		note?: string;
 		/** Resolved by the caller. */
 		href?: string;
@@ -43,7 +43,7 @@
 	</span>
 	<span class="text">
 		<span class="label">{label}</span>
-		<span class="amount" class:custom={value}>{shown}</span>
+		<span class="amount">{shown}</span>
 		{#if note}<span class="note">{note}</span>{/if}
 	</span>
 {/snippet}
@@ -166,18 +166,12 @@
 		white-space: nowrap;
 	}
 
-	/* A value like "85 % / 3.124 €" breaks after the slash when it has to. */
-	.amount.custom {
-		white-space: normal;
-	}
-
 	.green .amount,
 	.red .amount {
 		color: var(--tone);
 	}
 
 	.note {
-		white-space: pre-line;
 		color: var(--pico-muted-color);
 		font-size: 0.75rem;
 	}
