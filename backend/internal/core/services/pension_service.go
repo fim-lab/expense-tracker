@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -124,11 +125,14 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 		totalIncome := domain.MonthlyWithdrawalInCents(totalProjected) + stateIncome
 		overview.TotalProjectedValueInCents = &totalProjected
 		overview.TotalMonthlyIncomeInCents = &totalIncome
-		savings = append(savings, depotPlans...)
-		if user.TargetMonthlyIncomeInCents != nil && len(savings)+len(statePensions) > 0 {
+		if user.TargetMonthlyIncomeInCents != nil && len(savings)+len(depotPlans)+len(statePensions) > 0 {
 			target, retirement := *user.TargetMonthlyIncomeInCents, domain.RetirementDate(*user.RetirementYear)
-			overview.Coast = domain.EstimateCoast(savings, statePensions, target, today, retirement)
+			overview.Coast = domain.EstimateCoast(slices.Concat(savings, depotPlans), statePensions, target, today, retirement)
 			overview.Fire = domain.EstimateFire(depotPlans, target, today, retirement)
+			if overview.Fire != nil {
+				income := domain.FireIncomeAtRetirementInCents(depotPlans, savings, statePensions, today, retirement)
+				overview.FireIncomeAtRetirementInCents = &income
+			}
 		}
 	}
 	return overview, nil

@@ -29,6 +29,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 			targetMonthlyIncomeInCents: null,
 			coast: null,
 			fire: null,
+			fireIncomeAtRetirementInCents: null,
 			withdrawalRateBasisPoints: 400,
 			totalBalanceInCents: 0,
 			totalDepotValueInCents: 0,

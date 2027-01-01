@@ -481,6 +481,8 @@ export interface GoalEstimate {
 	percent: number;
 	/** The same at retirement, when paying in until then. */
 	planPercent: number;
+	/** The income behind percent: at retirement (coast) or right away (FIRE). */
+	monthlyIncomeInCents: number;
 	/** Null when the goal is not reached until retirement. */
 	year: number | null;
 }
@@ -491,6 +493,8 @@ export interface PensionOverview {
 	coast: GoalEstimate | null;
 	/** The depots alone, without waiting for retirement; null like coast. */
 	fire: GoalEstimate | null;
+	/** From retirement on, when living off the depots from today; null like fire. */
+	fireIncomeAtRetirementInCents: number | null;
 	pensions: PensionDTO[];
 	depots: RetirementDepotDTO[];
 	retirementYear: number | null;

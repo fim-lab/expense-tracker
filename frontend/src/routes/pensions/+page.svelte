@@ -11,7 +11,7 @@
 	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
-	import { formatCurrency, formatPercent as percent } from '$lib/utils';
+	import { formatCurrency, formatEuros, formatPercent as percent } from '$lib/utils';
 	import { formatDay } from '$lib/recurrence';
 	import type {
 		GoalEstimate,
@@ -79,7 +79,7 @@
 	{@const reached = goal.percent >= 100}
 	<StatTile
 		{label}
-		value={reached ? t().coast.reached : `${goal.percent} %`}
+		value={`${goal.percent}\u00a0% / ${formatEuros(goal.monthlyIncomeInCents)}`}
 		{icon}
 		tone={reached ? 'green' : 'secondary'}
 		fill={{ percent: goal.percent, color }}
@@ -108,7 +108,12 @@
 				coastIcon,
 				'water',
 				t().coast.reachedNote,
-				t().coast.explanation(withdrawalRate),
+				t().coast.incomeExplanation(
+					formatEuros(overview.coast.monthlyIncomeInCents),
+					retirementYear
+				) +
+					'\n\n' +
+					t().coast.explanation(withdrawalRate),
 				retirementYear
 			)}
 		{/if}
@@ -119,7 +124,13 @@
 				fireIcon,
 				'fire',
 				t().fire.reachedNote,
-				t().fire.explanation(withdrawalRate),
+				t().fire.incomeExplanation(
+					formatEuros(overview.fire.monthlyIncomeInCents),
+					formatEuros(overview.fireIncomeAtRetirementInCents ?? 0),
+					retirementYear
+				) +
+					'\n\n' +
+					t().fire.explanation(withdrawalRate),
 				retirementYear
 			)}
 		{/if}

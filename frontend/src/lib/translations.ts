@@ -679,7 +679,12 @@ const tree = {
 			(withdrawal) =>
 				`Der Anteil deines Wunscheinkommens, den du zur Rente ohne weitere Einzahlungen erreichen würdest. Annahme: Du zahlst nichts mehr ein, weder in deine Ersparnisse noch in die gesetzliche Rente. Die Ersparnisse wachsen weiter mit der erwarteten Rate, danach werden ${withdrawal} pro Jahr entnommen. Die gesetzliche Rente wird zwischen bisher erreichtem und voraussichtlichem Betrag geschätzt, je nachdem, wann du aufhörst. Nicht enthalten: Inflation, Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
 		),
-		reached: tr('Reached', 'Erreicht'),
+		incomeExplanation: tr(
+			(income: string, year: number) =>
+				`If you stopped paying in today, you would get about ${income} a month from ${year} on.`,
+			(income, year) =>
+				`Wenn du ab heute nichts mehr einzahlst, bekommst du ab ${year} etwa ${income} im Monat.`
+		),
 		reachedNote: tr('you could stop paying in', 'du könntest aufhören einzuzahlen'),
 		reachedIn: tr(
 			(year: number) => `goal reached in ${year}`,
@@ -698,6 +703,12 @@ const tree = {
 	fire: {
 		title: tr('FIRE', 'FIRE'),
 		reachedNote: tr('you could live off your depots', 'du könntest von deinen Depots leben'),
+		incomeExplanation: tr(
+			(now: string, later: string, year: number) =>
+				`If you lived off your depots from today, you would get about ${now} a month. From ${year} on it would be about ${later}, once your pensions pay out too. This assumes that you take the growth out of the depots, so they stay as they are, and that nothing more is paid into your pensions.`,
+			(now, later, year) =>
+				`Wenn du ab heute von deinen Depots lebst, bekommst du etwa ${now} im Monat. Ab ${year} wären es etwa ${later}, weil dann auch deine Renten auszahlen. Annahme: Du entnimmst den Depots ihr Wachstum, sodass sie gleich bleiben, und in deine Renten wird nichts mehr eingezahlt.`
+		),
 		explanation: tr(
 			(withdrawal: string) =>
 				`The share of your target income your depots would pay right away, at ${withdrawal} a year and without waiting for retirement. Only depots marked "Count towards retirement" count: the state pension and other pensions do not pay out before retirement. The year assumes you keep paying in as planned. Not included: inflation, taxes and health insurance.`,

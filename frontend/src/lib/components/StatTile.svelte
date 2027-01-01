@@ -150,12 +150,12 @@
 	}
 
 	/* Proportional digits (tabular, so they line up): monospace ones would
-	   not fit five tiles in a row. */
+	   not fit five tiles in a row. Amounts hold together by their no-break
+	   spaces; only "85 % / 3.124 €" may wrap. */
 	.amount {
 		font-size: 1.125rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
 	}
 
 	.green .amount,

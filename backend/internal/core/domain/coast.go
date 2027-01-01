@@ -19,6 +19,9 @@ type GoalEstimate struct {
 	// rounded down, so 100 means reached.
 	Percent     int `json:"percent"`
 	PlanPercent int `json:"planPercent"`
+	// MonthlyIncomeInCents is the income behind Percent: what the user would
+	// get when stopping today, at retirement (coast) or right away (FIRE).
+	MonthlyIncomeInCents int `json:"monthlyIncomeInCents"`
 	// Year is the first year in which the goal is reached; nil when it is not
 	// reached until retirement.
 	Year *int `json:"year"`
@@ -30,15 +33,34 @@ type GoalEstimate struct {
 // future.
 func EstimateCoast(savings []GrowthPlan, statePensions []Pension, target int, today, retirement time.Time) *GoalEstimate {
 	return estimateGoal(target, today, retirement, func(stop time.Time) int {
-		value, income := 0, 0
-		for _, s := range savings {
-			value += projectUntilStopInCents(s.ValueInCents, s.From, stop, retirement, s.MonthlyContributionInCents, s.GrowthBasisPoints)
-		}
-		for _, p := range statePensions {
-			income += p.StateIncomeInCents(stop, retirement)
-		}
-		return income + MonthlyWithdrawalInCents(value)
+		return coastIncomeInCents(savings, statePensions, stop, retirement)
 	})
+}
+
+// coastIncomeInCents is the monthly income at retirement when contributions
+// end on 'stop' while the savings keep growing.
+func coastIncomeInCents(savings []GrowthPlan, statePensions []Pension, stop, retirement time.Time) int {
+	value, income := 0, 0
+	for _, s := range savings {
+		value += projectUntilStopInCents(s.ValueInCents, s.From, stop, retirement, s.MonthlyContributionInCents, s.GrowthBasisPoints)
+	}
+	for _, p := range statePensions {
+		income += p.StateIncomeInCents(stop, retirement)
+	}
+	return income + MonthlyWithdrawalInCents(value)
+}
+
+// FireIncomeAtRetirementInCents is the monthly income from retirement on for
+// someone who lives off the depots from today. The depots go on paying what
+// they pay today, without growing: the growth is what is taken out. The
+// pensions are not touched until then, so they keep growing, but nothing more
+// is paid into them or into the state pension.
+func FireIncomeAtRetirementInCents(depots, savingsPensions []GrowthPlan, statePensions []Pension, today, retirement time.Time) int {
+	value := 0
+	for _, d := range depots {
+		value += d.ValueInCents
+	}
+	return MonthlyWithdrawalInCents(value) + coastIncomeInCents(savingsPensions, statePensions, today, retirement)
 }
 
 // EstimateFire answers from when on the depots alone would pay the target
@@ -61,9 +83,11 @@ func estimateGoal(target int, today, retirement time.Time, incomeWhen func(time.
 	if target <= 0 || !retirement.After(today) {
 		return nil
 	}
+	income := incomeWhen(today)
 	estimate := GoalEstimate{
-		Percent:     incomeWhen(today) * 100 / target,
-		PlanPercent: incomeWhen(retirement) * 100 / target,
+		Percent:              income * 100 / target,
+		PlanPercent:          incomeWhen(retirement) * 100 / target,
+		MonthlyIncomeInCents: income,
 	}
 	for month := range wholeMonthsBetween(today, retirement) + 1 {
 		day := today.AddDate(0, month, 0)

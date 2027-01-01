@@ -51,8 +51,8 @@ func TestEstimateCoast(t *testing.T) {
 		grow := []domain.GrowthPlan{{ValueInCents: 1_000_000, From: today, MonthlyContributionInCents: 100, GrowthBasisPoints: 700}}
 		got := domain.EstimateCoast(grow, nil, 1_000, today, retirement)
 		// 10000 * 1.07^10 = 19671.51 pays 65.57 a month; the target is 10.00.
-		if got.Percent != 655 {
-			t.Errorf("coast percent = %d, want 655", got.Percent)
+		if got.Percent != 655 || got.MonthlyIncomeInCents != 6_557 {
+			t.Errorf("coast = %+v, want 655 %% and 65.57", got)
 		}
 	})
 
@@ -96,7 +96,7 @@ func TestEstimateFire(t *testing.T) {
 		plans := depot(20_000_000, 0, 700)
 		fire := domain.EstimateFire(plans, target, today, retirement)
 		// 200000 * 1.07^6 = 300146.07.
-		if fire.Percent != 66 || fire.Year == nil || *fire.Year != 2032 {
+		if fire.Percent != 66 || fire.MonthlyIncomeInCents != 66_667 || fire.Year == nil || *fire.Year != 2032 {
 			t.Errorf("fire = %+v, want 66 %% and 2032", fire)
 		}
 		if coast := domain.EstimateCoast(plans, nil, target, today, retirement); coast.Percent < 100 || *coast.Year != 2026 {
@@ -116,6 +116,23 @@ func TestEstimateFire(t *testing.T) {
 			t.Errorf("fire = %+v, want 50 %% and no year", got)
 		}
 	})
+}
+
+func TestFireIncomeAtRetirement(t *testing.T) {
+	today := day(2026, time.January, 1)
+	retirement := domain.RetirementDate(2036)
+	// The depot neither grows nor is paid into any more: 666.67 all along.
+	depots := []domain.GrowthPlan{{ValueInCents: 20_000_000, From: today, MonthlyContributionInCents: 50_000, GrowthBasisPoints: 700}}
+	if got := domain.FireIncomeAtRetirementInCents(depots, nil, nil, today, retirement); got != 66_667 {
+		t.Errorf("depot alone = %d, want 66667", got)
+	}
+	// The pension grows without contributions (65.57, see above), the state
+	// pension stays at what is earned so far.
+	savings := []domain.GrowthPlan{{ValueInCents: 1_000_000, From: today, MonthlyContributionInCents: 100, GrowthBasisPoints: 700}}
+	state := []domain.Pension{{Type: domain.PensionState, GuaranteedMonthlyInCents: 40_000, ProjectedMonthlyInCents: 120_000, BalanceDate: today}}
+	if got := domain.FireIncomeAtRetirementInCents(depots, savings, state, today, retirement); got != 66_667+6_557+40_000 {
+		t.Errorf("with pensions = %d, want %d", got, 66_667+6_557+40_000)
+	}
 }
 
 func TestStatePension(t *testing.T) {
@@ -172,6 +189,9 @@ func TestStatePension(t *testing.T) {
 		// Pensions do not pay out before retirement.
 		if overview.Fire == nil || overview.Fire.Percent != 0 || overview.Fire.PlanPercent != 0 {
 			t.Errorf("fire = %+v, want nothing reached without a depot", overview.Fire)
+		}
+		if got := overview.FireIncomeAtRetirementInCents; got == nil || *got != 40_000 {
+			t.Errorf("fire income at retirement = %v, want the state pension earned so far", got)
 		}
 	})
 
