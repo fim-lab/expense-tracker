@@ -125,61 +125,8 @@ const tree = {
 
 	settings: {
 		title: tr('Settings', 'Einstellungen'),
-		retirementYear: tr('Year of retirement', 'Jahr des Renteneintritts'),
-		retirementYearPlaceholder: tr('e.g. 2055', 'z. B. 2055'),
-		retirementYearHint: tr(
-			'Leave empty if you have not planned it yet.',
-			'Leer lassen, wenn du es noch nicht geplant hast.'
-		),
-		retirementYearInvalid: tr(
-			(min: number, max: number) =>
-				`The retirement year must be a whole number between ${min} and ${max}.`,
-			(min, max) =>
-				`Das Jahr des Renteneintritts muss eine ganze Zahl zwischen ${min} und ${max} sein.`
-		),
-		targetIncome: tr('Target monthly income (EUR)', 'Gewünschtes Monatseinkommen (EUR)'),
-		targetIncomeHint: tr(
-			'What you want to live on per month in retirement, state pension included.',
-			'Wovon du in der Rente im Monat leben möchtest, inklusive gesetzlicher Rente.'
-		),
-		targetIncomeToday: tr(
-			(inflation: string, today: string) =>
-				`At ${inflation} inflation, this equals ${today} today.`,
-			(inflation, today) => `Bei ${inflation} Inflation entspricht das heute ${today}.`
-		),
-		targetIncomeInvalid: tr(
-			'The target income must be greater than zero.',
-			'Das gewünschte Einkommen muss größer als null sein.'
-		),
-		goals: tr('Goals on the pensions page', 'Ziele auf der Seite Altersvorsorge'),
-		goalHints: {
-			coast: tr('stop paying in, keep working', 'nichts mehr einzahlen, weiter arbeiten'),
-			lean: tr(
-				'stop working, with less until retirement',
-				'nicht mehr arbeiten, bis zur Rente mit weniger'
-			),
-			barista: tr('an easier job plus your depots', 'ein leichterer Job plus deine Depots'),
-			fire: tr('live off your depots alone', 'nur von den Depots leben')
-		},
-		baristaIncome: tr('Monthly income from that job (EUR)', 'Monatseinkommen aus diesem Job (EUR)'),
-		baristaIncomeInvalid: tr(
-			'The income from the barista job must be greater than zero.',
-			'Das Einkommen aus dem Barista-Job muss größer als null sein.'
-		),
-		goalsHint: tr(
-			'Which goals you see is saved in this browser only.',
-			'Welche Ziele du siehst, wird nur in diesem Browser gespeichert.'
-		),
 		language: tr('Language', 'Sprache'),
 		languageHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
-		loadFailed: tr(
-			(error: string) => `Could not load your settings: ${error}`,
-			(error) => `Deine Einstellungen konnten nicht geladen werden: ${error}`
-		),
-		saveFailed: tr(
-			(error: string) => `Could not save your settings: ${error}`,
-			(error) => `Deine Einstellungen konnten nicht gespeichert werden: ${error}`
-		),
 		importTitle: tr('Import transactions', 'Buchungen importieren'),
 		importFile: tr('JSON export', 'JSON-Export'),
 		importSubmit: tr('Import', 'Importieren'),
@@ -635,8 +582,8 @@ const tree = {
 			(year) => `ab ${year}, wie geplant`
 		),
 		setYearHint: tr(
-			'Set your retirement year in the settings (gear icon) to see what your savings are estimated to be worth at retirement and what monthly income they could pay.',
-			'Lege in den Einstellungen (Zahnrad) dein Jahr des Renteneintritts fest, um zu sehen, wie viel deine Ersparnisse dann voraussichtlich wert sind und welches monatliche Einkommen sie bringen könnten.'
+			'Set your retirement year under “Retirement plan” to see what your savings are estimated to be worth at retirement and what monthly income they could pay.',
+			'Lege unter „Rentenplanung“ dein Jahr des Renteneintritts fest, um zu sehen, wie viel deine Ersparnisse dann voraussichtlich wert sind und welches monatliche Einkommen sie bringen könnten.'
 		),
 		month: tr('month', 'Monat'),
 		perYear: tr('p.a.', 'p. a.'),
@@ -686,6 +633,63 @@ const tree = {
 		)
 	},
 
+	plan: {
+		title: tr('Retirement plan', 'Rentenplanung'),
+		retirementYear: tr('Year of retirement', 'Jahr des Renteneintritts'),
+		retirementYearPlaceholder: tr('e.g. 2055', 'z. B. 2055'),
+		retirementYearInvalid: tr(
+			(min: number, max: number) =>
+				`The retirement year must be a whole number between ${min} and ${max}.`,
+			(min, max) =>
+				`Das Jahr des Renteneintritts muss eine ganze Zahl zwischen ${min} und ${max} sein.`
+		),
+		targetIncome: tr('Target monthly income (EUR)', 'Gewünschtes Monatseinkommen (EUR)'),
+		targetIncomeHint: tr(
+			'What you want to live on per month in retirement, state pension included.',
+			'Wovon du in der Rente im Monat leben möchtest, inklusive gesetzlicher Rente.'
+		),
+		targetIncomeToday: tr(
+			(inflation: string, today: string) =>
+				`At ${inflation} inflation, this equals ${today} today.`,
+			(inflation, today) => `Bei ${inflation} Inflation entspricht das heute ${today}.`
+		),
+		targetIncomeInvalid: tr(
+			'The target income must be greater than zero.',
+			'Das gewünschte Einkommen muss größer als null sein.'
+		),
+		goals: tr('Goals to show', 'Angezeigte Ziele'),
+		goalHints: {
+			coast: tr('stop paying in, keep working', 'nichts mehr einzahlen, weiter arbeiten'),
+			lean: tr(
+				'stop working, with less until retirement',
+				'nicht mehr arbeiten, bis zur Rente mit weniger'
+			),
+			barista: tr('an easier job plus your depots', 'ein leichterer Job plus deine Depots'),
+			fire: tr('live off your depots alone', 'nur von den Depots leben')
+		},
+		baristaIncome: tr('Monthly income from that job (EUR)', 'Monatseinkommen aus diesem Job (EUR)'),
+		baristaIncomeMissing: tr(
+			'Enter an amount to see the tile.',
+			'Gib einen Betrag ein, um die Kachel zu sehen.'
+		),
+		baristaIncomeInvalid: tr(
+			'The income from the barista job must be greater than zero.',
+			'Das Einkommen aus dem Barista-Job muss größer als null sein.'
+		),
+		savedHint: tr(
+			'Changes apply right away. Which goals you see is saved in this browser only.',
+			'Änderungen gelten sofort. Welche Ziele du siehst, wird nur in diesem Browser gespeichert.'
+		),
+		loadFailed: tr(
+			(error: string) => `Could not load your retirement plan: ${error}`,
+			(error) => `Deine Rentenplanung konnte nicht geladen werden: ${error}`
+		),
+		saveFailed: tr(
+			(error: string) => `Could not save your retirement plan: ${error}`,
+			(error) => `Deine Rentenplanung konnte nicht gespeichert werden: ${error}`
+		)
+	},
+
 	coast: {
 		title: tr('Coast FIRE', 'Coast FIRE'),
 		explanation: tr(
@@ -710,8 +714,8 @@ const tree = {
 			(percent, year) => `Ziel nicht erreicht, ${percent}\u00a0% bis ${year}`
 		),
 		setTarget: tr(
-			'Set a target monthly income in the settings (gear icon) to see when you reach your goal.',
-			'Lege in den Einstellungen (Zahnrad) ein gewünschtes Monatseinkommen fest, um zu sehen, wann du dein Ziel erreichst.'
+			'Set a target monthly income under “Retirement plan” to see when you reach your goal.',
+			'Lege unter „Rentenplanung“ ein gewünschtes Monatseinkommen fest, um zu sehen, wann du dein Ziel erreichst.'
 		)
 	},
 

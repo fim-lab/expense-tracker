@@ -28,7 +28,7 @@ export type RetirementGoal = (typeof RETIREMENT_GOALS)[number];
 
 /**
  * The cookie holding the goals to show, like "coast.fire", or "none". It is
- * set in the browser only (settings dialog); the API never reads it.
+ * set in the browser only (plan panel on the pensions page); the API never reads it.
  */
 export const RETIREMENT_GOALS_COOKIE = 'retirement_goals';
 

@@ -12,6 +12,7 @@
 	import TargetIcon from '$lib/components/icons/TargetIcon.svelte';
 	import { resolve } from '$app/paths';
 	import EditIcon from '$lib/components/icons/EditIcon.svelte';
+	import RetirementPlanPanel from '$lib/components/RetirementPlanPanel.svelte';
 	import PensionDialog from '$lib/components/PensionDialog.svelte';
 	import { formatCurrency, formatEuros, formatPercent as percent } from '$lib/utils';
 	import type { RetirementGoal } from '$lib/retirement';
@@ -49,7 +50,7 @@
 		title: string;
 	}
 
-	// The tiles of the goals picked in the settings that have an estimate.
+	// The tiles of the goals picked in the plan panel that have an estimate.
 	const goalTiles: GoalTile[] = $derived.by(() => {
 		const { coast, lean, barista, fire } = overview;
 		if (retirementYear === null || !coast || !lean || !fire) return [];
@@ -133,7 +134,10 @@
 	}
 </script>
 
-<h2>{t().nav.pensions}</h2>
+<div class="page-head">
+	<h2>{t().nav.pensions}</h2>
+	<RetirementPlanPanel />
+</div>
 
 {#snippet currentIcon()}<CalendarIcon />{/snippet}
 {#snippet incomeIcon()}<HourglassIcon />{/snippet}
@@ -314,6 +318,19 @@
 />
 
 <style>
+	.page-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 1rem;
+		margin-bottom: var(--pico-typography-spacing-vertical);
+	}
+
+	.page-head h2 {
+		margin: 0;
+	}
+
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
