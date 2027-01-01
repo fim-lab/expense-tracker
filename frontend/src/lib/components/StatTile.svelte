@@ -21,7 +21,7 @@
 		icon: Snippet;
 		/** Colors the icon badge; green and red also color the amount. */
 		tone?: 'primary' | 'secondary' | 'green' | 'red';
-		/** A small line under the amount. */
+		/** Small text under the amount; a line break starts a new line. */
 		note?: string;
 		/** Resolved by the caller. */
 		href?: string;
@@ -177,6 +177,7 @@
 	}
 
 	.note {
+		white-space: pre-line;
 		color: var(--pico-muted-color);
 		font-size: 0.75rem;
 	}

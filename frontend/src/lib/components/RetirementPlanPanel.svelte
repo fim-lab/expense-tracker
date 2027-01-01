@@ -254,7 +254,8 @@
 		padding: 0.25rem 0.75rem;
 		border: 1px solid var(--pico-muted-border-color);
 		background: var(--pico-card-background-color);
-		color: var(--pico-color);
+		/* Not --pico-color: inside a button that is the color on a filled one. */
+		color: inherit;
 		white-space: nowrap;
 	}
 

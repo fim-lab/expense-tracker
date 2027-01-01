@@ -5,7 +5,7 @@
 	import StatRow from '$lib/components/StatRow.svelte';
 	import StatTile from '$lib/components/StatTile.svelte';
 	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
-	import CoffeeIcon from '$lib/components/icons/CoffeeIcon.svelte';
+	import CoffeeBeanIcon from '$lib/components/icons/CoffeeBeanIcon.svelte';
 	import FlameIcon from '$lib/components/icons/FlameIcon.svelte';
 	import HourglassIcon from '$lib/components/icons/HourglassIcon.svelte';
 	import LeafIcon from '$lib/components/icons/LeafIcon.svelte';
@@ -35,27 +35,29 @@
 	const retirementYear = $derived(overview.retirementYear);
 
 	const withdrawalRate = $derived(percent(overview.withdrawalRateBasisPoints));
-	const hasStatePension = $derived(pensions.some((p) => p.type === 'STATE'));
-	const incomeExplanation = $derived(
-		t().pensions.incomeExplanation(withdrawalRate) +
-			(hasStatePension ? ' ' + t().pensions.stateIncluded : '')
-	);
 
 	interface GoalTile {
 		goal: GoalEstimate;
 		label: string;
 		Icon: Component;
 		color: 'water' | 'leaf' | 'coffee' | 'fire';
+		/** When the income starts. */
+		from: string;
 		reachedNote: string;
 		title: string;
 	}
 
-	// The tiles of the goals picked in the plan panel that have an estimate.
+	const paragraphs = (...parts: string[]) => parts.join('\n\n');
+
+	// The tiles of the goals picked in the plan panel that have an estimate, as
+	// milestones on the way to retirement: each lets the user give up more.
 	const goalTiles: GoalTile[] = $derived.by(() => {
-		const { coast, lean, barista, fire } = overview;
+		const { coast, barista, lean, fire } = overview;
 		if (retirementYear === null || !coast || !lean || !fire) return [];
 		const income = (goal: GoalEstimate) => formatEuros(goal.monthlyIncomeInCents);
 		const job = overview.baristaMonthlyIncomeInCents ?? 0;
+		const { fromToday, notIncluded } = t().milestones;
+		const fromRetirement = t().milestones.fromYear(retirementYear);
 
 		const tiles: Record<RetirementGoal, GoalTile | null> = {
 			coast: {
@@ -63,50 +65,60 @@
 				label: t().coast.title,
 				Icon: TargetIcon,
 				color: 'water',
+				from: fromRetirement,
 				reachedNote: t().coast.reachedNote,
-				title: [
-					t().coast.incomeExplanation(income(coast), retirementYear),
-					t().coast.explanation(withdrawalRate)
-				].join('\n\n')
+				title: paragraphs(
+					t().coast.giveUp,
+					t().coast.income(income(coast), retirementYear),
+					t().coast.details(withdrawalRate) + ' ' + notIncluded
+				)
+			},
+			barista: barista && {
+				goal: barista,
+				label: t().barista.title,
+				Icon: CoffeeBeanIcon,
+				color: 'coffee',
+				from: fromToday,
+				reachedNote: t().barista.reachedNote(formatEuros(job)),
+				title: paragraphs(
+					t().barista.giveUp,
+					t().barista.income(
+						income(barista),
+						formatEuros(job),
+						formatEuros(barista.monthlyIncomeInCents + job)
+					),
+					t().barista.details(withdrawalRate) + ' ' + notIncluded
+				)
 			},
 			lean: {
 				goal: lean,
 				label: t().lean.title,
 				Icon: LeafIcon,
 				color: 'leaf',
+				from: fromRetirement,
 				// What the depots pay until retirement is the FIRE income.
-				reachedNote: t().lean.reachedNote(income(fire), retirementYear),
-				title: [
-					t().lean.incomeExplanation(income(fire), income(lean), retirementYear),
-					t().lean.explanation(withdrawalRate)
-				].join('\n\n')
-			},
-			barista: barista && {
-				goal: barista,
-				label: t().barista.title,
-				Icon: CoffeeIcon,
-				color: 'coffee',
-				reachedNote: t().barista.reachedNote(formatEuros(job)),
-				title: [
-					t().barista.incomeExplanation(
-						income(barista),
-						formatEuros(job),
-						formatEuros(barista.monthlyIncomeInCents + job)
-					),
-					t().barista.explanation(withdrawalRate)
-				].join('\n\n')
+				reachedNote: t().lean.reachedNote(income(fire)),
+				title: paragraphs(
+					t().lean.giveUp,
+					t().lean.income(income(fire), income(lean), retirementYear),
+					t().lean.details(withdrawalRate) + ' ' + notIncluded
+				)
 			},
 			fire: {
 				goal: fire,
 				label: t().fire.title,
 				Icon: FlameIcon,
 				color: 'fire',
+				from: fromToday,
 				reachedNote: t().fire.reachedNote,
-				title: [
-					t().fire.incomeExplanation(income(fire), income(lean), retirementYear),
-					t().fire.explanation(withdrawalRate)
-				].join('\n\n')
-			}
+				title: paragraphs(
+					t().fire.giveUp,
+					t().fire.income(income(fire), income(lean), retirementYear),
+					t().fire.details(withdrawalRate) + ' ' + notIncluded
+				)
+			},
+			// Not a goal: it has a tile of its own, at the end.
+			retirement: null
 		};
 		return data.goals.map((goal) => tiles[goal]).filter((tile) => tile !== null);
 	});
@@ -142,18 +154,23 @@
 {#snippet currentIcon()}<CalendarIcon />{/snippet}
 {#snippet incomeIcon()}<HourglassIcon />{/snippet}
 
-{#snippet goalTile({ goal, label, Icon, color, reachedNote, title }: GoalTile, byYear: number)}
+{#snippet goalTile(
+	{ goal, label, Icon, color, from, reachedNote, title }: GoalTile,
+	byYear: number
+)}
 	{@const reached = goal.percent >= 100}
 	<StatTile
 		{label}
 		value={`${goal.percent}\u00a0% / ${formatEuros(goal.monthlyIncomeInCents)}`}
 		tone={reached ? 'green' : 'secondary'}
 		fill={{ percent: goal.percent, color }}
-		note={reached
-			? reachedNote
-			: goal.year !== null
-				? t().coast.reachedIn(goal.year)
-				: t().coast.never(goal.planPercent, byYear)}
+		note={from +
+			'\n' +
+			(reached
+				? reachedNote
+				: goal.year !== null
+					? t().milestones.reachedIn(goal.year)
+					: t().milestones.never(goal.planPercent, byYear))}
 		{title}
 	>
 		{#snippet icon()}<Icon />{/snippet}
@@ -161,30 +178,38 @@
 {/snippet}
 
 <StatRow>
-	<StatTile
-		label={t().pensions.current}
-		amountInCents={overview.currentMonthlyIncomeInCents}
-		icon={currentIcon}
-		note={t().pensions.currentNote}
-		title={t().pensions.currentExplanation(withdrawalRate)}
-	/>
+	<!-- Only a stand-in: it also counts pensions that do not pay out yet. -->
+	{#if goalTiles.length === 0}
+		<StatTile
+			label={t().pensions.current}
+			amountInCents={overview.currentMonthlyIncomeInCents}
+			icon={currentIcon}
+			note={t().pensions.currentNote}
+			title={t().pensions.currentExplanation(withdrawalRate)}
+		/>
+	{/if}
 	{#if retirementYear !== null}
 		{#each goalTiles as tile (tile.label)}
 			{@render goalTile(tile, retirementYear)}
 		{/each}
-		<StatTile
-			label={t().pensions.monthlyIncome}
-			amountInCents={overview.totalMonthlyIncomeInCents ?? 0}
-			icon={incomeIcon}
-			tone="green"
-			note={t().pensions.fromYear(retirementYear)}
-			title={incomeExplanation}
-		/>
+		{#if data.goals.includes('retirement')}
+			<StatTile
+				label={t().retirement.title}
+				value={formatEuros(overview.totalMonthlyIncomeInCents ?? 0)}
+				icon={incomeIcon}
+				tone="green"
+				note={t().milestones.fromYear(retirementYear) + '\n' + t().retirement.asPlanned}
+				title={paragraphs(
+					t().retirement.giveUp,
+					t().retirement.details(withdrawalRate) + ' ' + t().milestones.notIncluded
+				)}
+			/>
+		{/if}
 	{/if}
 </StatRow>
 
-{#if data.goals.length > 0 && hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
-	<p class="hint">{t().coast.setTarget}</p>
+{#if data.goals.some((goal) => goal !== 'retirement') && hasEntries && retirementYear !== null && overview.targetMonthlyIncomeInCents === null}
+	<p class="hint">{t().milestones.setTarget}</p>
 {/if}
 
 <article>

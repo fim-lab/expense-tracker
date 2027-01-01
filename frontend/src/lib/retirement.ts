@@ -19,10 +19,11 @@ export function todaysValueInCents(
 }
 
 /**
- * The goals the pensions page can show a tile for, in page order: from stopping
- * to pay in to living off the depots alone.
+ * The goals the pensions page can show a tile for, in page order: each
+ * lets the user give up more, from saving to working. The last one is not a
+ * goal to reach but the retirement as planned.
  */
-export const RETIREMENT_GOALS = ['coast', 'lean', 'barista', 'fire'] as const;
+export const RETIREMENT_GOALS = ['coast', 'barista', 'lean', 'fire', 'retirement'] as const;
 
 export type RetirementGoal = (typeof RETIREMENT_GOALS)[number];
 
@@ -32,11 +33,19 @@ export type RetirementGoal = (typeof RETIREMENT_GOALS)[number];
  */
 export const RETIREMENT_GOALS_COOKIE = 'retirement_goals';
 
-/** The goals to show; coast FIRE alone without a cookie. */
+/**
+ * Cookies saved before the retirement tile could be hidden do not name it, so
+ * it is hidden by this name instead of being shown by its own.
+ */
+const RETIREMENT_HIDDEN = 'no-retirement';
+
+/** The goals to show; coast FIRE and the retirement without a cookie. */
 export function parseRetirementGoals(value: string | undefined): RetirementGoal[] {
-	if (!value) return ['coast'];
+	if (!value) return ['coast', 'retirement'];
 	const names = value.split('.');
-	return RETIREMENT_GOALS.filter((goal) => names.includes(goal));
+	return RETIREMENT_GOALS.filter((goal) =>
+		goal === 'retirement' ? !names.includes(RETIREMENT_HIDDEN) : names.includes(goal)
+	);
 }
 
 /** The goals picked in this browser. */
@@ -47,6 +56,8 @@ export function readRetirementGoals(): RetirementGoal[] {
 
 /** Remembers the goals to show in this browser for a year. */
 export function saveRetirementGoals(goals: RetirementGoal[]) {
-	const value = goals.join('.') || 'none';
+	const names: string[] = goals.filter((goal) => goal !== 'retirement');
+	if (!goals.includes('retirement')) names.push(RETIREMENT_HIDDEN);
+	const value = names.join('.') || 'none';
 	document.cookie = `${RETIREMENT_GOALS_COOKIE}=${value}; path=/; max-age=31536000; SameSite=Lax`;
 }
