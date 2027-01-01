@@ -686,6 +686,11 @@ const tree = {
 	// The tiles are milestones on the way to retirement. Each explanation starts
 	// with what the user can give up, then what that pays, then how it is counted.
 	milestones: {
+		fromToday: tr('a month from today', 'im Monat ab heute'),
+		fromYear: tr(
+			(year: number) => `a month from ${year}`,
+			(year) => `im Monat ab ${year}`
+		),
 		reachedIn: tr(
 			(year: number) => `goal reached in ${year}`,
 			(year) => `Ziel ${year} erreicht`

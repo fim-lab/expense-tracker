@@ -41,9 +41,15 @@
 		label: string;
 		Icon: Component;
 		color: 'water' | 'leaf' | 'coffee' | 'fire';
+		/** When the amount starts, shown with it. */
+		from: string;
 		reachedNote: string;
 		title: string;
 	}
+
+	// A click on any tile switches all of them between percentages and amounts.
+	let showAmounts = $state(false);
+	const toggleAmounts = () => (showAmounts = !showAmounts);
 
 	const paragraphs = (...parts: string[]) => parts.join('\n\n');
 
@@ -55,7 +61,8 @@
 		const income = (goal: GoalEstimate) => formatEuros(goal.monthlyIncomeInCents);
 		const job = overview.baristaMonthlyIncomeInCents ?? 0;
 		const target = formatEuros(overview.targetMonthlyIncomeInCents ?? 0);
-		const { notIncluded } = t().milestones;
+		const { notIncluded, fromToday } = t().milestones;
+		const fromRetirement = t().milestones.fromYear(retirementYear);
 		// Only a goal that is still ahead has a day of its own to tell about.
 		const ahead = (goal: GoalEstimate) => (goal.percent < 100 ? goal.whenReached : null);
 		const [leanAhead, fireAhead] = [ahead(lean), ahead(fire)];
@@ -66,6 +73,7 @@
 				label: t().coast.title,
 				Icon: WavesIcon,
 				color: 'water',
+				from: fromRetirement,
 				reachedNote: t().coast.reachedNote,
 				title: paragraphs(
 					t().coast.giveUp,
@@ -78,6 +86,7 @@
 				label: t().barista.title,
 				Icon: CoffeeBeanIcon,
 				color: 'coffee',
+				from: fromToday,
 				reachedNote: t().barista.reachedNote,
 				title: paragraphs(
 					t().barista.giveUp,
@@ -94,6 +103,7 @@
 				label: t().lean.title,
 				Icon: LeafIcon,
 				color: 'leaf',
+				from: fromRetirement,
 				reachedNote: t().lean.reachedNote,
 				title: paragraphs(
 					t().lean.giveUp,
@@ -116,6 +126,7 @@
 				label: t().fire.title,
 				Icon: FlameIcon,
 				color: 'fire',
+				from: fromToday,
 				reachedNote: t().fire.reachedNote,
 				title: paragraphs(
 					t().fire.giveUp,
@@ -168,18 +179,24 @@
 {#snippet currentIcon()}<CalendarIcon />{/snippet}
 {#snippet incomeIcon()}<HourglassIcon />{/snippet}
 
-{#snippet goalTile({ goal, label, Icon, color, reachedNote, title }: GoalTile, byYear: number)}
+{#snippet goalTile(
+	{ goal, label, Icon, color, from, reachedNote, title }: GoalTile,
+	byYear: number
+)}
 	{@const reached = goal.percent >= 100}
 	<StatTile
 		{label}
-		value={`${goal.percent}\u00a0%`}
+		value={showAmounts ? formatEuros(goal.monthlyIncomeInCents) : `${goal.percent}\u00a0%`}
+		onclick={toggleAmounts}
 		tone={reached ? 'green' : 'secondary'}
 		fill={{ percent: goal.percent, color }}
-		note={reached
-			? reachedNote
-			: goal.year !== null
-				? t().milestones.reachedIn(goal.year)
-				: t().milestones.never(goal.planPercent, byYear)}
+		note={showAmounts
+			? from
+			: reached
+				? reachedNote
+				: goal.year !== null
+					? t().milestones.reachedIn(goal.year)
+					: t().milestones.never(goal.planPercent, byYear)}
 		{title}
 	>
 		{#snippet icon()}<Icon />{/snippet}
@@ -204,9 +221,10 @@
 		{#if data.goals.includes('retirement')}
 			<StatTile
 				label={t().retirement.title}
-				value={overview.coast
+				value={overview.coast && !showAmounts
 					? `${overview.coast.planPercent}\u00a0%`
 					: formatEuros(overview.totalMonthlyIncomeInCents ?? 0)}
+				onclick={overview.coast ? toggleAmounts : undefined}
 				icon={incomeIcon}
 				tone="green"
 				note={t().retirement.asPlanned(retirementYear)}
