@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { slide } from 'svelte/transition';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { User } from '$lib/types';
 	import { LANGUAGES, type LanguageCode } from '$lib/language';
 	import {
 		INFLATION_BASIS_POINTS,
+		RETIREMENT_GOALS,
 		readRetirementGoals,
 		saveRetirementGoals,
-		todaysValueInCents
+		todaysValueInCents,
+		type RetirementGoal
 	} from '$lib/retirement';
 	import { formatEuros, formatPercent } from '$lib/utils';
 	import { language as currentLanguage, setLanguage, t } from '$lib/i18n.svelte';
@@ -70,8 +74,10 @@
 			? todaysValueInCents(Number(targetIncome) * 100, Number(retirementYear))
 			: null
 	);
-	let showCoast = $state(false);
-	let showFire = $state(false);
+	let goals: RetirementGoal[] = $state([]);
+	/** In euros; only asked for, and only saved, while barista FIRE is picked. */
+	let baristaIncome: number | null = $state(null);
+	let savedBaristaInCents: number | null = $state(null);
 	let language = $state<LanguageCode>('en');
 	let loading = $state(false);
 	let saving = $state(false);
@@ -86,9 +92,9 @@
 		savedRetirementYear = null;
 		targetIncome = null;
 		savedTargetInCents = null;
-		const goals = readRetirementGoals();
-		showCoast = goals.includes('coast');
-		showFire = goals.includes('fire');
+		goals = readRetirementGoals();
+		baristaIncome = null;
+		savedBaristaInCents = null;
 		language = currentLanguage();
 		errorMessage = '';
 		saving = false;
@@ -110,6 +116,8 @@
 			retirementYear = savedRetirementYear = user.retirementYear ?? null;
 			savedTargetInCents = user.targetMonthlyIncomeInCents ?? null;
 			targetIncome = savedTargetInCents === null ? null : savedTargetInCents / 100;
+			savedBaristaInCents = user.baristaMonthlyIncomeInCents ?? null;
+			baristaIncome = savedBaristaInCents === null ? null : savedBaristaInCents / 100;
 		} finally {
 			loading = false;
 		}
@@ -148,16 +156,28 @@
 			errorMessage = t().settings.targetIncomeInvalid;
 			return;
 		}
+		const baristaInCents = goals.includes('barista')
+			? Math.round(Number(baristaIncome) * 100)
+			: savedBaristaInCents;
+		if (baristaInCents !== null && !(baristaInCents > 0)) {
+			errorMessage = t().settings.baristaIncomeInvalid;
+			return;
+		}
 
 		saving = true;
 		try {
-			if (year !== savedRetirementYear || targetInCents !== savedTargetInCents) {
+			if (
+				year !== savedRetirementYear ||
+				targetInCents !== savedTargetInCents ||
+				baristaInCents !== savedBaristaInCents
+			) {
 				const res = await fetch('/api/users/me', {
 					method: 'PATCH',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
 						retirementYear: year,
-						targetMonthlyIncomeInCents: targetInCents
+						targetMonthlyIncomeInCents: targetInCents,
+						baristaMonthlyIncomeInCents: baristaInCents
 					})
 				});
 				if (!res.ok) {
@@ -165,10 +185,7 @@
 					return;
 				}
 			}
-			saveRetirementGoals([
-				...(showCoast ? (['coast'] as const) : []),
-				...(showFire ? (['fire'] as const) : [])
-			]);
+			saveRetirementGoals(RETIREMENT_GOALS.filter((goal) => goals.includes(goal)));
 			setLanguage(language);
 			await invalidateAll();
 			close();
@@ -247,14 +264,29 @@
 			</div>
 			<fieldset class="goals">
 				<legend>{t().settings.goals}</legend>
-				<label>
-					<input type="checkbox" bind:checked={showCoast} />
-					{t().coast.title} <small>{t().settings.coastHint}</small>
-				</label>
-				<label>
-					<input type="checkbox" bind:checked={showFire} />
-					{t().fire.title} <small>{t().settings.fireHint}</small>
-				</label>
+				{#each RETIREMENT_GOALS as goal (goal)}
+					<label class="goal">
+						<input type="checkbox" value={goal} bind:group={goals} />
+						<span>{t()[goal].title}</span>
+						<small>{t().settings.goalHints[goal]}</small>
+					</label>
+					{#if goal === 'barista' && goals.includes('barista')}
+						<label
+							class="goal-detail"
+							transition:slide={{ duration: prefersReducedMotion.current ? 0 : 150 }}
+						>
+							{t().settings.baristaIncome}
+							<input
+								type="number"
+								bind:value={baristaIncome}
+								min="0.01"
+								step="0.01"
+								required
+								disabled={loading}
+							/>
+						</label>
+					{/if}
+				{/each}
 				<small>{t().settings.goalsHint}</small>
 			</fieldset>
 			<div class="grid">
@@ -360,6 +392,38 @@
 	.goals small {
 		display: inline;
 		margin: 0;
+	}
+
+	/* Names and hints line up in two columns; on a phone the hint goes below. */
+	.goal {
+		display: grid;
+		grid-template-columns: auto 7rem 1fr;
+		align-items: center;
+		margin-bottom: 0.375rem;
+	}
+
+	/* The income belongs to the goal above it: it starts under its name. */
+	.goal-detail {
+		margin: 0 0 0.75rem 1.9rem;
+		padding-left: 0.75rem;
+		border-left: 2px solid var(--pico-primary);
+		font-size: 0.875rem;
+	}
+
+	.goal-detail input {
+		display: block;
+		max-width: 12rem;
+		margin-bottom: 0;
+	}
+
+	@media (max-width: 576px) {
+		.goal {
+			grid-template-columns: auto 1fr;
+		}
+
+		.goal small {
+			grid-column: 2;
+		}
 	}
 
 	.import {

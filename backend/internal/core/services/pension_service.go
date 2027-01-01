@@ -55,10 +55,11 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 	sortPensionsByName(pensions)
 
 	overview := domain.PensionOverview{
-		Pensions:                   make([]domain.PensionDTO, 0, len(pensions)),
-		RetirementYear:             user.RetirementYear,
-		TargetMonthlyIncomeInCents: user.TargetMonthlyIncomeInCents,
-		WithdrawalRateBasisPoints:  domain.WithdrawalRateBasisPoints,
+		Pensions:                    make([]domain.PensionDTO, 0, len(pensions)),
+		RetirementYear:              user.RetirementYear,
+		TargetMonthlyIncomeInCents:  user.TargetMonthlyIncomeInCents,
+		BaristaMonthlyIncomeInCents: user.BaristaMonthlyIncomeInCents,
+		WithdrawalRateBasisPoints:   domain.WithdrawalRateBasisPoints,
 	}
 	totalProjected, stateIncome, stateEarned := 0, 0, 0
 	var savings, depotPlans []domain.GrowthPlan
@@ -129,9 +130,9 @@ func (s *pensionService) GetPensionOverview(userID int) (domain.PensionOverview,
 			target, retirement := *user.TargetMonthlyIncomeInCents, domain.RetirementDate(*user.RetirementYear)
 			overview.Coast = domain.EstimateCoast(slices.Concat(savings, depotPlans), statePensions, target, today, retirement)
 			overview.Fire = domain.EstimateFire(depotPlans, target, today, retirement)
-			if overview.Fire != nil {
-				income := domain.FireIncomeAtRetirementInCents(depotPlans, savings, statePensions, today, retirement)
-				overview.FireIncomeAtRetirementInCents = &income
+			overview.Lean = domain.EstimateLean(depotPlans, savings, statePensions, target, today, retirement)
+			if user.BaristaMonthlyIncomeInCents != nil {
+				overview.Barista = domain.EstimateBarista(depotPlans, target, *user.BaristaMonthlyIncomeInCents, today, retirement)
 			}
 		}
 	}

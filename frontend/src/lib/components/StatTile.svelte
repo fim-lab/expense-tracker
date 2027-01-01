@@ -29,7 +29,7 @@
 		/** Placed in the tile's corner; only for tiles without href. */
 		menu?: Snippet;
 		/** Fills the icon badge from the bottom, up to this percentage. */
-		fill?: { percent: number; color: 'water' | 'fire' };
+		fill?: { percent: number; color: 'water' | 'leaf' | 'coffee' | 'fire' };
 	} = $props();
 
 	const shown = $derived(value || formatCurrency(amountInCents));
@@ -43,7 +43,7 @@
 	</span>
 	<span class="text">
 		<span class="label">{label}</span>
-		<span class="amount">{shown}</span>
+		<span class="amount" class:custom={value}>{shown}</span>
 		{#if note}<span class="note">{note}</span>{/if}
 	</span>
 {/snippet}
@@ -125,6 +125,14 @@
 		background: linear-gradient(to top, rgb(2 132 199 / 75%), rgb(56 189 248 / 65%));
 	}
 
+	.leaf {
+		background: linear-gradient(to top, rgb(21 128 61 / 75%), rgb(132 204 22 / 65%));
+	}
+
+	.coffee {
+		background: linear-gradient(to top, rgb(120 66 32 / 80%), rgb(200 150 100 / 70%));
+	}
+
 	.fire {
 		background: linear-gradient(to top, rgb(220 38 38 / 75%), rgb(251 146 60 / 70%));
 	}
@@ -150,12 +158,17 @@
 	}
 
 	/* Proportional digits (tabular, so they line up): monospace ones would
-	   not fit five tiles in a row. Amounts hold together by their no-break
-	   spaces; only "85 % / 3.124 €" may wrap. */
+	   not fit five tiles in a row. */
 	.amount {
 		font-size: 1.125rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	/* A value like "85 % / 3.124 €" breaks after the slash when it has to. */
+	.amount.custom {
+		white-space: normal;
 	}
 
 	.green .amount,

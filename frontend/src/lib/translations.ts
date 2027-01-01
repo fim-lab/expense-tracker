@@ -152,9 +152,24 @@ const tree = {
 			'Das gewünschte Einkommen muss größer als null sein.'
 		),
 		goals: tr('Goals on the pensions page', 'Ziele auf der Seite Altersvorsorge'),
-		coastHint: tr('stop paying in', 'nichts mehr einzahlen'),
-		fireHint: tr('live off your depots', 'von den Depots leben'),
-		goalsHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
+		goalHints: {
+			coast: tr('stop paying in, keep working', 'nichts mehr einzahlen, weiter arbeiten'),
+			lean: tr(
+				'stop working, with less until retirement',
+				'nicht mehr arbeiten, bis zur Rente mit weniger'
+			),
+			barista: tr('an easier job plus your depots', 'ein leichterer Job plus deine Depots'),
+			fire: tr('live off your depots alone', 'nur von den Depots leben')
+		},
+		baristaIncome: tr('Monthly income from that job (EUR)', 'Monatseinkommen aus diesem Job (EUR)'),
+		baristaIncomeInvalid: tr(
+			'The income from the barista job must be greater than zero.',
+			'Das Einkommen aus dem Barista-Job muss größer als null sein.'
+		),
+		goalsHint: tr(
+			'Which goals you see is saved in this browser only.',
+			'Welche Ziele du siehst, wird nur in diesem Browser gespeichert.'
+		),
 		language: tr('Language', 'Sprache'),
 		languageHint: tr('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.'),
 		loadFailed: tr(
@@ -697,6 +712,46 @@ const tree = {
 		setTarget: tr(
 			'Set a target monthly income in the settings (gear icon) to see when you reach your goal.',
 			'Lege in den Einstellungen (Zahnrad) ein gewünschtes Monatseinkommen fest, um zu sehen, wann du dein Ziel erreichst.'
+		)
+	},
+
+	lean: {
+		title: tr('Lean FIRE', 'Lean FIRE'),
+		reachedNote: tr(
+			(income: string, year: number) => `with ${income} a month until ${year}`,
+			(income, year) => `mit ${income} im Monat bis ${year}`
+		),
+		incomeExplanation: tr(
+			(now: string, later: string, year: number) =>
+				`If you stopped working today, you would get about ${now} a month from your depots until ${year}, and about ${later} from then on.`,
+			(now, later, year) =>
+				`Wenn du ab heute nicht mehr arbeitest, bekommst du bis ${year} etwa ${now} im Monat aus deinen Depots und danach etwa ${later}.`
+		),
+		explanation: tr(
+			(withdrawal: string) =>
+				`The share of your target income you would reach at retirement if you stopped working now. Until then you live off your depots alone, at ${withdrawal} a year, even if that is less than your target. The depots stay as they are, because you take their growth out. Your pensions keep growing, but nothing more is paid into them or into the state pension. Not included: inflation, taxes, health insurance and deductions for retiring early.`,
+			(withdrawal) =>
+				`Der Anteil deines Wunscheinkommens, den du zur Rente erreichen würdest, wenn du jetzt aufhörst zu arbeiten. Bis dahin lebst du nur von deinen Depots, bei ${withdrawal} Entnahme pro Jahr, auch wenn das weniger als dein Wunscheinkommen ist. Die Depots bleiben gleich, weil du ihr Wachstum entnimmst. Deine Vorsorge wächst weiter, aber weder in sie noch in die gesetzliche Rente wird noch eingezahlt. Nicht enthalten: Inflation, Steuern, Krankenversicherung und Abschläge bei früherem Rentenbeginn.`
+		)
+	},
+
+	barista: {
+		title: tr('Barista FIRE', 'Barista FIRE'),
+		reachedNote: tr(
+			(income: string) => `with ${income} a month from a job`,
+			(income) => `mit ${income} im Monat aus einem Job`
+		),
+		incomeExplanation: tr(
+			(depots: string, job: string, total: string) =>
+				`If you switched to an easier job today, you would get about ${depots} a month from your depots and ${job} from the job, ${total} together.`,
+			(depots, job, total) =>
+				`Wenn du ab heute in einen leichteren Job wechselst, bekommst du etwa ${depots} im Monat aus deinen Depots und ${job} aus dem Job, zusammen ${total}.`
+		),
+		explanation: tr(
+			(withdrawal: string) =>
+				`Works like FIRE, but your depots only have to pay what the job leaves open of your target income. The percentage is the share of that rest your depots would pay right away, at ${withdrawal} a year. The year assumes you keep paying in as planned until you switch. Not included: inflation, taxes and health insurance.`,
+			(withdrawal) =>
+				`Funktioniert wie FIRE, aber deine Depots müssen nur bringen, was der Job von deinem Wunscheinkommen offen lässt. Der Prozentwert ist der Anteil dieses Rests, den deine Depots sofort bringen würden, bei ${withdrawal} Entnahme pro Jahr. Das Jahr setzt voraus, dass du bis zum Wechsel wie geplant weiter einzahlst. Nicht enthalten: Inflation, Steuern und Krankenversicherung.`
 		)
 	},
 

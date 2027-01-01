@@ -17,6 +17,13 @@
 		margin-bottom: var(--pico-block-spacing-vertical);
 	}
 
+	/* Six tiles make two full rows instead of five and a leftover. */
+	@media (min-width: 769px) {
+		.stats:has(> :global(:nth-child(6):last-child)) {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+
 	@media (max-width: 768px) {
 		.stats {
 			grid-template-columns: 1fr 1fr;

@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
     retirement_year INT,
     -- all income together per month once retired, as an amount of that time
     target_monthly_income_in_cents BIGINT CHECK (target_monthly_income_in_cents > 0),
+    -- what an easier job would pay per month until retirement (barista FIRE)
+    barista_monthly_income_in_cents BIGINT CHECK (barista_monthly_income_in_cents > 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 

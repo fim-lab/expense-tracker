@@ -20,7 +20,8 @@ type GoalEstimate struct {
 	Percent     int `json:"percent"`
 	PlanPercent int `json:"planPercent"`
 	// MonthlyIncomeInCents is the income behind Percent: what the user would
-	// get when stopping today, at retirement (coast) or right away (FIRE).
+	// get when stopping today, at retirement (coast, lean) or right away
+	// (barista, FIRE).
 	MonthlyIncomeInCents int `json:"monthlyIncomeInCents"`
 	// Year is the first year in which the goal is reached; nil when it is not
 	// reached until retirement.
@@ -50,17 +51,26 @@ func coastIncomeInCents(savings []GrowthPlan, statePensions []Pension, stop, ret
 	return income + MonthlyWithdrawalInCents(value)
 }
 
-// FireIncomeAtRetirementInCents is the monthly income from retirement on for
-// someone who lives off the depots from today. The depots go on paying what
-// they pay today, without growing: the growth is what is taken out. The
-// pensions are not touched until then, so they keep growing, but nothing more
-// is paid into them or into the state pension.
-func FireIncomeAtRetirementInCents(depots, savingsPensions []GrowthPlan, statePensions []Pension, today, retirement time.Time) int {
-	value := 0
-	for _, d := range depots {
-		value += d.ValueInCents
+// EstimateLean answers from when on the user could stop working for good and
+// still have the target income from retirement on ("lean FIRE"). Until then
+// they live off what the depots pay, which may be less than the target. The
+// depots therefore stop growing on that day (the growth is taken out), while
+// the pensions are not touched and grow on, without further contributions.
+func EstimateLean(depots, savingsPensions []GrowthPlan, statePensions []Pension, target int, today, retirement time.Time) *GoalEstimate {
+	return estimateGoal(target, today, retirement, func(stop time.Time) int {
+		return depotIncomeInCents(depots, stop) + coastIncomeInCents(savingsPensions, statePensions, stop, retirement)
+	})
+}
+
+// EstimateBarista is EstimateFire with a target reduced by what an easier job
+// pays per month until retirement ("barista FIRE"). A job that pays the whole
+// target reaches the goal at once.
+func EstimateBarista(depots []GrowthPlan, target, jobIncome int, today, retirement time.Time) *GoalEstimate {
+	if target > 0 && jobIncome >= target && retirement.After(today) {
+		year := today.Year()
+		return &GoalEstimate{Percent: 100, PlanPercent: 100, MonthlyIncomeInCents: depotIncomeInCents(depots, today), Year: &year}
 	}
-	return MonthlyWithdrawalInCents(value) + coastIncomeInCents(savingsPensions, statePensions, today, retirement)
+	return EstimateFire(depots, target-jobIncome, today, retirement)
 }
 
 // EstimateFire answers from when on the depots alone would pay the target
@@ -69,12 +79,18 @@ func FireIncomeAtRetirementInCents(depots, savingsPensions []GrowthPlan, statePe
 // when the retirement is not in the future.
 func EstimateFire(depots []GrowthPlan, target int, today, retirement time.Time) *GoalEstimate {
 	return estimateGoal(target, today, retirement, func(on time.Time) int {
-		value := 0
-		for _, d := range depots {
-			value += ProjectValueInCents(d.ValueInCents, d.From, on, d.MonthlyContributionInCents, d.GrowthBasisPoints)
-		}
-		return MonthlyWithdrawalInCents(value)
+		return depotIncomeInCents(depots, on)
 	})
+}
+
+// depotIncomeInCents is what the depots pay per month from 'on', when they are
+// paid into as planned until then.
+func depotIncomeInCents(depots []GrowthPlan, on time.Time) int {
+	value := 0
+	for _, d := range depots {
+		value += ProjectValueInCents(d.ValueInCents, d.From, on, d.MonthlyContributionInCents, d.GrowthBasisPoints)
+	}
+	return MonthlyWithdrawalInCents(value)
 }
 
 // estimateGoal compares the target with the income that goes with each month

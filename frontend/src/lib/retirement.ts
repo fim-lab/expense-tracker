@@ -18,8 +18,11 @@ export function todaysValueInCents(
 	return Math.round(amountInCents / (1 + INFLATION_BASIS_POINTS / 10000) ** (months / 12));
 }
 
-/** The goals the pensions page can show a tile for, in page order. */
-export const RETIREMENT_GOALS = ['coast', 'fire'] as const;
+/**
+ * The goals the pensions page can show a tile for, in page order: from stopping
+ * to pay in to living off the depots alone.
+ */
+export const RETIREMENT_GOALS = ['coast', 'lean', 'barista', 'fire'] as const;
 
 export type RetirementGoal = (typeof RETIREMENT_GOALS)[number];
 

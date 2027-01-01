@@ -10,6 +10,9 @@ type User struct {
 	// once retired, all income together, as an amount of that time; nil when not
 	// set.
 	TargetMonthlyIncomeInCents *int `json:"targetMonthlyIncomeInCents"`
+	// BaristaMonthlyIncomeInCents is what an easier job would pay per month
+	// until retirement, for the barista FIRE estimate; nil when not set.
+	BaristaMonthlyIncomeInCents *int `json:"baristaMonthlyIncomeInCents"`
 }
 
 // Bounds for a plausible retirement year; past years are allowed for users

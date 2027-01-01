@@ -118,21 +118,64 @@ func TestEstimateFire(t *testing.T) {
 	})
 }
 
-func TestFireIncomeAtRetirement(t *testing.T) {
+func TestEstimateLean(t *testing.T) {
 	today := day(2026, time.January, 1)
 	retirement := domain.RetirementDate(2036)
-	// The depot neither grows nor is paid into any more: 666.67 all along.
-	depots := []domain.GrowthPlan{{ValueInCents: 20_000_000, From: today, MonthlyContributionInCents: 50_000, GrowthBasisPoints: 700}}
-	if got := domain.FireIncomeAtRetirementInCents(depots, nil, nil, today, retirement); got != 66_667 {
-		t.Errorf("depot alone = %d, want 66667", got)
-	}
-	// The pension grows without contributions (65.57, see above), the state
-	// pension stays at what is earned so far.
+	depots := []domain.GrowthPlan{{ValueInCents: 20_000_000, From: today, GrowthBasisPoints: 700}}
 	savings := []domain.GrowthPlan{{ValueInCents: 1_000_000, From: today, MonthlyContributionInCents: 100, GrowthBasisPoints: 700}}
 	state := []domain.Pension{{Type: domain.PensionState, GuaranteedMonthlyInCents: 40_000, ProjectedMonthlyInCents: 120_000, BalanceDate: today}}
-	if got := domain.FireIncomeAtRetirementInCents(depots, savings, state, today, retirement); got != 66_667+6_557+40_000 {
-		t.Errorf("with pensions = %d, want %d", got, 66_667+6_557+40_000)
-	}
+
+	t.Run("the depots stop growing, the pensions do not", func(t *testing.T) {
+		if got := domain.EstimateLean(depots, nil, nil, 100_000, today, retirement); got.MonthlyIncomeInCents != 66_667 || got.Percent != 66 {
+			t.Errorf("depot alone = %+v, want 666.67 and 66 %%", got)
+		}
+		// The pension grows without contributions (65.57, see above), the
+		// state pension stays at what is earned so far.
+		got := domain.EstimateLean(depots, savings, state, 100_000, today, retirement)
+		if want := 66_667 + 6_557 + 40_000; got.MonthlyIncomeInCents != want || got.Percent != 113 || got.Year == nil || *got.Year != 2026 {
+			t.Errorf("with pensions = %+v, want %d reached in 2026", got, want)
+		}
+	})
+
+	t.Run("working on until the goal is reached", func(t *testing.T) {
+		// The state pension adds 80.00 a year: 666.67 + 400 + 80 * n. Without
+		// depot growth 1300.00 takes 35 months.
+		flat := []domain.GrowthPlan{{ValueInCents: 20_000_000, From: today}}
+		got := domain.EstimateLean(flat, nil, state, 130_000, today, retirement)
+		if got.Percent != 82 || got.PlanPercent != 143 || got.Year == nil || *got.Year != 2028 {
+			t.Errorf("estimate = %+v, want 82 %%, 143 %% and 2028", got)
+		}
+	})
+}
+
+func TestEstimateBarista(t *testing.T) {
+	today := day(2026, time.January, 1)
+	retirement := domain.RetirementDate(2036)
+	depots := []domain.GrowthPlan{{ValueInCents: 15_000_000, From: today}} // pays 500.00
+
+	t.Run("the job lowers the target", func(t *testing.T) {
+		got := domain.EstimateBarista(depots, 100_000, 37_500, today, retirement)
+		if got.Percent != 80 || got.MonthlyIncomeInCents != 50_000 || got.Year != nil {
+			t.Errorf("estimate = %+v, want 80 %% and 500.00", got)
+		}
+		got = domain.EstimateBarista(depots, 100_000, 50_000, today, retirement)
+		if got.Percent != 100 || got.Year == nil || *got.Year != 2026 {
+			t.Errorf("estimate = %+v, want it reached", got)
+		}
+	})
+
+	t.Run("a job that pays the whole target reaches it", func(t *testing.T) {
+		got := domain.EstimateBarista(nil, 100_000, 120_000, today, retirement)
+		if got == nil || got.Percent != 100 || got.MonthlyIncomeInCents != 0 || got.Year == nil || *got.Year != 2026 {
+			t.Errorf("estimate = %+v, want it reached", got)
+		}
+	})
+
+	t.Run("no estimate once retired", func(t *testing.T) {
+		if got := domain.EstimateBarista(depots, 100, 200, today, today); got != nil {
+			t.Errorf("estimate = %+v, want none", got)
+		}
+	})
 }
 
 func TestStatePension(t *testing.T) {
@@ -175,7 +218,7 @@ func TestStatePension(t *testing.T) {
 		f := newPensionFixture(t, nil)
 		svc := f.svc.(*pensionService)
 		svc.now = func() time.Time { return day(2026, time.January, 1) }
-		if err := f.repos.UserRepository().UpdateRetirementPlan(f.userID, intPtr(2036), intPtr(100_000)); err != nil {
+		if err := f.repos.UserRepository().UpdateRetirementPlan(f.userID, intPtr(2036), intPtr(100_000), nil); err != nil {
 			t.Fatalf("could not set the plan: %v", err)
 		}
 		if overview, _ := svc.GetPensionOverview(f.userID); overview.Coast != nil {
@@ -190,8 +233,17 @@ func TestStatePension(t *testing.T) {
 		if overview.Fire == nil || overview.Fire.Percent != 0 || overview.Fire.PlanPercent != 0 {
 			t.Errorf("fire = %+v, want nothing reached without a depot", overview.Fire)
 		}
-		if got := overview.FireIncomeAtRetirementInCents; got == nil || *got != 40_000 {
-			t.Errorf("fire income at retirement = %v, want the state pension earned so far", got)
+		if overview.Lean == nil || overview.Lean.MonthlyIncomeInCents != 40_000 {
+			t.Errorf("lean = %+v, want the state pension earned so far", overview.Lean)
+		}
+		if overview.Barista != nil {
+			t.Errorf("barista = %+v, want none without its income", overview.Barista)
+		}
+		if err := f.repos.UserRepository().UpdateRetirementPlan(f.userID, intPtr(2036), intPtr(100_000), intPtr(100_000)); err != nil {
+			t.Fatalf("could not set the plan: %v", err)
+		}
+		if overview, _ := svc.GetPensionOverview(f.userID); overview.Barista == nil || overview.Barista.Percent != 100 {
+			t.Errorf("barista = %+v, want it reached", overview.Barista)
 		}
 	})
 
@@ -216,8 +268,11 @@ func TestStatePension(t *testing.T) {
 
 	t.Run("a target income must be positive", func(t *testing.T) {
 		f := newPensionFixture(t, nil)
-		if err := NewUserService(f.repos.UserRepository()).SetRetirementPlan(f.userID, nil, intPtr(0)); !errors.Is(err, domain.ErrInvalidTargetIncome) {
+		if err := NewUserService(f.repos.UserRepository()).SetRetirementPlan(f.userID, nil, intPtr(0), nil); !errors.Is(err, domain.ErrInvalidTargetIncome) {
 			t.Errorf("err = %v, want ErrInvalidTargetIncome", err)
+		}
+		if err := NewUserService(f.repos.UserRepository()).SetRetirementPlan(f.userID, nil, nil, intPtr(0)); !errors.Is(err, domain.ErrInvalidBaristaIncome) {
+			t.Errorf("err = %v, want ErrInvalidBaristaIncome", err)
 		}
 	})
 }
