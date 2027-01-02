@@ -1851,6 +1851,76 @@ const tree = {
 			(date: string) => `Delete payment of ${date}`,
 			(date) => `Zahlung vom ${date} löschen`
 		),
+		split: tr('Split', 'Split'),
+		bookSplit: tr(
+			(wkn: string) => `Book a stock split of ${wkn}`,
+			(wkn) => `Aktiensplit von ${wkn} erfassen`
+		),
+		splitTitle: tr(
+			(wkn: string) => `Stock split · ${wkn}`,
+			(wkn) => `Aktiensplit · ${wkn}`
+		),
+		splitIntro: tr(
+			'Converts the shares this depot held before that day. What was invested stays the same, and no money is moved.',
+			'Rechnet die Anteile um, die vor diesem Tag im Depot lagen. Der investierte Betrag bleibt gleich, und es wird kein Geld gebucht.'
+		),
+		sharesBefore: tr('Old shares', 'Alte Anteile'),
+		sharesAfter: tr('New shares', 'Neue Anteile'),
+		splitRatioHint: tr(
+			'1 to 10 turns each share into ten, 10 to 1 merges ten into one.',
+			'1 zu 10 macht aus jedem Anteil zehn, 10 zu 1 legt zehn zu einem zusammen.'
+		),
+		splitRatio: tr(
+			(before: string, after: string) => `${before} to ${after}`,
+			(before, after) => `${before} zu ${after}`
+		),
+		splitRatioInvalid: tr(
+			'Both numbers must be greater than zero and not the same.',
+			'Beide Zahlen müssen größer als null und verschieden sein.'
+		),
+		splitPreviewUnknown: tr(
+			'There are trades on or after this day. They already count in new shares and are not converted.',
+			'Es gibt Trades an oder nach diesem Tag. Sie zählen bereits in neuen Anteilen und werden nicht umgerechnet.'
+		),
+		convertPrice: tr(
+			(from: string, to: string) => `Convert the price as well: ${from} → ${to}`,
+			(from, to) => `Kurs ebenfalls umrechnen: ${from} → ${to}`
+		),
+		priceFetchedAfterSplit: tr(
+			'The current price is fetched after saving.',
+			'Nach dem Speichern wird der aktuelle Kurs abgerufen.'
+		),
+		splitSaved: tr(
+			(wkn: string, price: string) => `Split of ${wkn} saved. Price per share: ${price}.`,
+			(wkn, price) => `Split von ${wkn} gespeichert. Kurs pro Anteil: ${price}.`
+		),
+		splitSavedCheckPrice: tr(
+			(wkn: string, price: string) =>
+				`Split of ${wkn} saved, but its price is still ${price}. Check it under the ticker.`,
+			(wkn, price) =>
+				`Split von ${wkn} gespeichert, aber der Kurs steht noch bei ${price}. Bitte beim Ticker prüfen.`
+		),
+		splitSaveFailed: tr(
+			(error: string) => `Could not save the split: ${error}`,
+			(error) => `Der Split konnte nicht gespeichert werden: ${error}`
+		),
+		splitHistory: tr('Booked splits', 'Erfasste Splits'),
+		deleteSplit: tr(
+			(date: string) => `Delete split of ${date}`,
+			(date) => `Split vom ${date} löschen`
+		),
+		splitDeleteConfirm: tr(
+			'Delete this split? The shares are converted back; the price stays as it is.',
+			'Diesen Split löschen? Die Anteile werden zurückgerechnet, der Kurs bleibt unverändert.'
+		),
+		splitDeleteFailed: tr(
+			(error: string) => `Could not delete the split: ${error}`,
+			(error) => `Der Split konnte nicht gelöscht werden: ${error}`
+		),
+		splitCannotDelete: tr(
+			'Shares from this split have already been sold',
+			'Anteile aus diesem Split wurden bereits verkauft'
+		),
 		noPositions: tr(
 			'No shares held in this depot.',
 			'In diesem Depot werden keine Anteile gehalten.'

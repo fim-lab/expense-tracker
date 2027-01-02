@@ -67,6 +67,11 @@ func (r *TradeRepository) CountTradesByStock(stockID int) (int, error) {
 			count++
 		}
 	}
+	for _, split := range r.repo.stockSplits {
+		if split.StockID == stockID {
+			count++
+		}
+	}
 	return count, nil
 }
 
@@ -122,6 +127,11 @@ func (r *TradeRepository) DeleteAllByUser(userID int) error {
 			delete(r.repo.prepaidTaxes, id)
 		}
 	}
+	for id, split := range r.repo.stockSplits {
+		if userDepots[split.DepotID] {
+			delete(r.repo.stockSplits, id)
+		}
+	}
 	return nil
 }
 
@@ -171,5 +181,44 @@ func (r *TradeRepository) DeletePrepaidTax(id int) error {
 	r.repo.mu.Lock()
 	defer r.repo.mu.Unlock()
 	delete(r.repo.prepaidTaxes, id)
+	return nil
+}
+
+func (r *TradeRepository) SaveStockSplit(split domain.StockSplit) (int, error) {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	if split.ID == 0 {
+		split.ID = r.repo.nextID()
+	}
+	r.repo.stockSplits[split.ID] = split
+	return split.ID, nil
+}
+
+func (r *TradeRepository) GetStockSplitByID(id int) (domain.StockSplit, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
+	split, ok := r.repo.stockSplits[id]
+	if !ok {
+		return domain.StockSplit{}, domain.ErrStockSplitNotFound
+	}
+	return split, nil
+}
+
+func (r *TradeRepository) FindStockSplitsByDepot(depotID int) ([]domain.StockSplit, error) {
+	r.repo.mu.RLock()
+	defer r.repo.mu.RUnlock()
+	var results []domain.StockSplit
+	for _, split := range r.repo.stockSplits {
+		if split.DepotID == depotID {
+			results = append(results, split)
+		}
+	}
+	return results, nil
+}
+
+func (r *TradeRepository) DeleteStockSplit(id int) error {
+	r.repo.mu.Lock()
+	defer r.repo.mu.Unlock()
+	delete(r.repo.stockSplits, id)
 	return nil
 }

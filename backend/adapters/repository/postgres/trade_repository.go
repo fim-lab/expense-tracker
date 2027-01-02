@@ -64,7 +64,8 @@ func (r *TradeRepository) CountTradesByDepot(depotID int) (int, error) {
 
 func (r *TradeRepository) CountTradesByStock(stockID int) (int, error) {
 	var count int
-	err := r.db.QueryRow(`SELECT (SELECT COUNT(*) FROM trades WHERE stock_id = $1) + (SELECT COUNT(*) FROM prepaid_taxes WHERE stock_id = $1)`, stockID).Scan(&count)
+	err := r.db.QueryRow(`SELECT (SELECT COUNT(*) FROM trades WHERE stock_id = $1) + (SELECT COUNT(*) FROM prepaid_taxes WHERE stock_id = $1)
+	          + (SELECT COUNT(*) FROM stock_splits WHERE stock_id = $1)`, stockID).Scan(&count)
 	return count, err
 }
 
@@ -97,6 +98,9 @@ func (r *TradeRepository) DeleteAllTradesOfDepot(depotID int) error {
 
 func (r *TradeRepository) DeleteAllByUser(userID int) error {
 	if _, err := r.db.Exec(`DELETE FROM prepaid_taxes WHERE depot_id IN (SELECT id FROM depots WHERE user_id = $1)`, userID); err != nil {
+		return err
+	}
+	if _, err := r.db.Exec(`DELETE FROM stock_splits WHERE depot_id IN (SELECT id FROM depots WHERE user_id = $1)`, userID); err != nil {
 		return err
 	}
 	query := `DELETE FROM trades WHERE depot_id IN (SELECT id FROM depots WHERE user_id = $1)`
@@ -167,5 +171,55 @@ func (r *TradeRepository) UpdatePrepaidTax(p domain.PrepaidTax) error {
 
 func (r *TradeRepository) DeletePrepaidTax(id int) error {
 	_, err := r.db.Exec(`DELETE FROM prepaid_taxes WHERE id = $1`, id)
+	return err
+}
+
+const stockSplitColumns = `id, depot_id, stock_id, shares_before, shares_after, date`
+
+func scanStockSplit(row interface{ Scan(...any) error }) (domain.StockSplit, error) {
+	var split domain.StockSplit
+	err := row.Scan(&split.ID, &split.DepotID, &split.StockID, &split.SharesBefore, &split.SharesAfter, &split.Date)
+	if err == nil {
+		split.Date = domain.CalendarDate(split.Date.Year(), split.Date.Month(), split.Date.Day())
+	}
+	return split, err
+}
+
+func (r *TradeRepository) SaveStockSplit(split domain.StockSplit) (int, error) {
+	var id int
+	err := r.db.QueryRow(`INSERT INTO stock_splits (depot_id, stock_id, shares_before, shares_after, date)
+	          VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		split.DepotID, split.StockID, split.SharesBefore, split.SharesAfter, assetDateParam(split.Date)).Scan(&id)
+	return id, err
+}
+
+func (r *TradeRepository) GetStockSplitByID(id int) (domain.StockSplit, error) {
+	split, err := scanStockSplit(r.db.QueryRow(`SELECT `+stockSplitColumns+` FROM stock_splits WHERE id = $1`, id))
+	if err == sql.ErrNoRows {
+		return domain.StockSplit{}, domain.ErrStockSplitNotFound
+	}
+	return split, err
+}
+
+func (r *TradeRepository) FindStockSplitsByDepot(depotID int) ([]domain.StockSplit, error) {
+	rows, err := r.db.Query(`SELECT `+stockSplitColumns+` FROM stock_splits WHERE depot_id = $1 ORDER BY date, id`, depotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var splits []domain.StockSplit
+	for rows.Next() {
+		split, err := scanStockSplit(rows)
+		if err != nil {
+			return nil, err
+		}
+		splits = append(splits, split)
+	}
+	return splits, rows.Err()
+}
+
+func (r *TradeRepository) DeleteStockSplit(id int) error {
+	_, err := r.db.Exec(`DELETE FROM stock_splits WHERE id = $1`, id)
 	return err
 }

@@ -32,13 +32,19 @@ type PortfolioSnapshot struct {
 	unmatched   map[int]float64
 }
 
-func buildPortfolio(trades []domain.Trade) PortfolioSnapshot {
+func buildPortfolio(trades []domain.Trade, splits []domain.StockSplit) PortfolioSnapshot {
 	snapshot := PortfolioSnapshot{unmatched: map[int]float64{}}
+	pendingSplits := sortSplitsChronologically(splits)
 
 	lotsByStockID := map[int][]*domain.Lot{}
 	var lots []*domain.Lot
 
 	for _, t := range sortTradesChronologically(trades) {
+		// A split comes before the trades of its day.
+		for len(pendingSplits) > 0 && !pendingSplits[0].Date.After(t.Timestamp) {
+			applySplit(pendingSplits[0], lotsByStockID[pendingSplits[0].StockID])
+			pendingSplits = pendingSplits[1:]
+		}
 		switch t.Type {
 		case domain.TradeTypeBuy:
 			lot := &domain.Lot{
@@ -56,6 +62,10 @@ func buildPortfolio(trades []domain.Trade) PortfolioSnapshot {
 		case domain.TradeTypeSell:
 			snapshot.applySell(t, lotsByStockID[t.StockID])
 		}
+	}
+
+	for _, split := range pendingSplits {
+		applySplit(split, lotsByStockID[split.StockID])
 	}
 
 	for _, lot := range lots {
@@ -158,8 +168,8 @@ func tradeOrderID(id int) int {
 	return id
 }
 
-func validateTradeHistory(trades []domain.Trade) error {
-	snapshot := buildPortfolio(trades)
+func validateTradeHistory(trades []domain.Trade, splits []domain.StockSplit) error {
+	snapshot := buildPortfolio(trades, splits)
 	for _, quantity := range snapshot.unmatched {
 		if quantity > quantityEpsilon {
 			return domain.ErrInsufficientShares
@@ -206,9 +216,9 @@ func currentValueInCents(positions []domain.Position, priceByStockID map[int]int
 	return total
 }
 
-func investedInCents(trades []domain.Trade) int {
+func (s PortfolioSnapshot) investedInCents() int {
 	var total int
-	for _, lot := range buildPortfolio(trades).openLots {
+	for _, lot := range s.openLots {
 		total += lot.RemainingCostInCents
 	}
 	return total
@@ -222,7 +232,7 @@ func (s PortfolioSnapshot) realizedGain() int {
 	return total
 }
 
-func canDeleteTrade(trades []domain.Trade, t domain.Trade) bool {
+func canDeleteTrade(trades []domain.Trade, splits []domain.StockSplit, t domain.Trade) bool {
 	if t.Type != domain.TradeTypeBuy {
 		return true
 	}
@@ -232,10 +242,10 @@ func canDeleteTrade(trades []domain.Trade, t domain.Trade) bool {
 			remaining = append(remaining, other)
 		}
 	}
-	return validateTradeHistory(remaining) == nil
+	return validateTradeHistory(remaining, splits) == nil
 }
 
-func (s PortfolioSnapshot) tradeDTOs(trades []domain.Trade) []domain.TradeDTO {
+func (s PortfolioSnapshot) tradeDTOs(trades []domain.Trade, splits []domain.StockSplit) []domain.TradeDTO {
 	costByTrade := map[int]int{}
 	proceedsByTrade := map[int]int{}
 	for _, allocation := range s.allocations {
@@ -264,7 +274,7 @@ func (s PortfolioSnapshot) tradeDTOs(trades []domain.Trade) []domain.TradeDTO {
 			dto.ProceedsInCents = proceedsByTrade[t.ID]
 			dto.RealizedGainInCents = dto.ProceedsInCents - dto.CostBasisInCents
 		}
-		dto.CanDelete = canDeleteTrade(sorted, t)
+		dto.CanDelete = canDeleteTrade(sorted, splits, t)
 		dtos = append(dtos, dto)
 	}
 	return dtos

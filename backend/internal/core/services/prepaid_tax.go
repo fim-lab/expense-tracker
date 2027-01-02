@@ -10,10 +10,11 @@ import (
 	"github.com/fim-lab/expense-tracker/internal/core/domain"
 )
 
-// prepaidTaxEvent is a trade or a prepaid tax payment, replayed in time order
-// to find out how much of the paid tax is still credited to the shares held.
+// prepaidTaxEvent is a trade, a stock split or a prepaid tax payment, replayed
+// in time order to find out how much of the paid tax is still credited to the shares held.
 type prepaidTaxEvent struct {
 	trade *domain.Trade
+	split *domain.StockSplit
 	tax   *domain.PrepaidTax
 }
 
@@ -21,13 +22,18 @@ func (e prepaidTaxEvent) date() int64 {
 	if e.trade != nil {
 		return e.trade.Timestamp.Unix()
 	}
+	if e.split != nil {
+		return e.split.Date.Unix()
+	}
 	return e.tax.Date.Unix()
 }
 
-// rank orders events on the same day: buys, then tax payments, then sells,
-// so a payment counts the shares bought that day and a sell uses it up.
+// rank orders events on the same day: splits, buys, tax payments, then
+// sells, so a payment counts the shares bought that day and a sell uses it up.
 func (e prepaidTaxEvent) rank() int {
 	switch {
+	case e.split != nil:
+		return -1
 	case e.tax != nil:
 		return 1
 	case e.trade.Type == domain.TradeTypeSell:
@@ -43,10 +49,13 @@ func (e prepaidTaxEvent) rank() int {
 // office credits it. Selling everything clears it, so the old payments of a
 // position that was sold and bought again do not count. Like the FIFO engine
 // it is tolerant: a payment while no shares are held counts for nothing.
-func paidTaxByStock(trades []domain.Trade, taxes []domain.PrepaidTax) map[int]int {
-	events := make([]prepaidTaxEvent, 0, len(trades)+len(taxes))
+func paidTaxByStock(trades []domain.Trade, splits []domain.StockSplit, taxes []domain.PrepaidTax) map[int]int {
+	events := make([]prepaidTaxEvent, 0, len(trades)+len(splits)+len(taxes))
 	for i := range trades {
 		events = append(events, prepaidTaxEvent{trade: &trades[i]})
+	}
+	for i := range splits {
+		events = append(events, prepaidTaxEvent{split: &splits[i]})
 	}
 	for i := range taxes {
 		events = append(events, prepaidTaxEvent{tax: &taxes[i]})
@@ -66,6 +75,10 @@ func paidTaxByStock(trades []domain.Trade, taxes []domain.PrepaidTax) map[int]in
 			if held[e.tax.StockID] > epsilonFor(held[e.tax.StockID]) {
 				paid[e.tax.StockID] += e.tax.AmountInCents
 			}
+			continue
+		}
+		if e.split != nil {
+			held[e.split.StockID] = e.split.ApplyToHolding(held[e.split.StockID])
 			continue
 		}
 		t := e.trade
@@ -88,20 +101,20 @@ func paidTaxByStock(trades []domain.Trade, taxes []domain.PrepaidTax) map[int]in
 
 // sharesHeldOn is the quantity of a stock the depot holds on the given day
 // for a tax payment on it: every buy up to that day, minus the sells before.
-func sharesHeldOn(trades []domain.Trade, stockID int, day time.Time) float64 {
-	var held float64
+func sharesHeldOn(trades []domain.Trade, splits []domain.StockSplit, stockID int, day time.Time) float64 {
+	var tradesUntil []domain.Trade
 	for _, t := range trades {
-		if t.StockID != stockID {
-			continue
-		}
-		switch {
-		case t.Type == domain.TradeTypeBuy && !t.Timestamp.After(day):
-			held += t.Quantity
-		case t.Type == domain.TradeTypeSell && t.Timestamp.Before(day):
-			held -= t.Quantity
+		if t.Timestamp.Before(day) || (t.Type == domain.TradeTypeBuy && t.Timestamp.Equal(day)) {
+			tradesUntil = append(tradesUntil, t)
 		}
 	}
-	return clampQuantity(held)
+	var splitsUntil []domain.StockSplit
+	for _, split := range splits {
+		if !split.Date.After(day) {
+			splitsUntil = append(splitsUntil, split)
+		}
+	}
+	return sharesHeld(tradesUntil, splitsUntil, stockID)
 }
 
 func (s *tradeService) CreatePrepaidTax(userID int, p domain.PrepaidTax) (domain.PrepaidTax, error) {
@@ -119,11 +132,11 @@ func (s *tradeService) CreatePrepaidTax(userID int, p domain.PrepaidTax) (domain
 	p.ID = 0
 	p.WalletTransactionID = nil
 
-	trades, err := s.tradeRepo.FindTradesByDepot(p.DepotID)
+	trades, splits, err := s.historyOfDepot(p.DepotID)
 	if err != nil {
 		return domain.PrepaidTax{}, err
 	}
-	if sharesHeldOn(trades, p.StockID, p.Date) <= 0 {
+	if sharesHeldOn(trades, splits, p.StockID, p.Date) <= 0 {
 		return domain.PrepaidTax{}, domain.ErrNoPosition
 	}
 

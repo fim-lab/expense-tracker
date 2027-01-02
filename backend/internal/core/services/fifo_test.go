@@ -44,11 +44,11 @@ func TestFIFO_SameDayBuyThenSellIsCovered(t *testing.T) {
 	buy := buyTrade(1, 1, 10, 10000)
 	sell := sellTrade(0, 1, 10, 12000)
 
-	if err := validateTradeHistory([]domain.Trade{buy, sell}); err != nil {
+	if err := validateTradeHistory([]domain.Trade{buy, sell}, nil); err != nil {
 		t.Errorf("expected a same-day buy and sell to be covered, got %v", err)
 	}
 
-	snapshot := buildPortfolio([]domain.Trade{buy, sell})
+	snapshot := buildPortfolio([]domain.Trade{buy, sell}, nil)
 	if len(snapshot.openLots) != 0 {
 		t.Errorf("expected no open lots after selling everything, got %d", len(snapshot.openLots))
 	}
@@ -61,7 +61,7 @@ func TestFIFO_PartialSellAcrossTwoLots(t *testing.T) {
 		sellTrade(3, 3, 12, 15000),
 	}
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, nil)
 
 	if len(snapshot.allocations) != 2 {
 		t.Fatalf("expected the sell to consume 2 lots, got %d", len(snapshot.allocations))
@@ -90,7 +90,7 @@ func TestFIFO_ExactLotEmptyingSell(t *testing.T) {
 		sellTrade(2, 2, 10, 12000),
 	}
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, nil)
 
 	if len(snapshot.openLots) != 0 {
 		t.Errorf("expected no open lots, got %d", len(snapshot.openLots))
@@ -115,7 +115,7 @@ func TestFIFO_CostBasisSumsExactly(t *testing.T) {
 		sellTrade(4, 4, 1, 400),
 	}
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, nil)
 
 	if len(snapshot.allocations) != 3 {
 		t.Fatalf("expected 3 allocations, got %d", len(snapshot.allocations))
@@ -138,7 +138,7 @@ func TestFIFO_PartiallyConsumedLotCostInvariant(t *testing.T) {
 		sellTrade(2, 2, 1, 400),
 	}
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, nil)
 
 	if len(snapshot.allocations) != 1 || len(snapshot.openLots) != 1 {
 		t.Fatalf("expected 1 allocation and 1 open lot, got %d and %d", len(snapshot.allocations), len(snapshot.openLots))
@@ -158,11 +158,11 @@ func TestFIFO_FloatResidualClampedToZero(t *testing.T) {
 		sellTrade(4, 4, 0.1, 1100),
 	}
 
-	if err := validateTradeHistory(trades); err != nil {
+	if err := validateTradeHistory(trades, nil); err != nil {
 		t.Errorf("expected selling every fractional share to be covered, got %v", err)
 	}
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, nil)
 	if len(snapshot.openLots) != 0 {
 		t.Errorf("expected no dust lot to survive, got %+v", snapshot.openLots)
 	}
@@ -176,11 +176,11 @@ func TestFIFO_SeparateWKNsDoNotCrossFeed(t *testing.T) {
 	other.StockID = 2
 	trades := []domain.Trade{buyTrade(1, 1, 10, 10000), other}
 
-	if err := validateTradeHistory(trades); err != domain.ErrInsufficientShares {
+	if err := validateTradeHistory(trades, nil); err != domain.ErrInsufficientShares {
 		t.Errorf("expected ErrInsufficientShares when selling an instrument that was never bought, got %v", err)
 	}
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, nil)
 	if len(snapshot.openLots) != 1 || snapshot.openLots[0].Remaining != 10 {
 		t.Errorf("expected the untouched lot to keep all 10 shares, got %+v", snapshot.openLots)
 	}
@@ -192,11 +192,11 @@ func TestFIFO_SellBeforeAnyBuyOfWKN(t *testing.T) {
 		buyTrade(2, 5, 5, 5000),
 	}
 
-	if err := validateTradeHistory(trades); err != domain.ErrInsufficientShares {
+	if err := validateTradeHistory(trades, nil); err != domain.ErrInsufficientShares {
 		t.Errorf("expected ErrInsufficientShares for a sell that predates every buy, got %v", err)
 	}
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, nil)
 	if snapshot.unmatched[testStockID] != 5 {
 		t.Errorf("expected 5 unmatched shares, got %v", snapshot.unmatched[testStockID])
 	}
@@ -217,8 +217,8 @@ func TestFIFO_UnsortedInputProducesSameResult(t *testing.T) {
 	}
 	shuffled := []domain.Trade{ordered[2], ordered[0], ordered[1]}
 
-	expected := buildPortfolio(ordered)
-	actual := buildPortfolio(shuffled)
+	expected := buildPortfolio(ordered, nil)
+	actual := buildPortfolio(shuffled, nil)
 
 	if len(expected.allocations) != len(actual.allocations) {
 		t.Fatalf("expected %d allocations, got %d", len(expected.allocations), len(actual.allocations))

@@ -32,6 +32,8 @@ type Position struct {
 	EstimatedTaxInCents int `json:"estimatedTaxInCents"`
 	// PrepaidTaxes are the payments made on this stock in the depot.
 	PrepaidTaxes []PrepaidTax `json:"prepaidTaxes"`
+	// Splits are the splits of this stock in the depot, newest first.
+	Splits []StockSplitDTO `json:"splits"`
 	Lots                  []Lot   `json:"lots"`
 }
 

@@ -8,8 +8,9 @@
 	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import StockEditorRow from '$lib/components/StockEditorRow.svelte';
 	import PrepaidTaxDialog from '$lib/components/PrepaidTaxDialog.svelte';
+	import StockSplitDialog from '$lib/components/StockSplitDialog.svelte';
 	import { formatDay } from '$lib/recurrence';
-	import { formatCurrency, formatPercent } from '$lib/utils';
+	import { formatCurrency, formatPercent, formatShares } from '$lib/utils';
 	import type { Lot, Position, Stock, TradeDTO, TradeType } from '$lib/types';
 
 	let { data } = $props();
@@ -91,7 +92,7 @@
 		data.portfolio.positions.map((p: Position) => ({
 			value: p.wkn,
 			detail: stocksById.get(p.stockId)?.ticker,
-			hint: t().depot.shares(p.quantity)
+			hint: t().depot.shares(Number(formatShares(p.quantity)))
 		}))
 	);
 	let editingStockId = $state<number | null>(null);
@@ -141,6 +142,19 @@
 		taxDialogOpen = true;
 	}
 
+	let splitDialogOpen = $state(false);
+	let splitStockId = $state<number | null>(null);
+	const splitPosition = $derived(
+		(data.portfolio.positions.find((p: Position) => p.stockId === splitStockId) ??
+			null) as Position | null
+	);
+
+	function openSplitDialog(stockId: number) {
+		stockMessage = '';
+		splitStockId = stockId;
+		splitDialogOpen = true;
+	}
+
 	let expandedWKNs = $state<string[]>([]);
 
 	function isExpanded(wknToCheck: string) {
@@ -159,8 +173,8 @@
 
 	function lotLabel(lot: Lot) {
 		return lot.remaining === lot.quantity
-			? `${lot.quantity}`
-			: t().depot.lotOf(lot.remaining, lot.quantity);
+			? formatShares(lot.quantity)
+			: t().depot.lotOf(Number(formatShares(lot.remaining)), Number(formatShares(lot.quantity)));
 	}
 
 	async function submitTrade(event: Event) {
@@ -379,7 +393,18 @@
 									</button>
 								{/if}
 							</td>
-							<td class="num">{position.quantity}</td>
+							<td class="num">
+								{formatShares(position.quantity)}
+								<button
+									type="button"
+									class="split"
+									aria-label={t().depot.bookSplit(position.wkn)}
+									title={t().depot.bookSplit(position.wkn)}
+									onclick={() => openSplitDialog(position.stockId)}
+								>
+									{t().depot.split}
+								</button>
+							</td>
 							<td class="num">{formatCurrency(position.avgPriceInCents)}</td>
 							<td class="num">{formatCurrency(position.investedInCents)}</td>
 							<td class="num">{formatCurrency(position.currentValueInCents ?? 0)}</td>
@@ -442,6 +467,15 @@
 	walletName={data.wallet?.name ?? ''}
 	budgetName={data.budget?.name ?? ''}
 	onchanged={invalidateAll}
+/>
+
+<StockSplitDialog
+	bind:open={splitDialogOpen}
+	depotId={data.depot.id}
+	position={splitPosition}
+	stock={stocksById.get(splitStockId ?? 0) ?? null}
+	trades={data.trades}
+	onchanged={handleStockChanged}
 />
 
 <article>
@@ -731,6 +765,19 @@
 		letter-spacing: 0.02em;
 	}
 
+	/* As quiet under the quantity as the ticker is under the WKN. */
+	.split {
+		display: block;
+		width: auto;
+		margin: 0.125rem 0 0 auto;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--pico-muted-color);
+		font-size: 0.75rem;
+	}
+
+	.split:hover,
 	.ticker:hover,
 	.ticker.active {
 		color: var(--pico-primary);
