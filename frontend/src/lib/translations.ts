@@ -1796,9 +1796,10 @@ const tree = {
 		addTicker: tr('Add ticker', 'Ticker hinzufügen'),
 		paidTax: tr('Paid tax', 'Gez. Steuer'),
 		paidTaxTitle: tr(
-			'Tax already paid on this position before selling (Vorabpauschale). Click to add a payment.',
-			'Bereits vor dem Verkauf gezahlte Steuer auf diese Position (Vorabpauschale). Klicken, um eine Zahlung zu erfassen.'
+			'Tax already paid on this position before selling (Vorabpauschale).',
+			'Bereits vor dem Verkauf gezahlte Steuer auf diese Position (Vorabpauschale).'
 		),
+		addTax: tr('Add', 'Erfassen'),
 		addPaidTax: tr(
 			(wkn: string) => `Add paid tax for ${wkn}`,
 			(wkn) => `Gezahlte Steuer für ${wkn} erfassen`

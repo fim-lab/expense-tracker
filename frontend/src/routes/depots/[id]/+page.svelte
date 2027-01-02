@@ -368,7 +368,7 @@
 				<tbody>
 					{#each data.portfolio.positions as position (position.wkn)}
 						{@const stock = stocksById.get(position.stockId)}
-						<tr>
+						<tr class="position">
 							<td>
 								<button
 									type="button"
@@ -382,7 +382,7 @@
 								{#if stock}
 									<button
 										type="button"
-										class="ticker"
+										class="cell-link"
 										class:missing={!stock.ticker}
 										class:active={editingStockId === stock.id}
 										aria-expanded={editingStockId === stock.id}
@@ -397,7 +397,7 @@
 								{formatShares(position.quantity)}
 								<button
 									type="button"
-									class="split"
+									class="cell-link"
 									aria-label={t().depot.bookSplit(position.wkn)}
 									title={t().depot.bookSplit(position.wkn)}
 									onclick={() => openSplitDialog(position.stockId)}
@@ -416,15 +416,15 @@
 								{formatCurrency(position.unrealizedGainInCents ?? 0)}
 							</td>
 							<td class="num">
+								{formatCurrency(position.paidTaxInCents)}
 								<button
 									type="button"
-									class="paid-tax"
+									class="cell-link"
 									aria-label={t().depot.addPaidTax(position.wkn)}
-									title={t().depot.paidTaxTitle}
+									title={t().depot.addPaidTax(position.wkn)}
 									onclick={() => openTaxDialog(position.stockId)}
 								>
-									{formatCurrency(position.paidTaxInCents)}
-									<span class="plus" aria-hidden="true">+</span>
+									{t().depot.addTax}
 								</button>
 							</td>
 							<td class="num">{formatCurrency(position.estimatedTaxInCents)}</td>
@@ -752,46 +752,37 @@
 		font-size: 0.875rem;
 	}
 
-	/* The ticker sits quietly under the WKN; a missing one asks to be added. */
-	.ticker {
+	/* What can be entered on a position is a quiet link below its value. The
+	   padding makes it easier to tap, the negative margin keeps it in place. */
+	.cell-link {
 		display: block;
 		width: auto;
-		margin: 0.125rem 0 0 1rem;
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--pico-muted-color);
-		font-size: 0.75rem;
-		letter-spacing: 0.02em;
-	}
-
-	/* As quiet under the quantity as the ticker is under the WKN. */
-	.split {
-		display: block;
-		width: auto;
-		margin: 0.125rem 0 0 auto;
-		padding: 0;
+		margin: -0.125rem -0.5rem -0.25rem 0.75rem;
+		padding: 0.25rem 0.5rem;
 		border: none;
 		background: none;
 		color: var(--pico-muted-color);
 		font-size: 0.75rem;
 	}
 
-	.split:hover,
-	.ticker:hover,
-	.ticker.active {
+	.num .cell-link {
+		margin-left: auto;
+	}
+
+	/* A missing ticker asks to be added. */
+	.cell-link:hover,
+	.cell-link.active,
+	.cell-link.missing {
 		color: var(--pico-primary);
 	}
 
-	.ticker.missing {
-		padding: 0.0625rem 0.5rem;
-		border: 1px dashed var(--pico-muted-border-color);
-		border-radius: var(--pico-border-radius);
-		letter-spacing: normal;
+	.cell-link:hover {
+		text-decoration: underline;
 	}
 
-	.ticker.missing:hover {
-		border-color: var(--pico-primary);
+	/* Only some values have a link below: keep all of them on one line. */
+	.position td {
+		vertical-align: top;
 	}
 
 	.field-date {
@@ -839,33 +830,6 @@
 	.num {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
-	}
-
-	/* The paid tax opens the dialog to add a payment; the plus says so. */
-	.paid-tax {
-		width: auto;
-		margin: 0;
-		padding: 0.0625rem 0.375rem;
-		border: 1px dashed transparent;
-		border-radius: var(--pico-border-radius);
-		background: none;
-		color: inherit;
-		font-size: inherit;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.paid-tax .plus {
-		margin-left: 0.25rem;
-		color: var(--pico-muted-color);
-	}
-
-	.paid-tax:hover {
-		border-color: var(--pico-primary);
-		color: var(--pico-primary);
-	}
-
-	.paid-tax:hover .plus {
-		color: var(--pico-primary);
 	}
 
 	.toggle {
