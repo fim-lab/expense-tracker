@@ -79,3 +79,8 @@ export async function searchTransactions(
 	const result = await response.json();
 	return result.data || [];
 }
+
+/** A number of shares, without the noise of adding up or splitting fractions. */
+export function formatShares(shares: number): string {
+	return `${Number(shares.toFixed(6))}`;
+}

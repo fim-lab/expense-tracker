@@ -371,6 +371,8 @@ export interface Position {
 	estimatedTaxInCents: number;
 	/** Every prepaid tax payment on this stock in the depot, newest first. */
 	prepaidTaxes: PrepaidTax[];
+	/** Every split of this stock in the depot, newest first. */
+	splits: StockSplit[];
 	lots: Lot[];
 }
 
@@ -382,6 +384,18 @@ export interface PrepaidTax {
 	walletTransactionId?: number | null;
 	amountInCents: number;
 	date: string;
+}
+
+/** Every sharesBefore shares held before the day became sharesAfter shares. */
+export interface StockSplit {
+	id: number;
+	depotId: number;
+	stockId: number;
+	sharesBefore: number;
+	sharesAfter: number;
+	date: string;
+	/** False when shares created by the split were sold. */
+	canDelete: boolean;
 }
 
 export interface Portfolio {

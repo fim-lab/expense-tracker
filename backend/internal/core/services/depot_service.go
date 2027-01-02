@@ -83,14 +83,18 @@ func (s *depotService) GetDepots(userID int) ([]domain.DepotDTO, error) {
 		if err != nil {
 			return nil, err
 		}
-		positions := buildPortfolio(trades).positions(depot.ID)
+		splits, err := s.tradeRepo.FindStockSplitsByDepot(depot.ID)
+		if err != nil {
+			return nil, err
+		}
+		snapshot := buildPortfolio(trades, splits)
 		dtos = append(dtos, domain.DepotDTO{
 			ID:                         depot.ID,
 			Name:                       depot.Name,
 			WalletID:                   depot.WalletID,
 			BudgetID:                   depot.BudgetID,
-			InvestedInCents:            investedInCents(trades),
-			CurrentValueInCents:        currentValueInCents(positions, priceByStockID),
+			InvestedInCents:            snapshot.investedInCents(),
+			CurrentValueInCents:        currentValueInCents(snapshot.positions(depot.ID), priceByStockID),
 			MonthlyContributionInCents: depot.MonthlyContributionInCents,
 			ExpectedGrowthBasisPoints:  depot.ExpectedGrowthBasisPoints,
 			CountsTowardsRetirement:    depot.CountsTowardsRetirement,

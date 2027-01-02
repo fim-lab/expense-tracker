@@ -62,11 +62,11 @@ func (s *tradeService) CreateTrade(userID int, t domain.Trade) (domain.Trade, er
 	}
 	t.StockID = stockID
 
-	existing, err := s.tradeRepo.FindTradesByDepot(t.DepotID)
+	existing, splits, err := s.historyOfDepot(t.DepotID)
 	if err != nil {
 		return domain.Trade{}, err
 	}
-	if err := validateTradeHistory(append(copyTrades(existing), t)); err != nil {
+	if err := validateTradeHistory(append(copyTrades(existing), t), splits); err != nil {
 		return domain.Trade{}, err
 	}
 
@@ -119,7 +119,7 @@ func (s *tradeService) UpdateTrade(userID int, t domain.Trade) error {
 	}
 	t.StockID = stockID
 
-	existing, err := s.tradeRepo.FindTradesByDepot(t.DepotID)
+	existing, splits, err := s.historyOfDepot(t.DepotID)
 	if err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func (s *tradeService) UpdateTrade(userID int, t domain.Trade) error {
 			candidate[i] = t
 		}
 	}
-	if err := validateTradeHistory(candidate); err != nil {
+	if err := validateTradeHistory(candidate, splits); err != nil {
 		return err
 	}
 
@@ -150,7 +150,7 @@ func (s *tradeService) DeleteTrade(userID int, id int) error {
 		return domain.ErrUnauthorized
 	}
 
-	existing, err := s.tradeRepo.FindTradesByDepot(existingTrade.DepotID)
+	existing, splits, err := s.historyOfDepot(existingTrade.DepotID)
 	if err != nil {
 		return err
 	}
@@ -160,7 +160,7 @@ func (s *tradeService) DeleteTrade(userID int, id int) error {
 			candidate = append(candidate, trade)
 		}
 	}
-	if err := validateTradeHistory(candidate); err != nil {
+	if err := validateTradeHistory(candidate, splits); err != nil {
 		return err
 	}
 

@@ -49,6 +49,11 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 		return domain.Portfolio{}, err
 	}
 
+	splits, err := s.tradeRepo.FindStockSplitsByDepot(depotID)
+	if err != nil {
+		return domain.Portfolio{}, err
+	}
+
 	stocksByID, err := s.stocksByID()
 	if err != nil {
 		return domain.Portfolio{}, err
@@ -58,7 +63,7 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 	if err != nil {
 		return domain.Portfolio{}, err
 	}
-	paidTax := paidTaxByStock(trades, taxes)
+	paidTax := paidTaxByStock(trades, splits, taxes)
 	sort.Slice(taxes, func(i, j int) bool {
 		if !taxes[i].Date.Equal(taxes[j].Date) {
 			return taxes[i].Date.After(taxes[j].Date)
@@ -66,7 +71,7 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 		return taxes[i].ID > taxes[j].ID
 	})
 
-	snapshot := buildPortfolio(trades)
+	snapshot := buildPortfolio(trades, splits)
 	positions := snapshot.positions(depotID)
 	for i := range positions {
 		position := &positions[i]
@@ -76,6 +81,7 @@ func (s *portfolioService) GetPortfolio(userID int, depotID int) (domain.Portfol
 				position.PrepaidTaxes = append(position.PrepaidTaxes, tax)
 			}
 		}
+		position.Splits = splitsOfStock(trades, splits, position.StockID)
 		stock := stocksByID[position.StockID]
 		position.WKN = stock.WKN
 		position.Ticker = stock.Ticker
@@ -134,7 +140,14 @@ func (s *portfolioService) retirementEstimate(userID int, depot domain.Depot, cu
 }
 
 func (s *portfolioService) GetTrades(userID int, depotID int) ([]domain.TradeDTO, error) {
-	trades, err := s.tradesOfDepot(userID, depotID)
+	if _, err := s.depotService.GetDepotByID(userID, depotID); err != nil {
+		return nil, err
+	}
+	trades, err := s.tradeRepo.FindTradesByDepot(depotID)
+	if err != nil {
+		return nil, err
+	}
+	splits, err := s.tradeRepo.FindStockSplitsByDepot(depotID)
 	if err != nil {
 		return nil, err
 	}
@@ -144,18 +157,11 @@ func (s *portfolioService) GetTrades(userID int, depotID int) ([]domain.TradeDTO
 		return nil, err
 	}
 
-	dtos := buildPortfolio(trades).tradeDTOs(trades)
+	dtos := buildPortfolio(trades, splits).tradeDTOs(trades, splits)
 	for i := range dtos {
 		dtos[i].WKN = stocksByID[dtos[i].StockID].WKN
 	}
 	return dtos, nil
-}
-
-func (s *portfolioService) tradesOfDepot(userID int, depotID int) ([]domain.Trade, error) {
-	if _, err := s.depotService.GetDepotByID(userID, depotID); err != nil {
-		return nil, err
-	}
-	return s.tradeRepo.FindTradesByDepot(depotID)
 }
 
 func (s *portfolioService) GetOwnedStocks(userID int) ([]domain.Stock, error) {
@@ -191,7 +197,11 @@ func (s *portfolioService) ownedStockIDs(userID int) (map[int]struct{}, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, position := range buildPortfolio(trades).positions(depot.ID) {
+		splits, err := s.tradeRepo.FindStockSplitsByDepot(depot.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, position := range buildPortfolio(trades, splits).positions(depot.ID) {
 			stockIDs[position.StockID] = struct{}{}
 		}
 	}

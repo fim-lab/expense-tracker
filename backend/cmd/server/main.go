@@ -184,6 +184,8 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Delete("/trades/{id}", tradeHandler.DeleteTrade)
 	r.Post("/depots/{id}/prepaid-taxes", tradeHandler.CreatePrepaidTax)
 	r.Delete("/prepaid-taxes/{id}", tradeHandler.DeletePrepaidTax)
+	r.Post("/depots/{id}/splits", tradeHandler.CreateStockSplit)
+	r.Delete("/splits/{id}", tradeHandler.DeleteStockSplit)
 
 	r.Get("/pensions", pensionHandler.GetPensions)
 	r.Get("/pensions/{id}", pensionHandler.GetPension)

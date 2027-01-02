@@ -45,7 +45,8 @@ func idFromURL(w http.ResponseWriter, r *http.Request, name string) (int, bool) 
 
 func writeStockError(w http.ResponseWriter, err error, fallback string) {
 	switch {
-	case errors.Is(err, domain.ErrDepotNotFound), errors.Is(err, domain.ErrTradeNotFound), errors.Is(err, domain.ErrPrepaidTaxNotFound):
+	case errors.Is(err, domain.ErrDepotNotFound), errors.Is(err, domain.ErrTradeNotFound), errors.Is(err, domain.ErrPrepaidTaxNotFound),
+		errors.Is(err, domain.ErrStockSplitNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, domain.ErrUnauthorized):
 		http.Error(w, err.Error(), http.StatusForbidden)
@@ -56,6 +57,8 @@ func writeStockError(w http.ResponseWriter, err error, fallback string) {
 		errors.Is(err, domain.ErrMissingWKN),
 		errors.Is(err, domain.ErrTradeDepotChange),
 		errors.Is(err, domain.ErrNoPosition),
+		errors.Is(err, domain.ErrInvalidSplitRatio),
+		errors.Is(err, domain.ErrFutureSplit),
 		errors.Is(err, domain.ErrNotEmpty):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
@@ -182,6 +185,55 @@ func (h *TradeHandler) DeletePrepaidTax(w http.ResponseWriter, r *http.Request) 
 	if err := h.service.DeletePrepaidTax(userID, id); err != nil {
 		log.Printf("Error deleting prepaid tax %d: %v", id, err)
 		writeStockError(w, err, "Error deleting prepaid tax")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *TradeHandler) CreateStockSplit(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(w, r)
+	if !ok {
+		return
+	}
+	depotID, ok := idFromURL(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var split domain.StockSplit
+	if err := json.NewDecoder(r.Body).Decode(&split); err != nil {
+		log.Printf("JSON decode error: %v", err)
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	split.DepotID = depotID
+
+	created, err := h.service.CreateStockSplit(userID, split)
+	if err != nil {
+		log.Printf("Error creating stock split in depot %d: %v", depotID, err)
+		writeStockError(w, err, "Error creating stock split")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(created)
+}
+
+func (h *TradeHandler) DeleteStockSplit(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(w, r)
+	if !ok {
+		return
+	}
+	id, ok := idFromURL(w, r, "id")
+	if !ok {
+		return
+	}
+
+	if err := h.service.DeleteStockSplit(userID, id); err != nil {
+		log.Printf("Error deleting stock split %d: %v", id, err)
+		writeStockError(w, err, "Error deleting stock split")
 		return
 	}
 

@@ -107,6 +107,11 @@ type TradeService interface {
 	CreatePrepaidTax(userID int, p domain.PrepaidTax) (domain.PrepaidTax, error)
 	// DeletePrepaidTax removes the payment and its expense.
 	DeletePrepaidTax(userID int, id int) error
+	// CreateStockSplit converts the shares the depot held before the day of
+	// the split. It moves no money.
+	CreateStockSplit(userID int, split domain.StockSplit) (domain.StockSplit, error)
+	// DeleteStockSplit is refused when sells need the shares it created.
+	DeleteStockSplit(userID int, id int) error
 }
 
 type PortfolioService interface {
@@ -334,13 +339,17 @@ type TradeRepository interface {
 	UpdateTrade(t domain.Trade) error
 	DeleteTrade(id int) error
 	DeleteAllTradesOfDepot(depotID int) error
-	// Prepaid taxes belong to a depot like its trades; DeleteAllByUser and
-	// CountTradesByStock include them.
+	// Prepaid taxes and stock splits belong to a depot like its trades;
+	// DeleteAllByUser and CountTradesByStock include them.
 	SavePrepaidTax(p domain.PrepaidTax) (int, error)
 	GetPrepaidTaxByID(id int) (domain.PrepaidTax, error)
 	FindPrepaidTaxesByDepot(depotID int) ([]domain.PrepaidTax, error)
 	UpdatePrepaidTax(p domain.PrepaidTax) error
 	DeletePrepaidTax(id int) error
+	SaveStockSplit(split domain.StockSplit) (int, error)
+	GetStockSplitByID(id int) (domain.StockSplit, error)
+	FindStockSplitsByDepot(depotID int) ([]domain.StockSplit, error)
+	DeleteStockSplit(id int) error
 	DeleteAllByUser(userID int) error
 }
 
