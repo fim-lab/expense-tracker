@@ -2042,6 +2042,11 @@ const tree = {
 			'What if I need per month then (EUR)',
 			'Was, wenn ich dann pro Monat brauche (EUR)'
 		),
+		baristaIncome: tr(
+			'What if an easier job pays per month (EUR)',
+			'Was, wenn ein leichterer Job pro Monat bringt (EUR)'
+		),
+		baristaHint: tr('For Barista FIRE only', 'Nur für Barista FIRE'),
 		notes: tr(
 			'Money on accounts earns no interest. Depots and pensions grow as entered on the Accounts and Pensions pages, savings plans of depots are paid from the accounts, and pension contributions only when you change them here. Loans go on at the same terms after their due date. Taxes and inflation are not included.',
 			'Geld auf Konten bringt keine Zinsen. Depots und Altersvorsorge wachsen wie auf den Seiten Konten und Altersvorsorge eingetragen. Sparpläne der Depots gehen von den Konten ab, Beiträge zur Altersvorsorge nur, wenn du sie hier änderst. Kredite laufen nach ihrer Fälligkeit zu gleichen Konditionen weiter. Steuern und Inflation sind nicht enthalten.'

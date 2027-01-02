@@ -49,6 +49,7 @@ export const load: PageServerLoad = async ({ fetch, cookies }) => {
 		comparison,
 		retirementYear: overview?.retirementYear ?? null,
 		targetMonthlyIncomeInCents: overview?.targetMonthlyIncomeInCents ?? null,
+		baristaMonthlyIncomeInCents: overview?.baristaMonthlyIncomeInCents ?? null,
 		wealthExcluded: parseWealthExcluded(cookies.get(WEALTH_COOKIE))
 	};
 };

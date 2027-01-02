@@ -87,6 +87,8 @@ type ScenarioRequest struct {
 	EverydaySpendingInCents    *int `json:"everydaySpendingInCents"`
 	RetirementYear             *int `json:"retirementYear"`
 	TargetMonthlyIncomeInCents *int `json:"targetMonthlyIncomeInCents"`
+	// BaristaMonthlyIncomeInCents is what an easier job would pay.
+	BaristaMonthlyIncomeInCents *int `json:"baristaMonthlyIncomeInCents"`
 }
 
 // ScenarioSavings is a depot or a pension with a balance.
@@ -110,9 +112,10 @@ type ScenarioBase struct {
 	Debts          []Debt
 	// EverydaySpendingInCents is what is spent per month besides bills, loan
 	// payments and savings.
-	EverydaySpendingInCents    int
-	RetirementYear             *int
-	TargetMonthlyIncomeInCents *int
+	EverydaySpendingInCents     int
+	RetirementYear              *int
+	TargetMonthlyIncomeInCents  *int
+	BaristaMonthlyIncomeInCents *int
 }
 
 // EverydaySpending is how the everyday spending was estimated: the average
@@ -159,11 +162,14 @@ type ScenarioOutcome struct {
 	LowestInCents int       `json:"lowestInCents"`
 	LowestDate    time.Time `json:"lowestDate"`
 	// RetirementYear and what follows are nil without a retirement ahead.
-	RetirementYear       *int           `json:"retirementYear"`
-	MonthlyIncomeInCents *int           `json:"monthlyIncomeInCents"`
-	Coast                *GoalEstimate  `json:"coast"`
-	Fire                 *GoalEstimate  `json:"fire"`
-	Loans                []ScenarioLoan `json:"loans"`
+	RetirementYear       *int          `json:"retirementYear"`
+	MonthlyIncomeInCents *int          `json:"monthlyIncomeInCents"`
+	Coast                *GoalEstimate `json:"coast"`
+	// Barista is also nil without an income from the easier job.
+	Barista *GoalEstimate  `json:"barista"`
+	Lean    *GoalEstimate  `json:"lean"`
+	Fire    *GoalEstimate  `json:"fire"`
+	Loans   []ScenarioLoan `json:"loans"`
 }
 
 // ScenarioComparison is the real course beside the one with the changes.
@@ -196,6 +202,9 @@ func CompareScenario(base ScenarioBase, request ScenarioRequest) (ScenarioCompar
 	}
 	if request.TargetMonthlyIncomeInCents != nil {
 		changed.TargetMonthlyIncomeInCents = request.TargetMonthlyIncomeInCents
+	}
+	if request.BaristaMonthlyIncomeInCents != nil {
+		changed.BaristaMonthlyIncomeInCents = request.BaristaMonthlyIncomeInCents
 	}
 	changed.changes = make([]ScenarioChange, 0, len(request.Changes))
 	leftOverFrom := base.Today
@@ -255,6 +264,9 @@ func (r ScenarioRequest) validate(base ScenarioBase) error {
 	}
 	if r.TargetMonthlyIncomeInCents != nil && *r.TargetMonthlyIncomeInCents <= 0 {
 		return ErrInvalidTargetIncome
+	}
+	if r.BaristaMonthlyIncomeInCents != nil && *r.BaristaMonthlyIncomeInCents <= 0 {
+		return ErrInvalidBaristaIncome
 	}
 	if y := r.RetirementYear; y != nil && (*y <= base.Today.Year() || *y > base.Today.Year()+maxScenarioYears) {
 		return ErrInvalidScenarioRetirement
@@ -738,10 +750,12 @@ func (s scenario) estimateRetirement(o *ScenarioOutcome) {
 		return
 	}
 	retirement := RetirementDate(*s.RetirementYear)
-	incomeWhenStopped := func(stop time.Time) int {
+	// What the savings (all, or the pensions alone) and the state pension pay
+	// at retirement when contributions end on 'stop'.
+	incomeAtRetirement := func(stop time.Time, withDepots bool) int {
 		value, income := 0, 0
 		for _, savings := range s.Savings {
-			if savings.CountsTowardsRetirement {
+			if savings.CountsTowardsRetirement && (withDepots || savings.DepotID == 0) {
 				value += s.savingsValue(savings, stop, retirement, nil)
 			}
 		}
@@ -749,6 +763,17 @@ func (s scenario) estimateRetirement(o *ScenarioOutcome) {
 			income += p.StateIncomeInCents(stop, s.statementRetirement(retirement))
 		}
 		return income + MonthlyWithdrawalInCents(value)
+	}
+	incomeWhenStopped := func(stop time.Time) int { return incomeAtRetirement(stop, true) }
+	// What the depots alone pay right away.
+	depotIncome := func(on time.Time) int {
+		value := 0
+		for _, savings := range s.Savings {
+			if savings.DepotID != 0 && savings.CountsTowardsRetirement {
+				value += s.savingsValue(savings, on, on, nil)
+			}
+		}
+		return MonthlyWithdrawalInCents(value)
 	}
 	income := incomeWhenStopped(retirement)
 	o.RetirementYear, o.MonthlyIncomeInCents = s.RetirementYear, &income
@@ -758,15 +783,13 @@ func (s scenario) estimateRetirement(o *ScenarioOutcome) {
 	}
 	target := *s.TargetMonthlyIncomeInCents
 	o.Coast = estimateGoal(target, s.Today, retirement, incomeWhenStopped)
-	o.Fire = estimateGoal(target, s.Today, retirement, func(on time.Time) int {
-		value := 0
-		for _, savings := range s.Savings {
-			if savings.DepotID != 0 && savings.CountsTowardsRetirement {
-				value += s.savingsValue(savings, on, on, nil)
-			}
-		}
-		return MonthlyWithdrawalInCents(value)
+	if s.BaristaMonthlyIncomeInCents != nil {
+		o.Barista = estimateBarista(target, *s.BaristaMonthlyIncomeInCents, s.Today, retirement, depotIncome)
+	}
+	o.Lean = estimateGoal(target, s.Today, retirement, func(stop time.Time) int {
+		return depotIncome(stop) + incomeAtRetirement(stop, false)
 	})
+	o.Fire = estimateGoal(target, s.Today, retirement, depotIncome)
 }
 
 // statementRetirement is the retirement the projected state pension assumes:

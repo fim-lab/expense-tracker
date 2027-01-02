@@ -572,6 +572,7 @@ export interface ScenarioRequest {
 	everydaySpendingInCents: number | null;
 	retirementYear: number | null;
 	targetMonthlyIncomeInCents: number | null;
+	baristaMonthlyIncomeInCents: number | null;
 }
 
 export interface ScenarioPoint {
@@ -601,6 +602,9 @@ export interface ScenarioOutcome {
 	retirementYear: number | null;
 	monthlyIncomeInCents: number | null;
 	coast: GoalEstimate | null;
+	/** Also null without an income from the easier job. */
+	barista: GoalEstimate | null;
+	lean: GoalEstimate | null;
 	fire: GoalEstimate | null;
 	loans: ScenarioLoan[];
 }

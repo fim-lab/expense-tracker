@@ -27,6 +27,7 @@
 	let everyday: number | null = $state(null);
 	let retirementYear: number | null = $state(null);
 	let targetIncome: number | null = $state(null);
+	let baristaIncome: number | null = $state(null);
 
 	let comparison: ScenarioComparison | null = $derived(data.comparison);
 	let errorMessage = $state('');
@@ -35,7 +36,10 @@
 	const thisYear = new Date().getFullYear();
 	const activeChanges = $derived(items.filter((i) => i.enabled).map((i) => i.change));
 	const isChanged = $derived(
-		activeChanges.length > 0 || retirementYear !== null || targetIncome !== null
+		activeChanges.length > 0 ||
+			retirementYear !== null ||
+			targetIncome !== null ||
+			baristaIncome !== null
 	);
 	const canReset = $derived(items.length > 0 || isChanged || everyday !== null);
 
@@ -59,7 +63,8 @@
 			changes: activeChanges,
 			everydaySpendingInCents: inCents(everyday),
 			retirementYear,
-			targetMonthlyIncomeInCents: inCents(targetIncome)
+			targetMonthlyIncomeInCents: inCents(targetIncome),
+			baristaMonthlyIncomeInCents: inCents(baristaIncome)
 		};
 		calculating = true;
 		try {
@@ -119,7 +124,7 @@
 
 	function reset() {
 		items = [];
-		everyday = retirementYear = targetIncome = null;
+		everyday = retirementYear = targetIncome = baristaIncome = null;
 		recalculate();
 	}
 
@@ -247,7 +252,7 @@
 				difference: a === null || b === null ? undefined : b - a
 			});
 		}
-		for (const goal of ['coast', 'fire'] as const) {
+		for (const goal of ['coast', 'barista', 'lean', 'fire'] as const) {
 			if (!current[goal] && !changed[goal]) continue;
 			list.push({
 				label: t()[goal].title,
@@ -413,6 +418,22 @@
 						: (data.targetMonthlyIncomeInCents / 100).toFixed(2)}
 				/>
 			</label>
+			<label>
+				{t().scenarios.baristaIncome}
+				<input
+					type="number"
+					min="0.01"
+					max="1000000000"
+					step="0.01"
+					bind:value={baristaIncome}
+					onchange={recalculate}
+					placeholder={data.baristaMonthlyIncomeInCents === null
+						? ''
+						: (data.baristaMonthlyIncomeInCents / 100).toFixed(2)}
+					aria-describedby="barista-hint"
+				/>
+			</label>
+			<small id="barista-hint" class="hint">{t().scenarios.baristaHint}</small>
 		</DashboardPanel>
 	</div>
 

@@ -25,6 +25,7 @@ func writeScenarioError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidAmount),
 		errors.Is(err, domain.ErrInvalidTargetIncome),
+		errors.Is(err, domain.ErrInvalidBaristaIncome),
 		errors.Is(err, domain.ErrInvalidMonthlyContribution),
 		errors.Is(err, domain.ErrInvalidExpectedGrowth),
 		errors.Is(err, domain.ErrInvalidInterestRate),

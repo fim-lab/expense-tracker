@@ -21,11 +21,12 @@ func scenarioBase() domain.ScenarioBase {
 			{DepotID: 1, CountsTowardsRetirement: true, GrowthPlan: domain.GrowthPlan{ValueInCents: 2_000_000, From: day(2026, time.January, 1), MonthlyContributionInCents: 20_000, GrowthBasisPoints: 500}},
 			{PensionID: 2, CountsTowardsRetirement: true, GrowthPlan: domain.GrowthPlan{ValueInCents: 1_000_000, From: day(2025, time.September, 15), MonthlyContributionInCents: 10_000, GrowthBasisPoints: 300}},
 		},
-		Incomes:                    []domain.RecurringIncome{{AmountInCents: 300_000, Frequency: domain.FrequencyMonthly, DueDay: 28, NextDueDate: day(2026, time.January, 28)}},
-		Bills:                      []domain.Bill{{AmountInCents: 100_000, Frequency: domain.FrequencyMonthly, DueDay: 3, NextDueDate: day(2026, time.January, 3)}},
-		EverydaySpendingInCents:    50_000,
-		RetirementYear:             intPtr(2037),
-		TargetMonthlyIncomeInCents: intPtr(20_000),
+		Incomes:                     []domain.RecurringIncome{{AmountInCents: 300_000, Frequency: domain.FrequencyMonthly, DueDay: 28, NextDueDate: day(2026, time.January, 28)}},
+		Bills:                       []domain.Bill{{AmountInCents: 100_000, Frequency: domain.FrequencyMonthly, DueDay: 3, NextDueDate: day(2026, time.January, 3)}},
+		EverydaySpendingInCents:     50_000,
+		RetirementYear:              intPtr(2037),
+		TargetMonthlyIncomeInCents:  intPtr(20_000),
+		BaristaMonthlyIncomeInCents: intPtr(8_000),
 	}
 }
 
@@ -71,12 +72,14 @@ func TestScenarioUnchangedAgreesWithTheOtherPages(t *testing.T) {
 
 	assertGoal := func(name string, got, want *domain.GoalEstimate) {
 		t.Helper()
-		if got == nil || want == nil || got.Percent != want.Percent || got.PlanPercent != want.PlanPercent ||
+		if got == nil || want == nil || got.Percent != want.Percent || got.PlanPercent != want.PlanPercent || got.MonthlyIncomeInCents != want.MonthlyIncomeInCents ||
 			(got.Year == nil) != (want.Year == nil) || (got.Year != nil && *got.Year != *want.Year) {
 			t.Errorf("%s = %+v, want %+v", name, got, want)
 		}
 	}
 	assertGoal("coast", c.Current.Coast, domain.EstimateCoast(plans, nil, 20_000, base.Today, retirement))
+	assertGoal("barista", c.Current.Barista, domain.EstimateBarista(plans[:1], 20_000, 8_000, base.Today, retirement))
+	assertGoal("lean", c.Current.Lean, domain.EstimateLean(plans[:1], plans[1:], nil, 20_000, base.Today, retirement))
 	assertGoal("fire", c.Current.Fire, domain.EstimateFire(plans[:1], 20_000, base.Today, retirement))
 
 	outcome := base.Debts[0].Projection(base.Today).LoanOutcome
@@ -87,6 +90,43 @@ func TestScenarioUnchangedAgreesWithTheOtherPages(t *testing.T) {
 	if lastPoint(c.Changed) != last {
 		t.Errorf("without changes both versions must agree")
 	}
+}
+
+func TestScenarioBaristaIncome(t *testing.T) {
+	compare := func(base domain.ScenarioBase, job int) (domain.ScenarioComparison, error) {
+		return domain.CompareScenario(base, domain.ScenarioRequest{BaristaMonthlyIncomeInCents: &job})
+	}
+	t.Run("a better paid job changes barista FIRE only", func(t *testing.T) {
+		c, err := compare(scenarioBase(), 15_000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Current.Barista.Percent >= c.Changed.Barista.Percent {
+			t.Errorf("barista = %+v, then %+v", c.Current.Barista, c.Changed.Barista)
+		}
+		if c.Current.Fire.Percent != c.Changed.Fire.Percent || c.Current.Lean.Percent != c.Changed.Lean.Percent {
+			t.Errorf("lean and FIRE must not change")
+		}
+	})
+	t.Run("a job that pays the whole target reaches it at once", func(t *testing.T) {
+		c, err := compare(scenarioBase(), 20_000)
+		if err != nil || c.Changed.Barista.Percent != 100 || *c.Changed.Barista.Year != 2026 {
+			t.Errorf("barista = %+v, %v", c.Changed.Barista, err)
+		}
+	})
+	t.Run("without one in the real data only the scenario has the goal", func(t *testing.T) {
+		base := scenarioBase()
+		base.BaristaMonthlyIncomeInCents = nil
+		c, err := compare(base, 8_000)
+		if err != nil || c.Current.Barista != nil || c.Changed.Barista == nil {
+			t.Errorf("barista = %+v, then %+v, %v", c.Current.Barista, c.Changed.Barista, err)
+		}
+	})
+	t.Run("it must be positive", func(t *testing.T) {
+		if _, err := compare(scenarioBase(), 0); !errors.Is(err, domain.ErrInvalidBaristaIncome) {
+			t.Errorf("err = %v", err)
+		}
+	})
 }
 
 func TestScenarioCashFlow(t *testing.T) {

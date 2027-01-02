@@ -77,6 +77,7 @@ func (s *scenarioService) loadBase(userID int) (domain.ScenarioBase, []domain.De
 		return fail(err)
 	}
 	base.RetirementYear, base.TargetMonthlyIncomeInCents = user.RetirementYear, user.TargetMonthlyIncomeInCents
+	base.BaristaMonthlyIncomeInCents = user.BaristaMonthlyIncomeInCents
 
 	wallets, err := s.walletRepo.FindWalletsByUser(userID)
 	if err != nil {
