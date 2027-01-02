@@ -535,3 +535,95 @@ export interface PensionOverview {
 	totalProjectedValueInCents: number | null;
 	totalMonthlyIncomeInCents: number | null;
 }
+
+export type ScenarioChangeType =
+	| 'MONTHLY'
+	| 'ONE_OFF'
+	| 'SAVINGS_RATE'
+	| 'TRANSFER'
+	| 'GROWTH'
+	| 'CRASH'
+	| 'LOAN_EXTRA'
+	| 'LOAN_MONTHLY'
+	| 'NEW_LOAN';
+
+/** One "what if"; which fields count depends on the type (domain/scenario.go). */
+export interface ScenarioChange {
+	type: ScenarioChangeType;
+	date: string;
+	/** The last day of a monthly change, null for no end. */
+	until: string | null;
+	/** Signed for MONTHLY, ONE_OFF and TRANSFER (positive: into the depot). */
+	amountInCents: number;
+	/** Growth, loss of a crash, or interest. */
+	rateBasisPoints: number;
+	installmentInCents: number;
+	/** Money spent once that turns into an asset of that value. */
+	keepsValue: boolean;
+	depotId: number | null;
+	pensionId: number | null;
+	debtId: number | null;
+}
+
+/** POST /api/scenarios/compare; null keeps the real value. */
+export interface ScenarioRequest {
+	changes: ScenarioChange[];
+	/** Applies with and without the changes. */
+	everydaySpendingInCents: number | null;
+	retirementYear: number | null;
+	targetMonthlyIncomeInCents: number | null;
+	baristaMonthlyIncomeInCents: number | null;
+}
+
+export interface ScenarioPoint {
+	date: string;
+	walletsInCents: number;
+	depotsInCents: number;
+	pensionsInCents: number;
+	debtsInCents: number;
+	assetsInCents: number;
+}
+
+export interface ScenarioLoan {
+	/** Null for a loan that only exists in the scenario. */
+	debtId: number | null;
+	description: string;
+	/** Null when there is no end in sight. */
+	payoffDate: string | null;
+	interestInCents: number;
+}
+
+export interface ScenarioOutcome {
+	points: ScenarioPoint[];
+	leftOverInCents: number;
+	lowestInCents: number;
+	lowestDate: string;
+	/** This and the following are null without a retirement ahead. */
+	retirementYear: number | null;
+	monthlyIncomeInCents: number | null;
+	coast: GoalEstimate | null;
+	/** Also null without an income from the easier job. */
+	barista: GoalEstimate | null;
+	lean: GoalEstimate | null;
+	fire: GoalEstimate | null;
+	loans: ScenarioLoan[];
+}
+
+/** The real course beside the one with the changes. Nothing of it is stored. */
+export interface ScenarioComparison {
+	/** How the everyday spending was estimated, all per month. */
+	everydaySpending: {
+		/** Past months covered, 0 without any. */
+		months: number;
+		expensesInCents: number;
+		billsInCents: number;
+		loansInCents: number;
+		estimateInCents: number;
+	};
+	/** The last day both versions cover. */
+	compareDate: string;
+	/** leftOverInCents is the average of the year from this day on. */
+	leftOverFrom: string;
+	current: ScenarioOutcome;
+	changed: ScenarioOutcome;
+}

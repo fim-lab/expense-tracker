@@ -96,11 +96,18 @@ func EstimateLean(depots, savingsPensions []GrowthPlan, statePensions []Pension,
 // pays per month until retirement ("barista FIRE"). A job that pays the whole
 // target reaches the goal at once.
 func EstimateBarista(depots []GrowthPlan, target, jobIncome int, today, retirement time.Time) *GoalEstimate {
+	return estimateBarista(target, jobIncome, today, retirement, func(on time.Time) int {
+		return depotIncomeInCents(depots, on)
+	})
+}
+
+// estimateBarista is estimateGoal for a target the job pays a part of.
+func estimateBarista(target, jobIncome int, today, retirement time.Time, incomeWhen func(time.Time) int) *GoalEstimate {
 	if target > 0 && jobIncome >= target && retirement.After(today) {
 		year := today.Year()
-		return &GoalEstimate{Percent: 100, PlanPercent: 100, MonthlyIncomeInCents: depotIncomeInCents(depots, today), Year: &year, reachedOn: today}
+		return &GoalEstimate{Percent: 100, PlanPercent: 100, MonthlyIncomeInCents: incomeWhen(today), Year: &year, reachedOn: today}
 	}
-	return EstimateFire(depots, target-jobIncome, today, retirement)
+	return estimateGoal(target-jobIncome, today, retirement, incomeWhen)
 }
 
 // EstimateFire answers from when on the depots alone would pay the target

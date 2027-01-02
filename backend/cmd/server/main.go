@@ -55,6 +55,7 @@ func main() {
 	debtService := services.NewDebtService(repos.DebtRepository(), repos.WalletRepository(), repos.BudgetRepository(), transactionService)
 	pensionService := services.NewPensionService(repos.PensionRepository(), repos.UserRepository(), depotService)
 	assetService := services.NewAssetService(repos.AssetRepository())
+	scenarioService := services.NewScenarioService(repos.UserRepository(), repos.WalletRepository(), repos.IncomeRepository(), repos.BillRepository(), repos.DebtRepository(), repos.PensionRepository(), repos.AssetRepository(), repos.TransactionRepository(), repos.TradeRepository(), depotService)
 	goalService := services.NewGoalService(repos.GoalRepository(), repos.BudgetRepository(), repos.IncomeRepository(), repos.TagRepository())
 	tagService := services.NewTagService(repos.TagRepository(), repos.TransactionRepository())
 	importService := services.NewImportService(
@@ -81,7 +82,7 @@ func main() {
 
 	// Mount routers
 	router.Mount("/auth", authRouter(&userService, &sessionService))
-	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &debtService, &pensionService, &assetService, &goalService, &tagService, &importService, &stockService))
+	router.Mount("/api", apiRouter(env, &sessionService, &budgetService, &budgetGroupService, &walletService, &depotService, &transactionService, &portfolioService, &tradeService, &userService, &billService, &incomeService, &debtService, &pensionService, &assetService, &goalService, &tagService, &importService, &stockService, &scenarioService))
 
 	log.Printf("Start Server on port %s in %s mode", DefaultPort, env)
 	if err := http.ListenAndServe(":"+DefaultPort, router); err != nil {
@@ -98,7 +99,7 @@ func authRouter(userService *ports.UserService, sessionService *ports.SessionSer
 	return r
 }
 
-func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, debtService *ports.DebtService, pensionService *ports.PensionService, assetService *ports.AssetService, goalService *ports.GoalService, tagService *ports.TagService, importService *ports.ImportService, stockService *ports.StockService) http.Handler {
+func apiRouter(env string, sessionService *ports.SessionService, budgetService *ports.BudgetService, budgetGroupService *ports.BudgetGroupService, walletService *ports.WalletService, depotService *ports.DepotService, transactionService *ports.TransactionService, portfolioService *ports.PortfolioService, tradeService *ports.TradeService, userService *ports.UserService, billService *ports.BillService, incomeService *ports.IncomeService, debtService *ports.DebtService, pensionService *ports.PensionService, assetService *ports.AssetService, goalService *ports.GoalService, tagService *ports.TagService, importService *ports.ImportService, stockService *ports.StockService, scenarioService *ports.ScenarioService) http.Handler {
 	r := chi.NewRouter()
 
 	// Middleware
@@ -127,6 +128,7 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	goalHandler := httpadapter.NewGoalHandler(*goalService)
 	tagHandler := httpadapter.NewTagHandler(*tagService)
 	stockHandler := httpadapter.NewStockHandler(*stockService)
+	scenarioHandler := httpadapter.NewScenarioHandler(*scenarioService)
 
 	// Routes
 	r.Get("/users/me", userHandler.GetUser)
@@ -237,6 +239,8 @@ func apiRouter(env string, sessionService *ports.SessionService, budgetService *
 	r.Post("/debts/{id}/pay", debtHandler.PayInstallment)
 	r.Post("/debts/{id}/repay", debtHandler.RepayLoan)
 	r.Get("/debts/{id}/projection", debtHandler.GetProjection)
+
+	r.Post("/scenarios/compare", scenarioHandler.Compare)
 
 	r.Get("/stocks", stockHandler.GetStocks)
 	r.Post("/stocks", stockHandler.CreateStock)

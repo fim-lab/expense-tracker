@@ -104,6 +104,7 @@ const tree = {
 		pensions: tr('Pensions', 'Altersvorsorge'),
 		assets: tr('Assets', 'Sachwerte'),
 		goals: tr('Savings goals', 'Sparziele'),
+		scenarios: tr('Scenarios', 'Szenarien'),
 		tags: tr('Tags', 'Tags'),
 		settings: tr('Settings', 'Einstellungen'),
 		lightMode: tr('Switch to light mode', 'Zum hellen Design wechseln'),
@@ -1948,6 +1949,179 @@ const tree = {
 		),
 		noMatch: tr('No trades match these filters.', 'Keine Trades passen zu diesen Filtern.'),
 		none: tr('No trades yet.', 'Noch keine Trades.')
+	},
+
+	scenarios: {
+		intro: tr(
+			'Play through what would happen if. Your real data is only the starting point: nothing here is saved, and everything is gone when you leave the page.',
+			'Spiel durch, was wäre, wenn. Deine echten Daten sind nur der Ausgangspunkt: Hier wird nichts gespeichert, und beim Verlassen der Seite ist alles wieder weg.'
+		),
+		current: tr('As things are', 'Wie bisher'),
+		changed: tr('What if', 'Was wäre wenn'),
+		difference: tr('Difference', 'Unterschied'),
+		wealth: tr('Wealth over time', 'Vermögen im Zeitverlauf'),
+		chartLabel: tr(
+			'Expected wealth, as things are and with your changes',
+			'Erwartetes Vermögen, wie bisher und mit deinen Änderungen'
+		),
+		chartDate: tr('Date on the chart', 'Datum im Diagramm'),
+		counted: tr('Counted:', 'Mitgezählt:'),
+		failed: tr(
+			(error: string) => `Could not calculate the scenario: ${error}`,
+			(error) => `Das Szenario konnte nicht berechnet werden: ${error}`
+		),
+		belowZero: tr(
+			(date: string, lowest: string) =>
+				`With these changes your accounts would go into the red: down to ${lowest} on ${date}.`,
+			(date, lowest) =>
+				`Mit diesen Änderungen rutschen deine Konten ins Minus: bis auf ${lowest} am ${date}.`
+		),
+
+		result: tr('Where it leads', 'Wohin es führt'),
+		wealthOn: tr(
+			(date: string) => `Wealth on ${date}`,
+			(date) => `Vermögen am ${date}`
+		),
+		leftOver: tr('Left over per month', 'Monatlich übrig'),
+		leftOverNote: tr(
+			(date: string) =>
+				`Income minus bills, loan payments, everyday spending and savings plans; average of the year from ${date}`,
+			(date) =>
+				`Einnahmen minus Fixkosten, Kreditraten, Alltagsausgaben und Sparpläne; Durchschnitt des Jahres ab ${date}`
+		),
+		lowest: tr('Lowest balance', 'Niedrigster Kontostand'),
+		lowestNote: tr('All accounts together', 'Alle Konten zusammen'),
+		on: tr(
+			(date: string) => `on ${date}`,
+			(date) => `am ${date}`
+		),
+		retirementIncome: tr('Monthly income at retirement', 'Monatliche Rente'),
+		from: tr(
+			(year: number) => `from ${year}`,
+			(year) => `ab ${year}`
+		),
+		reached: tr('Reached', 'Erreicht'),
+		notReached: tr('Not before retirement', 'Nicht vor der Rente'),
+		payoff: tr(
+			(loan: string) => `${loan} paid off`,
+			(loan) => `${loan} abbezahlt`
+		),
+		interest: tr(
+			(loan: string) => `${loan}: interest until then`,
+			(loan) => `${loan}: Zinsen bis dahin`
+		),
+		never: tr('No end in sight', 'Kein Ende in Sicht'),
+
+		changes: tr('Your changes', 'Deine Änderungen'),
+		addChange: tr('Add change', 'Änderung hinzufügen'),
+		editChange: tr('Edit change', 'Änderung bearbeiten'),
+		noChanges: tr(
+			'Nothing changed yet. Add a change, such as a raise, a higher savings rate or an extra repayment, and see where it leads.',
+			'Noch nichts geändert. Füge eine Änderung hinzu, etwa eine Gehaltserhöhung, eine höhere Sparrate oder eine Sondertilgung, und sieh dir an, wohin sie führt.'
+		),
+		include: tr(
+			(change: string) => `Include: ${change}`,
+			(change) => `Berücksichtigen: ${change}`
+		),
+		reset: tr('Start over', 'Zurücksetzen'),
+
+		assumptions: tr('Assumptions', 'Annahmen'),
+		everyday: tr('Everyday spending per month (EUR)', 'Alltagsausgaben pro Monat (EUR)'),
+		everydayBreakdown: tr(
+			(months: number, expenses: string, bills: string, loans: string) =>
+				`Estimated from the last ${months} ${plural(months, 'month', 'months')}: ${expenses} of expenses per month, minus ${bills} of bills and ${loans} of loan payments. Applies to both versions.`,
+			(months, expenses, bills, loans) =>
+				`Geschätzt aus ${plural(months, 'dem letzten Monat', `den letzten ${months} Monaten`)}: ${expenses} Ausgaben pro Monat, minus ${bills} Fixkosten und ${loans} Kreditraten. Gilt für beide Verläufe.`
+		),
+		everydayUnknown: tr(
+			'There are no expenses from past months to estimate this from. Applies to both versions.',
+			'Es gibt keine Ausgaben aus vergangenen Monaten, um das zu schätzen. Gilt für beide Verläufe.'
+		),
+		retirementYear: tr('What if I retire in', 'Was, wenn ich in Rente gehe im Jahr'),
+		targetIncome: tr(
+			'What if I need per month then (EUR)',
+			'Was, wenn ich dann pro Monat brauche (EUR)'
+		),
+		baristaIncome: tr(
+			'What if an easier job pays per month (EUR)',
+			'Was, wenn ein leichterer Job pro Monat bringt (EUR)'
+		),
+		baristaHint: tr('For Barista FIRE only', 'Nur für Barista FIRE'),
+		notes: tr(
+			'Money on accounts earns no interest. Depots and pensions grow as entered on the Accounts and Pensions pages, savings plans of depots are paid from the accounts, and pension contributions only when you change them here. Loans go on at the same terms after their due date. Taxes and inflation are not included.',
+			'Geld auf Konten bringt keine Zinsen. Depots und Altersvorsorge wachsen wie auf den Seiten Konten und Altersvorsorge eingetragen. Sparpläne der Depots gehen von den Konten ab, Beiträge zur Altersvorsorge nur, wenn du sie hier änderst. Kredite laufen nach ihrer Fälligkeit zu gleichen Konditionen weiter. Steuern und Inflation sind nicht enthalten.'
+		),
+
+		kind: tr('What changes?', 'Was ändert sich?'),
+		types: {
+			MONTHLY: tr('Monthly income or spending', 'Monatliche Einnahme oder Ausgabe'),
+			ONE_OFF: tr('One-off income or spending', 'Einmalige Einnahme oder Ausgabe'),
+			SAVINGS_RATE: tr('Savings rate', 'Sparrate'),
+			TRANSFER: tr('Invest or withdraw once', 'Einmalig anlegen oder entnehmen'),
+			GROWTH: tr('Expected growth', 'Erwartete Rendite'),
+			CRASH: tr('Market crash', 'Börsencrash'),
+			LOAN_EXTRA: tr('Extra loan repayment', 'Sondertilgung'),
+			LOAN_MONTHLY: tr('Higher loan payment', 'Höhere Kreditrate'),
+			NEW_LOAN: tr('New loan', 'Neuer Kredit')
+		},
+		direction: tr('Direction', 'Richtung'),
+		moreMoney: tr('More money (income, saved cost)', 'Mehr Geld (Einnahme, gesparte Kosten)'),
+		lessMoney: tr(
+			'Less money (spending, lost income)',
+			'Weniger Geld (Ausgabe, weniger Einnahmen)'
+		),
+		invest: tr('Account → investment', 'Konto → Anlage'),
+		withdraw: tr('Investment → account', 'Anlage → Konto'),
+		keepsValue: tr(
+			'Keeps its value (counts as an asset, e.g. a house)',
+			'Behält seinen Wert (zählt als Sachwert, z. B. ein Haus)'
+		),
+		target: tr('Depot or pension', 'Depot oder Altersvorsorge'),
+		depot: tr('Depot', 'Depot'),
+		loan: tr('Loan', 'Kredit'),
+		allSavings: tr('All depots and pensions', 'Alle Depots und Altersvorsorgen'),
+		allDepots: tr('All depots', 'Alle Depots'),
+		newRate: tr('New monthly savings rate (EUR)', 'Neue monatliche Sparrate (EUR)'),
+		newGrowth: tr('New growth per year (%)', 'Neue Rendite pro Jahr (%)'),
+		loss: tr('Loss (%)', 'Verlust (%)'),
+		extraPerMonth: tr('Additional per month (EUR)', 'Zusätzlich pro Monat (EUR)'),
+		borrowed: tr('Loan amount (EUR)', 'Kreditbetrag (EUR)'),
+		interestRate: tr('Interest per year (%)', 'Zinsen pro Jahr (%)'),
+		installment: tr('Monthly payment (EUR)', 'Monatliche Rate (EUR)'),
+		installmentTooLow: tr(
+			(interest: string) =>
+				`The monthly payment must be higher than the first interest, ${interest}.`,
+			(interest) => `Die Rate muss höher sein als die ersten Zinsen, ${interest}.`
+		),
+		start: tr('From', 'Ab'),
+		until: tr('Until', 'Bis'),
+		untilBeforeStart: tr(
+			'The end cannot be before the start.',
+			'Das Ende darf nicht vor dem Beginn liegen.'
+		),
+		label: tr('Name', 'Bezeichnung'),
+		labelHint: tr('e.g. part-time job', 'z. B. Teilzeit'),
+		perMonth: tr(
+			(amount: string) => `${amount} per month`,
+			(amount) => `${amount} pro Monat`
+		),
+		perYear: tr(
+			(rate: string) => `${rate} per year`,
+			(rate) => `${rate} pro Jahr`
+		),
+		newLoanTerms: tr(
+			(amount: string, rate: string, installment: string) =>
+				`${amount} at ${rate}, ${installment} per month`,
+			(amount, rate, installment) => `${amount} zu ${rate}, ${installment} pro Monat`
+		),
+		fromDay: tr(
+			(date: string) => `from ${date}`,
+			(date) => `ab ${date}`
+		),
+		fromUntil: tr(
+			(from: string, until: string) => `${from} to ${until}`,
+			(from, until) => `${from} bis ${until}`
+		)
 	}
 
 	// @sections
